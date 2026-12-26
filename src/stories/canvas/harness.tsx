@@ -148,7 +148,13 @@ export const findingsAt = (trafficFactor: number): Finding[] => {
 
   return collectFindings(
     rules,
-    buildRuleContext(scene.design.design, solveSeeded(trafficFactor), components, workload),
+    buildRuleContext(
+      scene.design.design,
+      solveSeeded(trafficFactor),
+      components,
+      workload,
+      trafficFactor,
+    ),
   );
 };
 

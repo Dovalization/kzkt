@@ -51,7 +51,7 @@ export function FindingsProvider({ children }: FindingsProviderProps) {
   // the same request classes solve() actually ran, not whatever the store's own
   // workload happens to hold underneath it. The solution already moves when
   // the resolved workload does, so this adds no recompute the memo did not do.
-  const { workload } = useSolveInput();
+  const { workload, trafficFactor } = useSolveInput();
 
   /**
    * The gate, and it is here so that it is only here: the board's marks, the bar's badge and both
@@ -68,8 +68,11 @@ export function FindingsProvider({ children }: FindingsProviderProps) {
     () =>
       isWithheld
         ? []
-        : collectFindings(rules, buildRuleContext(design, solution, components, workload)),
-    [design, solution, workload, isWithheld],
+        : collectFindings(
+            rules,
+            buildRuleContext(design, solution, components, workload, trafficFactor),
+          ),
+    [design, solution, workload, trafficFactor, isWithheld],
   );
 
   return (

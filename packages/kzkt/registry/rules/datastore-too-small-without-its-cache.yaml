@@ -1,0 +1,34 @@
+schema: kzkt/rule@1
+id: datastore.too-small-without-its-cache
+introducedIn: "0.4.0"
+severity: warn
+title: Database too small without its cache
+
+message: >-
+  With its cache empty, this database gets more reads than it can take.
+
+meaning: >-
+  A restart or a flush empties a cache. The database then gets each read until
+  the cache is warm again.
+
+howToFix: >-
+  Give the database more capacity. Or warm the cache before it takes traffic.
+
+match:
+  kind: node
+  where:
+    node:
+      archetype: datastore
+      refusesWithoutCaches: true
+
+supersededBy:
+  - solve.did-not-converge
+  - solve.oscillates
+  - solve.still-converging
+  - solve.sync-cycle-latency-unbounded
+
+# More replicas, or shards, until the database refuses nothing with its cache empty.
+fix:
+  kind: change
+  field: replicas
+  valueFrom: { kind: replicasThatRefuseNothingWithoutCaches }

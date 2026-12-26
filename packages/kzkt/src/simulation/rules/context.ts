@@ -1,4 +1,5 @@
 import { toActiveRequestClassKinds } from "../workload";
+import { findRefusingWithoutCaches } from "./empty-caches";
 import { buildOutgoingEdgesByNode, buildRequestClassReach } from "./reach";
 import { findRepeatedCallEdgeIds } from "./same-call";
 
@@ -67,6 +68,8 @@ export interface RuleContext {
    * accident. See `NodePredicate.hasDownstream`.
    */
   nodesWithDownstream: ReadonlySet<string>;
+  /** For `refusesWithoutCaches`. Solved on the first read, so a design no rule asks about pays nothing. */
+  getRefusingWithoutCaches: () => ReadonlySet<string>;
 }
 
 export const buildRuleContext = (
@@ -74,10 +77,22 @@ export const buildRuleContext = (
   solution: SolveResult,
   components: ReadonlyMap<string, ComponentDefinition>,
   workload: WorkloadInput,
+  /** The traffic that `solution` was solved at, for the one rule that solves again. */
+  trafficFactor = 1,
 ): RuleContext => {
   const reach = buildRequestClassReach(design, components, workload);
 
+  const cold: { refusing?: ReadonlySet<string> } = {};
+  const getRefusingWithoutCaches = (): ReadonlySet<string> => {
+    cold.refusing ??= findRefusingWithoutCaches(
+      { design, workload, trafficFactor, registryVersion: "empty-caches" },
+      components,
+    );
+    return cold.refusing;
+  };
+
   return {
+    getRefusingWithoutCaches,
     design,
     solution,
     components,

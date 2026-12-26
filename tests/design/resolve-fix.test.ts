@@ -61,6 +61,17 @@ const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): E
 /** Applies every `Command` `resolveFix` returned for one subject, in order —
  *  two when replicas alone cannot clear a sharded store and `shards` moves
  *  too. */
+/** A rule with the fix on the node that a call starts from. */
+const buildSoloCacheRule = (): ChangeRule => ({
+  ...ruleFor("retry.without-timeout"),
+  id: "test.solo-cache",
+  match: {
+    kind: "edge",
+    where: { edge: { from: { node: { archetype: "cache", replicas: { eq: 1 } } } } },
+  },
+  fix: { kind: "change", field: "from.replicas" },
+});
+
 const applyFix = (design: Design, commands: readonly Command[]): Design =>
   commands.reduce((current, command) => applyCommand(current, command).design, design);
 
@@ -157,7 +168,10 @@ const resolveHotShard = (
 /** Findings for one rule against one design, at one traffic factor. */
 const findingsAt = (rule: Rule, design: Design, trafficFactor = 0): Finding[] => {
   const { input, solution } = solveDesign(design, trafficFactor);
-  return evaluateRules([rule], buildRuleContext(design, solution, COMPONENTS, input.workload));
+  return evaluateRules(
+    [rule],
+    buildRuleContext(design, solution, COMPONENTS, input.workload, trafficFactor),
+  );
 };
 
 /**
@@ -200,8 +214,8 @@ describe("resolveFix", () => {
     expect(findingsAt(rule, repaired)).toEqual([]);
   });
 
-  it("cache.single-instance: bumps the cache node's replicas via from.replicas", () => {
-    const rule = ruleFor("cache.single-instance");
+  it("bumps the replicas of the node that a call starts from, via from.replicas", () => {
+    const rule = buildSoloCacheRule();
     const design: Design = {
       title: "Solo cache",
       nodes: [
@@ -915,9 +929,9 @@ describe("resolveFix", () => {
 describe("resolveFixForFinding", () => {
   it("dedupes to one command when two subjects resolve to the identical fix", () => {
     // Same cache, two miss edges to two different stores — both subjects
-    // satisfy cache.single-instance's `from.node` clause identically, so
+    // satisfy the rule's `from.node` clause identically, so
     // "fix the cache" should be one command, not the same setReplicas twice.
-    const rule = ruleFor("cache.single-instance");
+    const rule = buildSoloCacheRule();
     const design: Design = {
       title: "One cache, two stores",
       nodes: [
@@ -943,6 +957,31 @@ describe("resolveFixForFinding", () => {
       nodeId: "cache",
       replicas: 2,
     });
+  });
+
+  it("datastore.too-small-without-its-cache: sizes the store for each read, and no larger", () => {
+    const rule = ruleFor("datastore.too-small-without-its-cache");
+    const design: Design = {
+      title: "One cache",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "cache", componentId: "cache", replicas: 3 },
+        { id: "db", componentId: "sql-store", replicas: 1 },
+      ],
+      edges: [edge("client-cache", "client", "cache"), edge("cache-db", "cache", "db")],
+    };
+    const { input, solution } = solveDesign(design, 8);
+
+    const [subject] = findingsAt(rule, design, 8)[0]?.subjects ?? [];
+    if (!subject) throw new Error("fixture: expected the trips design to fire");
+    const commands = resolveFix(rule, subject, design, COMPONENTS, solution, input);
+    const [command] = commands;
+    if (command?.op !== "setReplicas") throw new Error("fixture: expected a change of replicas");
+
+    expect(command.nodeId).toBe("db");
+    expect(findingsAt(rule, applyFix(design, commands), 8)).toEqual([]);
+    const oneLess = { ...command, replicas: command.replicas - 1 };
+    expect(findingsAt(rule, applyFix(design, [oneLess]), 8)).toHaveLength(1);
   });
 
   it("scale.little-capacity-left: adds a replica to a store at 85% of its capacity", () => {

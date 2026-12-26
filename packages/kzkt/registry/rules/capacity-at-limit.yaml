@@ -21,6 +21,7 @@ match:
 
 # Each of these is about the same node and says why it is full, or what follows from it.
 supersededBy:
+  - datastore.writes-fill-every-replica
   - scale.fixed-fleet-saturated
   - scale.autoscaler-at-max-replicas
   - service.thread-pool-full

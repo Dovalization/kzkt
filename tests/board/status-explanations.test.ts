@@ -34,7 +34,7 @@ describe("a finding that explains a node's status", () => {
   });
 
   it("leaves a finding whose rule matches no status with its mark", () => {
-    const other = finding("cache.single-instance", ["full"]);
+    const other = finding("datastore.too-small-without-its-cache", ["full"]);
 
     expect(listMarkFindings([other], nodes)[0]?.subjects).toHaveLength(1);
   });

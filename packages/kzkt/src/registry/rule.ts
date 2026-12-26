@@ -65,6 +65,19 @@ export const NodePredicate = z.object({
      */
     hitRate: NumericPredicate.optional(),
 
+    /**
+     * False where no size of a store takes its writes: each replica takes every write, the writes
+     * alone pass the limit of a replica, and the component has no shards to add. Absent for what is
+     * not a store.
+     */
+    sizeCanTakeWrites: z.boolean().optional(),
+
+    /**
+     * Whether the node refuses nothing now and would refuse with each cache empty. It costs one
+     * more solve of the design.
+     */
+    refusesWithoutCaches: z.boolean().optional(),
+
     /** Matches if the node belongs to a group carrying this tag. */
     inGroup: z.object({ tag: z.string() }).optional(),
 
@@ -306,11 +319,13 @@ export const ChangeFix = z.object({
        * replicas it has now (and `shards`, where replicas alone cannot), until what `match`
        * states is gone. None has an authored number. They differ in what they read: a node's own
        * `utilisation`, the `timeoutRate` or the `amplification` of an edge, or whether the target
-       * of an edge still refuses requests, for its rate or for its threads.
+       * of an edge still refuses requests, for its rate or for its threads. One reads the design with
+       * each cache empty.
        */
       z.object({ kind: z.literal("replicasForUtilisation") }),
       z.object({ kind: z.literal("replicasForTimeoutRate") }),
       z.object({ kind: z.literal("replicasThatRefuseNothing") }),
+      z.object({ kind: z.literal("replicasThatRefuseNothingWithoutCaches") }),
       z.object({ kind: z.literal("scaleOutSearch") }),
     ])
     .optional(),
