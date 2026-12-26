@@ -1,4 +1,14 @@
 import { defineConfig, devices } from "@playwright/test";
+import { fileURLToPath } from "node:url";
+
+import { findJourneysServer } from "./tests/journeys/dev-server";
+
+const server = await findJourneysServer(
+  fileURLToPath(new URL(".", import.meta.url)),
+  process.env.JOURNEYS_PORT,
+);
+// Playwright loads this file again in each worker, which must find the same port.
+process.env.JOURNEYS_PORT = String(server.port);
 
 /**
  * The journeys of `docs/reference/JOURNEYS.md`, run against the dev server the way a user runs them.
@@ -20,7 +30,7 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: 15_000 },
   use: {
-    baseURL: "http://localhost:3000",
+    baseURL: server.origin,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
@@ -48,10 +58,11 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "pnpm dev -p 3000",
-    url: "http://localhost:3000",
-    reuseExistingServer: true,
+    command: `pnpm dev -p ${server.port}`,
+    url: server.origin,
+    reuseExistingServer: server.reuseExistingServer,
     timeout: 120_000,
-    env: { DEV_SIGN_IN: "1" },
+    // An `AUTH_URL` in `.env.local` would send the sign-in to another port.
+    env: { DEV_SIGN_IN: "1", AUTH_URL: server.origin },
   },
 });
