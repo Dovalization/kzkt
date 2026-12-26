@@ -168,6 +168,12 @@ export const matchesNode = (
     isClauseMet(where.status, (want) => matchesAny(state?.loadStatus, want)) &&
     isClauseMet(where.skewPenalty, (want) => matchesPredicate(state?.skewPenalty, want)) &&
     isClauseMet(where.hitRate, (want) => matchesPredicate(state?.hitRate, want)) &&
+    isClauseMet(
+      where.ownErrorRate,
+      (want) =>
+        component !== undefined &&
+        matchesPredicate(resolveCapacity(node, component).baseErrorRate, want),
+    ) &&
     isClauseMet(where.params, (want) => matchesParams(node, component, want)) &&
     isClauseMet(
       where.inGroup,

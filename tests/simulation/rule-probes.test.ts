@@ -319,6 +319,14 @@ const R_PROBES: RuleProbe[] = [
     nearMissLabel: "one call for each request",
   },
   {
+    ruleId: "node.fails-by-its-own-error-rate",
+    fires: withParams(storeBehindApp("external-api", reads(100), 40), "store", {
+      params: { errorRate: 0.02 },
+    }),
+    nearMiss: storeBehindApp("external-api", reads(100), 40),
+    nearMissLabel: "the default rate",
+  },
+  {
     ruleId: "datastore.hot-shard",
     fires: nosql(reads(60_000), 4, { keySkew: 0.5 }),
     nearMiss: nosql(reads(60_000), 8, { keySkew: 0 }),

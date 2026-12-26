@@ -64,6 +64,11 @@ export const NodePredicate = z.object({
      * that turned it down is judged on the number the solver actually used.
      */
     hitRate: NumericPredicate.optional(),
+    /**
+     * The share of calls that this node fails by itself, at any load: the setting, not what it
+     * refuses. Every component has one; no default is 1% or more.
+     */
+    ownErrorRate: NumericPredicate.optional(),
 
     /**
      * False where no size of a store takes its writes: each replica takes every write, the writes

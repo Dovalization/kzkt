@@ -96,6 +96,17 @@ const fanOutToCache = (apiToCache: Partial<Edge>) =>
     [edge("client-api", "client", "api"), edge("api-cache", "api", "cache", apiToCache)],
   );
 
+/** An app that calls a provider which fails a share of its calls by itself. */
+const callProvider = (errorRate: number) =>
+  design(
+    [
+      CLIENT,
+      api(40),
+      { id: "db", componentId: "external-api", replicas: 40, params: { errorRate } },
+    ],
+    [edge("client-api", "client", "api"), edge("api-db", "api", "db")],
+  );
+
 const chain = (
   apiReplicas: number,
   dbReplicas: number,
@@ -423,6 +434,12 @@ const CASES: RuleCase[] = [
     repair: "ask for many items in one call",
     trips: { design: fanOutToCache({ fanout: 150 }), trafficFactor: 0.1 },
     repaired: { design: fanOutToCache({ fanout: 1 }), trafficFactor: 0.1 },
+  },
+  {
+    ruleId: "node.fails-by-its-own-error-rate",
+    repair: "use a provider that fails less",
+    trips: { design: callProvider(0.02), trafficFactor: 0.01 },
+    repaired: { design: callProvider(0.005), trafficFactor: 0.01 },
   },
   {
     ruleId: "retry.without-timeout",
@@ -834,8 +851,8 @@ const CASES: RuleCase[] = [
 ];
 
 describe("the shipped corpus", () => {
-  it("ships twenty-eight rules, not sixty", () => {
-    expect(RULES).toHaveLength(28);
+  it("ships twenty-nine rules, not sixty", () => {
+    expect(RULES).toHaveLength(29);
   });
 
   it("tests every rule it ships", () => {
