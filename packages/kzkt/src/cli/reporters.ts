@@ -1,6 +1,7 @@
 import { describeSlip } from "kzkt/design/format/slips";
 import { formatPath } from "kzkt/design/format/text";
 
+import { SLIP_ISSUES, UNREADABLE_FILE } from "./file-issues";
 import { type Paint, plain, SEVERITY_TONE, SEVERITY_WORD, wrap } from "./terminal";
 
 import type { CheckResult } from "./check";
@@ -88,11 +89,6 @@ export const annotations = (
   }));
 };
 
-const SLIP_TITLE: Record<FileSlip["kind"], string> = {
-  "unread-key": "A key that has no effect",
-  "unknown-entry": "An entry that is not in the design",
-};
-
 /** A slip in the file, as a note: it says something about the text, and no build fails for it. */
 const buildSlipAnnotation = (
   slip: FileSlip,
@@ -101,9 +97,9 @@ const buildSlipAnnotation = (
 ): Annotation => ({
   file,
   line: positions?.get(formatPath(slip.keyPath))?.line,
-  severity: "info",
-  ruleId: `file.${slip.kind}`,
-  title: SLIP_TITLE[slip.kind],
+  severity: SLIP_ISSUES[slip.kind].severity,
+  ruleId: SLIP_ISSUES[slip.kind].ruleId,
+  title: SLIP_ISSUES[slip.kind].title,
   message: describeSlip(slip),
   profile: undefined,
 });
@@ -274,7 +270,7 @@ export const formatSarifReport = (report: Report): string => {
         },
         results: [
           ...report.rejected.map((each) => ({
-            ruleId: "kzkt.unreadable",
+            ruleId: UNREADABLE_FILE.ruleId,
             level: "error",
             message: { text: each.reason },
             locations: [{ physicalLocation: { artifactLocation: { uri: each.file } } }],

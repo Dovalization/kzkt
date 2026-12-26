@@ -288,7 +288,7 @@ no conversion, for example `shedAbove` and `baseErrorRate`.
 
 The interviews of 2026-12-11 added the last eight rows. A renamed rule id stays readable in the
 `ignore` list of `kzkt.config.yaml` and in `kzkt explain`, and the command says on stderr that the
-id changed. An issue of the solver is not a rule, so `ignore` cannot name it. The rule id
+id changed. `ignore` can also name an issue of the solver that can be switched off. The rule id
 `spof.single-instance-store` keeps its name.
 
 | Today                                      | Becomes                               | Where                     |

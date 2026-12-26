@@ -1,3 +1,4 @@
+import { FILE_ISSUES } from "kzkt/cli/file-issues";
 import { run } from "kzkt/cli/main";
 import { SEVERITY_WORD } from "kzkt/cli/terminal";
 import { RULES } from "kzkt/registry/loader";
@@ -9,6 +10,9 @@ import { describe, expect, it } from "vitest";
  * two texts the board shows when they ask why. Every id a finding can carry
  * has to explain, or the command fails the one person it exists for.
  */
+
+const ISSUES = [...SOLVE_FINDING_CATALOGUE, ...FILE_ISSUES];
+const ALL_IDS = [...RULES.map((rule) => rule.id), ...ISSUES.map((each) => each.ruleId)];
 
 const OK = 0;
 const TOOL_ERROR = 2;
@@ -40,21 +44,19 @@ describe("kzkt explain", () => {
       const { exitCode, output } = explain(rule.id);
 
       expect(exitCode).toBe(OK);
-      expect(output).toContain(
-        `${rule.id}\n${rule.title} (${SEVERITY_WORD[rule.severity]}, a rule)`,
-      );
+      expect(output).toContain(`${rule.id}\n${rule.title} (${SEVERITY_WORD[rule.severity]})`);
       expect(output).toContain(`What it means\n${opening(rule.meaning)}`);
       expect(output).toContain(`How to fix it\n${opening(rule.howToFix)}`);
     });
   });
 
-  SOLVE_FINDING_CATALOGUE.forEach((finding) => {
-    it(`explains the solver's ${finding.ruleId}`, () => {
+  ISSUES.forEach((finding) => {
+    it(`explains ${finding.ruleId}, which no rule file declares`, () => {
       const { exitCode, output } = explain(finding.ruleId);
 
       expect(exitCode).toBe(OK);
       expect(output).toContain(
-        `${finding.ruleId}\n${finding.title} (${SEVERITY_WORD[finding.severity]}, from the solver)`,
+        `${finding.ruleId}\n${finding.title} (${SEVERITY_WORD[finding.severity]})`,
       );
       expect(output).toContain(`What it means\n${opening(finding.meaning)}`);
       expect(output).toContain(`How to fix it\n${opening(finding.howToFix)}`);
@@ -65,28 +67,18 @@ describe("kzkt explain", () => {
     const { exitCode, output } = explain();
 
     expect(exitCode).toBe(OK);
-    [
-      ...RULES.map((rule) => rule.id),
-      ...SOLVE_FINDING_CATALOGUE.map((each) => each.ruleId),
-    ].forEach((id) => {
+    ALL_IDS.forEach((id) => {
       expect(output).toContain(`  ${id} `);
     });
   });
 
-  it("lists each section in the order of its ids, and only solver ids under the solver", () => {
-    const { output } = explain();
-    const [rules = "", solver = ""] = output.split("From the solver");
-    const idsIn = (section: string) =>
-      section
-        .split("\n")
-        .filter((line) => /^ {2}\S/.test(line))
-        .map((line) => line.trim().split(" ")[0] ?? "");
+  it("lists all of them in one list, in the order of their ids", () => {
+    const listed = explain()
+      .output.split("\n")
+      .filter((line) => /^ {2}\S/.test(line))
+      .map((line) => line.trim().split(" ")[0] ?? "");
 
-    [idsIn(rules), idsIn(solver)].forEach((ids) => {
-      expect(ids).toEqual([...ids].sort((one, other) => one.localeCompare(other)));
-    });
-    expect(idsIn(rules).filter((id) => id.startsWith("solve."))).toEqual([]);
-    expect(idsIn(solver).every((id) => id.startsWith("solve."))).toBe(true);
+    expect(listed).toEqual([...ALL_IDS].sort((one, other) => one.localeCompare(other)));
   });
 
   it("names a fix and the rule that silences it, where the rule has them", () => {
@@ -104,10 +96,7 @@ describe("kzkt explain", () => {
   });
 
   it("keeps each line inside 80 columns, for every id", () => {
-    [
-      ...RULES.map((rule) => rule.id),
-      ...SOLVE_FINDING_CATALOGUE.map((each) => each.ruleId),
-    ].forEach((id) => {
+    ALL_IDS.forEach((id) => {
       const { output } = explain(id);
       expect(Math.max(...output.split("\n").map((line) => line.length))).toBeLessThanOrEqual(80);
     });

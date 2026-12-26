@@ -14,6 +14,7 @@ import { BOTTOM_PANEL_ATTRIBUTE } from "./find-bottom-panel-tab";
 import { useFindings } from "./findings-provider";
 import { HistoryPanel } from "./history-panel";
 import { IssuesPanel } from "./issues-panel";
+import { useFileLines } from "./use-file-slips";
 import { useKeptFocus } from "./use-kept-focus";
 
 import type { ComponentProps, ReactNode } from "react";
@@ -110,6 +111,7 @@ export function BottomPanel() {
   // Here and not in the inspector, which mounts again with each selection.
   useKeptFocus();
   const findings = useFindings();
+  const issueCount = findings.length + useFileLines().slips.length;
   const { activeId, select, isCollapsed, toggleCollapsed, setPanelHeight } = usePanelShell();
   const panelRef = useRef<HTMLElement>(null);
 
@@ -129,7 +131,7 @@ export function BottomPanel() {
   const repository = useRepositoryBinding();
 
   const tabs: TabDefinition[] = [
-    { id: "issues", label: "Issues", badge: findings.length, panel: <IssuesPanel /> },
+    { id: "issues", label: "Issues", badge: issueCount, panel: <IssuesPanel /> },
     ...(repository === null
       ? []
       : ([{ id: "history", label: "History", panel: <HistoryPanel /> }] as const)),

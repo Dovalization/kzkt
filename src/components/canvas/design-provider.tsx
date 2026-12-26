@@ -29,7 +29,7 @@ import { bindRepository, initialSnapshot } from "./repository-binding";
 import { showNotReversed } from "./undo-toast";
 import { UnreadableAttemptDialog } from "./unreadable-attempt-dialog";
 import { createUnwrittenEdits } from "./unwritten-edits";
-import { useFileSlips } from "./use-file-slips";
+import { FileSlipsProvider, useFileSlips } from "./use-file-slips";
 
 import type { RepositoryActions } from "./repository-actions";
 import type { LocalRepositorySnapshot, RepositoryBinding } from "./repository-binding";
@@ -241,7 +241,7 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
     });
   });
 
-  const { showSlips, slipsDialog } = useFileSlips(store);
+  const { showSlips, slipsDialog, fileSlips } = useFileSlips(store);
   // The store as it was made counts as on disk, so the first read keeps what comes after.
   const [unwritten] = useState(() => createUnwrittenEdits(store, showNotApplied));
 
@@ -553,7 +553,9 @@ export function DesignProvider({ children, scene }: DesignProviderProps) {
 
   return (
     <DesignStoreContext value={store}>
-      <BoundRepositoryContext value={boundRepository}>{children}</BoundRepositoryContext>
+      <BoundRepositoryContext value={boundRepository}>
+        <FileSlipsProvider value={fileSlips}>{children}</FileSlipsProvider>
+      </BoundRepositoryContext>
       {slipsDialog}
       {unreadableAttempt && scene.name === "scenario" && (
         <UnreadableAttemptDialog

@@ -78,6 +78,9 @@ gateProfiles: # the workload profiles of each design that CI solves
   - peak
 ```
 
+`ignore` takes an id that `kzkt explain` lists. Some issues cannot be switched off, for example one
+whose figures have no end value. For such an id, `kzkt check` stops and says why.
+
 `kzkt check --format github` writes annotations for GitHub Actions, and `--format sarif` writes a
 SARIF file for code scanning.
 

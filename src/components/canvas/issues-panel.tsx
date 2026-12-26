@@ -18,6 +18,7 @@ import { SEVERITY_COLOUR, TEXT_TONE, WINDOW_RING_TONE } from "@/shared/lib/colou
 import { plural } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
+import { FileGroup } from "./file-group";
 import { findBottomPanelTab } from "./find-bottom-panel-tab";
 import { useFindings, useFindingsWithheld } from "./findings-provider";
 import { FixAction, getFixLabel } from "./fix-action";
@@ -25,6 +26,7 @@ import { useInteractionStore } from "./interaction-provider";
 import { IssueExplanation } from "./issue-explanation";
 import { rules } from "./registry";
 import { SubjectLink } from "./subject-link";
+import { useFileLines } from "./use-file-slips";
 
 import type { Rule, Severity } from "kzkt/registry/rule";
 import type { Finding, FindingSubject } from "kzkt/simulation/output";
@@ -97,6 +99,8 @@ export function IssuesPanel() {
   const findings = useFindings();
   const isWithheld = useFindingsWithheld();
   const show = useShowFinding();
+  const fileLines = useFileLines();
+  const hasFileLines = fileLines.slips.length > 0;
 
   /*
    * Not `null`, unlike the popover this replaces. A tab that vanishes is a tab
@@ -111,7 +115,7 @@ export function IssuesPanel() {
    * store at 318% tells them the ruleset is weak, in the one place the exercise
    * is trying to teach the opposite.
    */
-  if (findings.length === 0) {
+  if (findings.length === 0 && !hasFileLines) {
     /*
      * **Framed, where "nothing to report" is not**, and the asymmetry is the
      * signal. One of these is an absence and the other is a STATE somebody put
@@ -156,6 +160,7 @@ export function IssuesPanel() {
           }}
         />
       ))}
+      {hasFileLines && <FileGroup {...fileLines} />}
     </div>
   );
 }

@@ -89,6 +89,23 @@ export const setEntryOn = (store: DesignStore, slip: FileSlip, entryNodeId: stri
   });
 };
 
+export const isSameBoard = (board: Board, other: Board): boolean =>
+  board.design === other.design && board.workload === other.workload;
+
+/**
+ * Whether a line still has something to say: the file still holds it, or the board can still take its
+ * value. The next change of the design writes the file again, and a line that nothing reads goes.
+ */
+export const isSlipOpen = (slip: FileSlip, board: Board, boardAsRead: Board): boolean => {
+  if (slip.kind === "unknown-entry") {
+    const [, , classId] = slip.keyPath;
+    return board.workload.requestClasses.some(
+      (each) => each.id === classId && each.entryNodeId === slip.written,
+    );
+  }
+  return isSameBoard(board, boardAsRead) || buildSlipRepair(slip, board) !== undefined;
+};
+
 /** The line as the file has it, in short. */
 export const formatSlipLine = ({ keyPath, value }: FileSlip): string => {
   const isLong = typeof value === "object" && value !== null;
@@ -106,6 +123,11 @@ interface SlipMessage {
 const toShortId = (id: string): string => (id.length > 24 ? `${id.slice(0, 8)}…` : id);
 
 const LINE_GOES = "Your next change removes it from the file.";
+const LINE_WENT = "A change to the design removed it from the file.";
+
+/** The nearest name, as the question that a message asks. */
+const askAbout = (nearestName: string | undefined): string =>
+  nearestName === undefined ? "" : ` Did you mean ${nearestName}?`;
 
 const buildOneSlipMessage = (slip: FileSlip, board: Board): SlipMessage => {
   const { kind, written, nearestName } = slip;
@@ -124,12 +146,21 @@ const buildOneSlipMessage = (slip: FileSlip, board: Board): SlipMessage => {
       repairLabel: canRepair && nodeName !== undefined ? `Use ${nodeName}` : undefined,
     };
   }
-  const question = nearestName === undefined ? "" : ` Did you mean ${nearestName}?`;
   return {
     title: `“${written}” has no effect`,
-    description: `It is in the file, at ${place}.${question} ${LINE_GOES}`,
+    description: `It is in the file, at ${place}.${askAbout(nearestName)} ${LINE_GOES}`,
     repairLabel: canRepair ? `Use ${nearestName ?? ""}` : undefined,
   };
+};
+
+/** One slip in the words of its message, for its row in Issues. */
+export const buildSlipRow = buildOneSlipMessage;
+
+/** The row of a key that a change of the design took out of the file, where the board can take it. */
+export const buildRemovedKeyRow = (slip: FileSlip, board: Board): SlipMessage => {
+  const where = `It was in the file, at ${getSlipPlace(slip, board)}.`;
+  const description = `${where}${askAbout(slip.nearestName)} ${LINE_WENT}`;
+  return { ...buildOneSlipMessage(slip, board), description };
 };
 
 export const buildSlipMessage = (slips: readonly FileSlip[], board: Board): SlipMessage => {

@@ -1,4 +1,7 @@
+import { FILE_ISSUES } from "kzkt/cli/file-issues";
 import { run } from "kzkt/cli/main";
+import { RULES } from "kzkt/registry/loader";
+import { SOLVE_FINDING_CATALOGUE } from "kzkt/simulation/solver";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -48,6 +51,13 @@ const plant = (name: string, at: string, mutate?: (text: string) => string) => {
 
 /** The checkout at sixteen times its traffic, where its retries are a storm and the check blocks. */
 const underLoad = (text: string): string => text.replace("  rps: 1200\n", "  rps: 19200\n");
+
+/** One more node, with a call that also carries a request class which the workload does not have. */
+const withUndeclaredClass = (text: string): string =>
+  text.replace(
+    "edges: {}\n",
+    "  api:\n    componentId: app-server\n    replicas: 2\nedges:\n  client-api:\n    from:\n      nodeId: client\n    to:\n      nodeId: api\n    mode: sync\n    carries:\n      - edits\n      - joins\n      - ghost\n    fanout: 1\n    timeoutMs: 1000\n",
+  );
 
 /** The path `plant` wrote to, which every assertion here names. */
 const planted = (name: string, at: string) => join(sandbox.repo, at, `${name}.design.yaml`);
@@ -252,6 +262,50 @@ describe("kzkt check, configured", () => {
 
     expect(run(["check"], write, { writeError })).toBe(TOOL_ERROR);
     expect(writtenErrors()).toContain("which no rule declares");
+  });
+
+  it("fails no build for an issue of the solver that the config switches off", () => {
+    plant("collab.live-room", "infra/room/kzkt", withUndeclaredClass);
+    expect(run(["check", "--fail-on=warn"], write)).toBe(FOUND);
+    expect(written()).toContain("solve.unknown-request-class");
+
+    configure("ignore:\n  - solve.unknown-request-class\n  - file.unread-key\n");
+
+    expect(run(["check", "--fail-on=warn"], write, { writeError })).toBe(OK);
+    expect(writtenErrors()).toBe("");
+  });
+
+  it("can switch off each id that a report prints, or says why it cannot", () => {
+    plant("collab.live-room", "infra/room/kzkt");
+    const printedIds = [
+      ...RULES.map((rule) => rule.id),
+      ...[...SOLVE_FINDING_CATALOGUE, ...FILE_ISSUES].map((issue) => issue.ruleId),
+    ];
+    const staysOn = printedIds.filter((id) => {
+      errorOutput.length = 0;
+      configure(`ignore:\n  - ${id}\n`);
+      if (run(["check"], write, { writeError }) === OK) return false;
+      expect(writtenErrors()).toContain(`"${id}" cannot be switched off: `);
+      return true;
+    });
+
+    expect(staysOn.sort()).toEqual([
+      "kzkt.unreadable",
+      "solve.did-not-converge",
+      "solve.oscillates",
+      "solve.request-class-source-missing",
+      "solve.sync-cycle-latency-unbounded",
+    ]);
+  });
+
+  it("says why an issue cannot be switched off", () => {
+    plant("collab.live-room", "infra/room/kzkt");
+    configure("ignore:\n  - solve.oscillates\n");
+
+    expect(run(["check"], write, { writeError })).toBe(TOOL_ERROR);
+    expect(writtenErrors()).toBe(
+      'kzkt: kzkt.config.yaml: "solve.oscillates" cannot be switched off: the figures have no end value.\n',
+    );
   });
 
   describe("an ignored id that a rule used to have", () => {
