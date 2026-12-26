@@ -1,5 +1,5 @@
 import { findParamKeyFor } from "kzkt/registry/component";
-import { emptyCaches, REFUSING_STATUSES } from "kzkt/simulation/rules/empty-caches";
+import { buildColdCacheDesign, REFUSING_STATUSES } from "kzkt/simulation/rules/empty-caches";
 import { solve } from "kzkt/simulation/solver";
 import { getEdgeNetworkMs } from "kzkt/simulation/solver/edge";
 import { resolveCapacity } from "kzkt/simulation/solver/node";
@@ -393,7 +393,7 @@ const findClearingCapacity = (context: FixContext, kind: CapacityFixKind): Capac
     }
     const { design: candidate } = applyCommands(design, commands);
     const solved = search.isWithoutCaches
-      ? (emptyCaches(candidate, components) ?? candidate)
+      ? (buildColdCacheDesign(candidate, components) ?? candidate)
       : candidate;
     const solution = solve({ ...input, design: solved }, { components });
     const reading = search.read(solution, subject.id);

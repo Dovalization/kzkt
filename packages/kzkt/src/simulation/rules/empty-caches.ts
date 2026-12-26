@@ -16,7 +16,7 @@ export const REFUSING_STATUSES: ReadonlySet<LoadStatus> = new Set([
  * The design with each cache empty, as after a restart or a flush: a cache answers nothing, so what
  * is behind it gets each read. Absent where the design has no cache.
  */
-export const emptyCaches = (
+export const buildColdCacheDesign = (
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
 ): Design | undefined => {
@@ -37,7 +37,7 @@ export const findRefusingWithoutCaches = (
   input: SolveInput,
   components: ReadonlyMap<string, ComponentDefinition>,
 ): ReadonlySet<string> => {
-  const design = emptyCaches(input.design, components);
+  const design = buildColdCacheDesign(input.design, components);
   if (!design) return new Set();
 
   const { nodes } = solve({ ...input, design }, { components });
