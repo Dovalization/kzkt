@@ -392,4 +392,6 @@ export interface Finding {
   message: string;
   meaning: string;
   howToFix: string;
+  /** The ids of the nodes that fail because of this error and have no error of their own. */
+  alsoFailing?: readonly string[];
 }

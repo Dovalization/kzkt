@@ -134,7 +134,7 @@ const buildOutcome = (pending: PendingFix, work: FixWork): Outcome | undefined =
   const after = solve({ ...input, design: candidate }, { components: components });
   const candidateFindings = collectFindings(
     rules,
-    buildRuleContext(candidate, after, components, input.workload),
+    buildRuleContext(candidate, after, components, input.workload, input.trafficFactor),
   );
   const sizedNodeIds = listSizedNodeIds(command);
   return {

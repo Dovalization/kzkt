@@ -23,4 +23,5 @@ export const RETIRED_RULE_IDS: ReadonlySet<string> = new Set([
   "spof.replicas-share-deployment",
   "sync.without-timeout-into-saturated",
   "sync.no-timeout-into-saturated",
+  "cache.single-instance",
 ]);

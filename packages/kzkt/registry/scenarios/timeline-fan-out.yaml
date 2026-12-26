@@ -43,8 +43,7 @@ starter:
       label: Timeline API
       componentId: app-server
       replicas: 8
-    # The materialised timelines every read is answered from. Two replicas
-    # because one draws `cache.single-instance` at rest, and a starter should
+    # The materialised timelines every read is answered from. A starter should
     # be quiet until somebody turns the traffic up.
     - id: timelines
       label: Materialised timelines

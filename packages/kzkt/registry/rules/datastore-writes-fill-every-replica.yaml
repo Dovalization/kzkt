@@ -1,0 +1,30 @@
+schema: kzkt/rule@1
+id: datastore.writes-fill-every-replica
+severity: error
+title: Writes fill every replica
+
+message: >-
+  Each replica takes every write, so more replicas do not help.
+
+meaning: >-
+  The writes alone are more than a replica can take, at any number of
+  replicas.
+
+howToFix: >-
+  Send fewer writes, for example in batches. Or split the data over more
+  stores.
+
+match:
+  kind: node
+  where:
+    node:
+      status: [saturated, shedding, queueing]
+      sizeCanTakeWrites: false
+
+# Where one key range takes most of the load, that is the reason, and the key is what to change.
+supersededBy:
+  - datastore.hot-shard
+  - solve.did-not-converge
+  - solve.oscillates
+  - solve.still-converging
+  - solve.sync-cycle-latency-unbounded

@@ -27,6 +27,7 @@ match:
       atMaxReplicas: true
 
 supersededBy:
+  - datastore.writes-fill-every-replica
   - solve.did-not-converge
   - solve.oscillates
   - solve.still-converging

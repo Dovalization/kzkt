@@ -1,8 +1,11 @@
 import { findNearestGroup, getEffectiveOwners } from "kzkt/design/owners";
+import { findParamKeyFor } from "kzkt/registry/component";
 
 import { getEdgeRefusedShare } from "../refused-share";
 import { getRequestClassValue, getTimeoutMs } from "../solver/by-request-class";
 import { isAwaited } from "../solver/edge";
+import { resolveCapacity, toCapacity, writeServiceRatio } from "../solver/node";
+import { REFUSING_STATUSES } from "./empty-caches";
 
 import type { RuleContext } from "./context";
 import type { Edge, Group, NodeInstance } from "kzkt/design/design";
@@ -120,6 +123,30 @@ const getDeclaredOutboundShare = (nodeId: string, context: RuleContext): number 
   );
 };
 
+/**
+ * `NodePredicate.sizeCanTakeWrites`. A replica of a store takes every write of its shard, so with
+ * any number of replicas the busiest one still carries the writes of the busiest shard. More shards
+ * divide them, where the component has that setting.
+ */
+const getSizeCanTakeWrites = (
+  node: NodeInstance,
+  component: ComponentDefinition | undefined,
+  context: RuleContext,
+): boolean | undefined => {
+  const state = context.solution.nodes[node.id];
+  if (!state || component?.archetype !== "datastore") return undefined;
+  if (findParamKeyFor(component, "shards") !== undefined) return true;
+
+  const resolved = resolveCapacity(node, component);
+  const writeRps = Object.entries(state.byRequestClass ?? {})
+    .filter(([requestClassId]) => context.requestClassKinds.get(requestClassId) === "write")
+    .reduce((sum, [, rates]) => sum + (rates.conformingRps ?? rates.offeredRps), 0);
+  const writeLoad =
+    writeRps * writeServiceRatio(resolved) * toCapacity(node.replicas, resolved).hottestShardShare;
+
+  return writeLoad <= resolved.replicaCapacityRps * resolved.shedAbove;
+};
+
 export const matchesNode = (
   node: NodeInstance,
   predicate: NodePredicate,
@@ -168,6 +195,18 @@ export const matchesNode = (
     isClauseMet(where.waitsOnCall, (want) => (state?.waitedOnEdgeId !== undefined) === want) &&
     isClauseMet(where.declaredOutboundShare, (want) =>
       matchesPredicate(getDeclaredOutboundShare(node.id, context), want),
+    ) &&
+    isClauseMet(
+      where.sizeCanTakeWrites,
+      (want) => getSizeCanTakeWrites(node, component, context) === want,
+    ) &&
+    // Last, so the second solve runs only for a node that meets each other clause.
+    isClauseMet(
+      where.refusesWithoutCaches,
+      (want) =>
+        state !== undefined &&
+        (!REFUSING_STATUSES.has(state.loadStatus) &&
+          context.getRefusingWithoutCaches().has(node.id)) === want,
     )
   );
 };

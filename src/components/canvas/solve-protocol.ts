@@ -1,5 +1,6 @@
 import { FixUnreachable, resolveFixForFinding } from "kzkt/design/fix";
 import { findBlastRadius } from "kzkt/simulation/blast-radius";
+import { findRefusingWithoutCaches } from "kzkt/simulation/rules/empty-caches";
 import { solve } from "kzkt/simulation/solver";
 import { type RungSummary, summariseRung } from "kzkt/simulation/traffic-sweep";
 
@@ -40,6 +41,7 @@ export type SolveAsk =
   | { kind: "solve"; input: SolveInput }
   | { kind: "rung"; input: SolveInput; from: SolveStart }
   | { kind: "system"; input: SolveInput }
+  | { kind: "without-caches"; input: SolveInput }
   | ImpactAsk
   | FixAsk;
 
@@ -47,6 +49,7 @@ export type SolveAnswer =
   | { kind: "solve"; result: SolveResult }
   | { kind: "rung"; summary: RungSummary }
   | { kind: "system"; system: SolveResult["system"]; status: SolveResult["status"] }
+  | { kind: "without-caches"; refusing: ReadonlySet<string> }
   | { kind: "impact"; comparison: SolveComparison }
   | { kind: "fix"; resolution: FixResolution };
 
@@ -91,6 +94,12 @@ export const answer = (request: SolveRequest): SolveReply => {
       const { system, status } = solve(request.input, { components });
       return { id: request.id, kind: "system", system, status };
     }
+    case "without-caches":
+      return {
+        id: request.id,
+        kind: "without-caches",
+        refusing: findRefusingWithoutCaches(request.input, components),
+      };
     case "impact":
       return {
         id: request.id,

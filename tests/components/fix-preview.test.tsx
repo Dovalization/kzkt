@@ -105,7 +105,7 @@ describe("what a fix does to the issue of its window", () => {
     );
 
     expect(dialog).toHaveTextContent(
-      "Author profiles is full nextIt then refuses 41% of its requests. This adds 1 issue.",
+      "Author profiles is full nextIt then refuses 41% of its requests. This adds 2 issues.",
     );
     expect(dialog).toHaveTextContent(/Issue cleared/);
     expect(within(dialog).getByRole("button", { name: "Apply anyway" })).toBeInTheDocument();
@@ -131,7 +131,7 @@ describe("what a fix does to the issue of its window", () => {
     );
 
     expect(dialog).toHaveTextContent(
-      "Serves fewer requests than nowOrder records is full next and refuses 63% of its requests. 1 other node is full too. This adds 3 issues.",
+      "Serves fewer requests than nowOrder records is full next and refuses 63% of its requests. 1 other node is full too. This adds 4 issues.",
     );
   });
 

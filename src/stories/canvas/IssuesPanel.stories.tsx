@@ -1,4 +1,4 @@
-import { expect, screen, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { IssuesPanel } from "@/components/canvas/issues-panel";
 
@@ -149,20 +149,33 @@ export const Fixing: Story = {
     // By the finding that fires at 12x, so the click waits for the worker's answer at 12x.
     const [wrench] = await canvas.findAllByRole(
       "button",
-      { name: /^preview fix for node at its limit/i },
+      { name: /^preview fix for retry storm/i },
       AFTER_THE_SOLVE,
     );
     if (!wrench) throw new Error("expected a fix control on a rule that ships one");
     await userEvent.click(wrench);
 
     /*
-     * At 12x each copy of the ledger takes each write, so no number of replicas is enough. The
-     * dialog says so, and its button leads to the ledger (ADR-052).
+     * At 12x each copy of the ledger takes each write. More replicas end the storm and leave the
+     * ledger full, and the dialog says so before the change.
      */
+    const dialog = await screen.findByRole("dialog");
+    await waitFor(() => expect(dialog).toHaveTextContent("Order ledger is still full"), {
+      timeout: 10_000,
+    });
+  },
+};
+
+/**
+ * A node that fails only because of a node below has no line of its own: the issue at the cause
+ * names it, and its name selects it.
+ */
+export const AlsoFailing: Story = {
+  decorators: [canvasHarness({ scene: designScene(), trafficFactor: 16 })],
+  play: async ({ canvas }) => {
     await expect(
-      await screen.findByText("More replicas do not help", undefined, { timeout: 10_000 }),
+      (await canvas.findAllByText(/^Also failing:/, undefined, AFTER_THE_SOLVE))[0],
     ).toBeVisible();
-    await expect(screen.getByRole("button", { name: "Show Order ledger" })).toBeVisible();
   },
 };
 

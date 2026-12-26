@@ -5,11 +5,25 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ## Unreleased
 
+- **A solve that stops at its cap of 64 rounds has new conditions and words.** "Figures close, not
+  exact" is a warning. It fires where each load, latency and error share of each node moved by 1% or
+  less in the last 16 rounds. Otherwise the solve shows the error "Figures keep moving", which was
+  "Load swings". It names the figure that moved, the range of the requests served and the cause in
+  the design. The rule ids stay, but a build can go red or green with no change to the design.
+- **An error names the nodes that fail because of it.** `kzkt check` prints "Also failing: Shoppers,
+  Load balancer" under the error at the cause, and the other formats put it after the message. No
+  issue is added or removed.
 - **A full node is an error.** A new rule, `capacity.at-limit`, fires on each node of any kind that
   refuses requests and that no sharper rule speaks for, and `capacity.no-replicas` on a node with
   traffic and no replicas. "Full, with no autoscaling", "Autoscaler at its maximum", "Thread pool
   full" and "Store limited by a hot shard" were warnings and are errors. Both new rules block in this
   version, so a build can go red with no change to the design.
+- **A new rule, `datastore.writes-fill-every-replica`**, is an error on a full store where no size
+  takes its writes: each replica takes each write, and the component has no shards to add. It takes
+  the place of the full-node error on that store.
+- **A new rule, `datastore.too-small-without-its-cache`** ("Empty cache overloads the database"),
+  warns on a store that would be full with one of its caches empty, and does not block in this version. It replaces "Most reads rest on one cache"
+  (`cache.single-instance`), which an `ignore` list may still name.
 - **"Retries with no timeout" is a warning.** A build with the default `--fail-on=error` no longer
   fails for it.
 - **A new rule, `call.without-timeout`**, warns on each call that has no timeout and no retry, where
