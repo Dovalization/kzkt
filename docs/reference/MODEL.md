@@ -3,6 +3,10 @@
 **Canonical for what the solver models, and why.** It defers to `docs/reference/SCHEMA.md` for what a
 design can say, and to `docs/reference/GLOSSARY.md` for the name of each domain term.
 
+**How accurate is it?** No real system was available to measure against. Each error in this
+document is the difference from an exact formula or from an event simulation of our own (§9, §10).
+The table of §10.2 gives the known error of each figure. §8 lists the known defects.
+
 Every choice below names its reason and where the evidence lives, so that a number on the board can
 be traced to a decision rather than to a line that happened to compile. Where a choice is known to be wrong, it says so and points at
 `docs/evidence/scope-simulation-audit.md`, which is the record of the audit that found it.
