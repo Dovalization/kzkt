@@ -68,10 +68,10 @@ export const annotations = (
   file: string,
   positions: PositionMap | undefined,
   profile: string | undefined,
-  nameNode: (nodeId: string) => string = (nodeId) => nodeId,
+  getNodeName: (nodeId: string) => string = (nodeId) => nodeId,
 ): Annotation[] => {
   const shared = {
-    alsoFailing: finding.alsoFailing?.map(nameNode).join(", "),
+    alsoFailing: finding.alsoFailing?.map(getNodeName).join(", "),
     file,
     severity: finding.severity,
     ruleId: finding.ruleId,
@@ -337,7 +337,7 @@ export const toReport = (
       ...outcome.profiles.flatMap((each) =>
         each.findings.flatMap((finding) =>
           annotations(finding, designPath, positions, each.profile, (nodeId) =>
-            outcome.nameNode(nodeId),
+            outcome.getNodeName(nodeId),
           ),
         ),
       ),

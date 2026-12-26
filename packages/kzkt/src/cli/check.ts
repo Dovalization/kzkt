@@ -48,7 +48,7 @@ export type CheckResult =
       migrated: boolean;
       profiles: CheckedProfile[];
       /** What the report calls a node of this design. */
-      nameNode: (nodeId: string) => string;
+      getNodeName: (nodeId: string) => string;
       slips: readonly FileSlip[];
     }
   /** The file is the problem: it did not parse, or it does not hold together. */
@@ -214,7 +214,7 @@ export function checkDesign(source: DesignSource, options: CheckOptions): CheckR
       design,
       migrated: read.migrated,
       profiles,
-      nameNode: (nodeId) => getNodeDisplayName(nodeId, read.design, options.components),
+      getNodeName: (nodeId) => getNodeDisplayName(nodeId, read.design, options.components),
       slips: read.slips,
     };
   } catch (error) {

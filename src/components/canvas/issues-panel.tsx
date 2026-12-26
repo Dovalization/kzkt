@@ -223,12 +223,15 @@ function AlsoFailing({ nodeIds }: AlsoFailingProps) {
   return (
     <p className="flex flex-wrap items-baseline gap-x-1 pr-3 pb-1 pl-9 text-xs text-muted-foreground">
       Also failing:
-      {nodeIds.map((nodeId, index) => (
-        <span key={nodeId} className="inline-flex min-w-0">
-          <SubjectLink subject={toLinkedSubject("node", nodeId)} className={SUBJECT_CLASS} />
-          {index < nodeIds.length - 1 && ","}
-        </span>
-      ))}
+      {nodeIds.map((nodeId, index) => {
+        const subject = toLinkedSubject("node", nodeId);
+        return (
+          <span key={nodeId} className="inline-flex min-w-0">
+            <SubjectLink subject={subject} className={SUBJECT_CLASS} />
+            {index < nodeIds.length - 1 && ","}
+          </span>
+        );
+      })}
     </p>
   );
 }
