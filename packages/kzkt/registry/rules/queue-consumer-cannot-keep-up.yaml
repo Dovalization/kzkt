@@ -9,12 +9,12 @@ message: >-
   messages.
 
 meaning: >-
-  The queue itself looks healthy, so the problem is easy to miss. A consumer
+  The queue itself can look healthy, so the problem is easy to miss. A consumer
   past its capacity never catches up while this load lasts.
 
 howToFix: >-
-  Add replicas to the consumer, make each message cheaper to process, or send
-  fewer messages. A deeper queue only delays the moment when it is full.
+  Give the consumer more capacity, make each message cheaper to process, or
+  send fewer messages. A deeper queue only delays the moment when it is full.
 
 match:
   kind: edge
