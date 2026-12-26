@@ -1,4 +1,4 @@
-import { expect, screen, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { IssuesPanel } from "@/components/canvas/issues-panel";
 
@@ -159,9 +159,10 @@ export const Fixing: Story = {
      * At 12x each copy of the ledger takes each write. More replicas end the storm and leave the
      * ledger full, and the dialog says so before the change.
      */
-    await expect(
-      await screen.findByText("Order ledger is still full", undefined, { timeout: 10_000 }),
-    ).toBeVisible();
+    const dialog = await screen.findByRole("dialog");
+    await waitFor(() => expect(dialog).toHaveTextContent("Order ledger is still full"), {
+      timeout: 10_000,
+    });
   },
 };
 
