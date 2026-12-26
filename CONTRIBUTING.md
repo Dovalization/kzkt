@@ -132,9 +132,9 @@ entry or raise a count. Only an edit by hand can do that, and review sees it.
 ### The journeys
 
 `pnpm test:journeys` runs Playwright on `tests/journeys/`, a spec for each journey of
-`docs/reference/JOURNEYS.md`. It needs the developer sign-in. Playwright starts `pnpm dev -p 3000`
-with `DEV_SIGN_IN=1`. If a server already runs on port 3000, Playwright uses it, and that server
-must also have `DEV_SIGN_IN=1`.
+`docs/reference/JOURNEYS.md`. It needs the developer sign-in. If a dev server runs in the same
+folder, Playwright uses it, and that server must have `DEV_SIGN_IN=1`. If not, Playwright starts
+`pnpm dev` with `DEV_SIGN_IN=1` on a free port. It does not use the server of another folder.
 
 The journeys are not in `pnpm check` or in a hook. CI runs them (ADR-053). A story that fails
 today has no `test.fail` marker. Section 6 of `JOURNEYS.md` is the only record of it.
