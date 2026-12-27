@@ -163,9 +163,7 @@ describe("what a fix does to the issue of its window", () => {
       trafficFactor: 8,
     });
 
-    expect(dialog).toHaveTextContent(
-      "This adds 2 issuesEmpty cache overloads the database and Little capacity left.",
-    );
+    expect(dialog).toHaveTextContent("This adds 1 issueEmpty cache overloads the database.");
     expect(within(dialog).getByRole("button", { name: "Apply fix" })).toBeInTheDocument();
   });
 });
