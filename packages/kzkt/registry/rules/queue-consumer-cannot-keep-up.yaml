@@ -47,5 +47,10 @@ supersededBy:
   - solve.oscillates
   - solve.still-converging
   - solve.sync-cycle-latency-unbounded
-# No `fix`: more consumers are one repair of three. The others are cheaper messages and fewer of
-# them, and only the user knows which one the system can have.
+
+# More consumers are one repair of three, and the only one that a size can prove. The text names
+# the other two: cheaper messages, and fewer of them.
+fix:
+  kind: change
+  field: to.replicas
+  valueFrom: { kind: replicasThatRefuseNothing }
