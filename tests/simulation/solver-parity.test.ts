@@ -1006,6 +1006,21 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * service time. One mistyped service time held the solve for minutes. The latency has had the same
  * limit since `finite-queue.ts`, which says why it can only overstate a wait. No figure in this file
  * moves: no node here has as many servers.
+ *
+ * ── The search for a retried wait finds a narrow step (signed off 2026-12-27) ──
+ *
+ * The Newton search ended at a small step, and on a narrow component of the mixture a step can be
+ * small where the level is still far. So the wait of a retried call could stop before that
+ * component, most of all where the times of the target are almost constant. The search now ends
+ * only where the level is within 10⁻³ too. MODEL.md §8 item 59.
+ *
+ * What moved: 662 settled solves of 24,000 of 4,000 random designs, at 0.5 to 16 times the traffic.
+ * Against a solve with an exact search, 622 came closer, 28 stayed as far, and 12 went further away
+ * by at most 0.04 percentage points. 386 were more than 1% off, and 83 are now. No solve stopped
+ * settling, and the six of one design started to. 13 status words changed, and no issue did. The
+ * error went both ways, also the way that is not safe.
+ *
+ * Nothing in this file moved, and none of 23,520 solves of the starters and the one-edit designs.
  */
 
 const REGISTRY = buildComponentRegistry();
