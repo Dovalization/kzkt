@@ -19,6 +19,7 @@ import { toInitials } from "@/shared/lib/initials";
 import { announceSignOut, forgetAccountNames } from "@/workspace/storage/sign-out";
 
 import type { ActionEntry } from "@/components/ui/action-menu";
+import type { MenuHeadingText } from "@/components/ui/menu-entry";
 
 /** How long the question about the session waits, so that the tab does not hold its keys for ever. */
 const SESSION_ANSWER_LIMIT_MS = 5_000;
@@ -70,7 +71,8 @@ export function AccountMenu({ name, email, image, workspaceId }: AccountMenuProp
     });
   };
 
-  const heading = email ?? displayName;
+  const heading: MenuHeadingText =
+    name === null ? { name: displayName } : { name, line: email ?? undefined };
   const placeEntries: ActionEntry[] = [
     { name: "Scenarios", icon: Target, render: <Link href={sceneHref.scenarios()} /> },
     { name: "Designs", icon: FolderOpen, render: <Link href={sceneHref.designs()} /> },

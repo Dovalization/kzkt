@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/menu-entry";
 import { MenuKeys } from "@/components/ui/menu-keys";
 
+import type { MenuHeadingText } from "@/components/ui/menu-entry";
 import type { LucideIcon } from "lucide-react";
 import type { ReactElement, ReactNode } from "react";
 
@@ -41,7 +42,7 @@ interface ActionMenuContentProps {
   groups: readonly (readonly ActionEntry[])[];
   /** The one action that deletes or cannot be undone. It comes last, behind a line, in red. */
   destructive?: ActionEntry | undefined;
-  heading?: string | undefined;
+  heading?: MenuHeadingText | undefined;
   note?: string | undefined;
 }
 
@@ -100,7 +101,12 @@ function ActionMenuContent({
 
   return (
     <div className={MENU_LIST_CLASS} {...lastInput}>
-      {heading !== undefined && <MenuHeading>{heading}</MenuHeading>}
+      {heading !== undefined && (
+        <>
+          <MenuHeading {...heading} />
+          <MenuPrimitive.Separator className={MENU_SEPARATOR_CLASS} />
+        </>
+      )}
       {groups.map((group, index) => {
         const groupKey = group.map((entry) => entry.name).join();
         return (

@@ -74,11 +74,18 @@ export function MenuNote({ id, children }: { id: string; children: ReactNode }) 
 }
 
 /** One line over the entries, for a menu that has to say whose it is. */
-export function MenuHeading({ children }: { children: ReactNode }) {
+/** Who or what a menu is about: a name, and at most one quiet line under it. */
+export interface MenuHeadingText {
+  name: string;
+  line?: string | undefined;
+}
+
+export function MenuHeading({ name, line }: MenuHeadingText) {
   return (
-    <p className="truncate px-2.5 pt-1.5 pb-0.5 text-xs font-medium text-muted-foreground">
-      {children}
-    </p>
+    <div className="flex min-w-0 flex-col px-2.5 pt-1.5 pb-1">
+      <p className="truncate text-sm font-medium text-foreground">{name}</p>
+      {line !== undefined && <p className="truncate text-xs text-muted-foreground">{line}</p>}
+    </div>
   );
 }
 
