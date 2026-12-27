@@ -1000,7 +1000,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  *
  * The product owner signed off on 2026-12-27.
  *
- * ── The search for a retry storm counts at most 100,000 servers (signed off DATE-OF-SIGN-OFF) ──
+ * ── The search for a retry storm counts at most 100,000 servers (signed off 2026-12-27) ──
  *
  * It takes one step for each server at work, and the count is the rate of a replica times its
  * service time. One mistyped service time held the solve for minutes. The latency has had the same
