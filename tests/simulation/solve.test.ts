@@ -620,6 +620,8 @@ describe("async, awaited", () => {
     )?.caption;
 
     expect(unawaitedCaption).toContain("the caller does not wait on this");
+    // The load on the consumer is solved (MODEL.md §3.6), so the caption does not deny it.
+    expect(unawaitedCaption).toContain("The consumer still gets its load.");
     expect(awaitedCaption).toContain("ARE in the caller's call wait");
   });
 });
