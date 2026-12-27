@@ -66,6 +66,18 @@ export const IconsKeysAndDelete: Story = {
     const items = screen.getAllByRole("menuitem");
     await expect(items.at(-1)).toHaveAccessibleName("Delete");
 
+    await userEvent.keyboard("{ArrowDown}");
+    const highlighted = await waitFor(() => {
+      const entry = screen
+        .getAllByRole("menuitem")
+        .find((each) => each.hasAttribute("data-highlighted"));
+      if (entry === undefined) throw new Error("no entry is highlighted");
+      return entry;
+    });
+    await expect(getComputedStyle(highlighted).boxShadow).not.toBe("none");
+    await userEvent.hover(highlighted);
+    await waitFor(() => expect(getComputedStyle(highlighted).boxShadow).toBe("none"));
+
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(canvas.getByRole("button", { name: "More actions" })).toHaveFocus());
   },

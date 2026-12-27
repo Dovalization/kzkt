@@ -12,6 +12,7 @@ import {
   MENU_POPUP_CLASS,
   MENU_SEPARATOR_CLASS,
   MenuNote,
+  useLastInput,
 } from "@/components/ui/menu-entry";
 import { cn } from "@/shared/utils/cn";
 
@@ -34,6 +35,21 @@ interface ChooseMenuProps<Value extends string> {
   /** What the model does not count for some of the entries. */
   note?: string;
   disabled?: boolean;
+}
+
+function ChooseList({
+  describedBy,
+  children,
+}: {
+  describedBy: string | undefined;
+  children: ReactNode;
+}) {
+  const lastInput = useLastInput();
+  return (
+    <SelectPrimitive.List className={MENU_LIST_CLASS} aria-describedby={describedBy} {...lastInput}>
+      {children}
+    </SelectPrimitive.List>
+  );
 }
 
 /** One of several. Every menu that chooses a value is this one. */
@@ -71,10 +87,7 @@ export function ChooseMenu<Value extends string>({
           className="isolate z-50"
         >
           <SelectPrimitive.Popup className={MENU_POPUP_CLASS}>
-            <SelectPrimitive.List
-              className={MENU_LIST_CLASS}
-              {...(note !== undefined && { "aria-describedby": noteId })}
-            >
+            <ChooseList describedBy={note === undefined ? undefined : noteId}>
               {entries.map((entry) => {
                 const lineId = entry.line === undefined ? undefined : `${listId}-${entry.value}`;
                 return (
@@ -100,7 +113,7 @@ export function ChooseMenu<Value extends string>({
                   </SelectPrimitive.Item>
                 );
               })}
-            </SelectPrimitive.List>
+            </ChooseList>
             {note !== undefined && (
               <>
                 <div role="presentation" className={MENU_SEPARATOR_CLASS} />

@@ -13,6 +13,7 @@ import {
   MENU_SEPARATOR_CLASS,
   MenuHeading,
   MenuNote,
+  useLastInput,
 } from "@/components/ui/menu-entry";
 import { MenuKeys } from "@/components/ui/menu-keys";
 
@@ -84,8 +85,10 @@ function ActionMenuContent({
   note,
   noteId,
 }: ActionMenuContentProps & { noteId: string }) {
+  const lastInput = useLastInput();
+
   return (
-    <div className={MENU_LIST_CLASS}>
+    <div className={MENU_LIST_CLASS} {...lastInput}>
       {heading !== undefined && <MenuHeading>{heading}</MenuHeading>}
       {groups.map((group, index) => {
         const groupKey = group.map((entry) => entry.name).join();

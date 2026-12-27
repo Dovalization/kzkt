@@ -1,3 +1,7 @@
+"use client";
+
+import { useState } from "react";
+
 import { cn } from "@/shared/utils/cn";
 
 import type { ReactNode } from "react";
@@ -7,7 +11,7 @@ export const MENU_POPUP_CLASS =
   "z-50 max-h-(--available-height) w-max max-w-72 min-w-(--anchor-width) origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-border outline-none duration-100 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95";
 
 /** The column inside the popup. The gap keeps a pointed entry's ground apart from the current one's. */
-export const MENU_LIST_CLASS = "flex flex-col gap-0.5 outline-none";
+export const MENU_LIST_CLASS = "group/menu flex flex-col gap-0.5 outline-none";
 
 /** The sign of the current choice. Change it here, and only here. */
 export const CURRENT_CHOICE = {
@@ -20,6 +24,7 @@ export const MENU_ENTRY_CLASS = cn(
   "group/entry relative flex min-h-8 w-full cursor-default items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm outline-none select-none",
   "has-data-[slot=entry-line]:items-start",
   "data-highlighted:not-data-selected:bg-accent/50",
+  "group-data-[input=keyboard]/menu:data-highlighted:ring-1 group-data-[input=keyboard]/menu:data-highlighted:ring-ring group-data-[input=keyboard]/menu:data-highlighted:ring-inset",
   "data-disabled:pointer-events-none data-disabled:opacity-50",
   "data-[variant=destructive]:text-destructive data-[variant=destructive]:data-highlighted:bg-destructive/10",
   "[&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground has-data-[slot=entry-line]:[&_svg]:mt-0.5 data-[variant=destructive]:[&_svg]:text-current",
@@ -75,4 +80,27 @@ export function MenuHeading({ children }: { children: ReactNode }) {
       {children}
     </p>
   );
+}
+
+/**
+ * Which hand moved last, for the list of a menu: a key, or the pointer. The browser cannot tell,
+ * because the menu moves the focus under the pointer too. The list mounts again on each opening.
+ */
+interface LastInputProps {
+  "data-input": "keyboard" | "pointer";
+  onKeyDown: () => void;
+  onPointerMove: () => void;
+}
+
+export function useLastInput(): LastInputProps {
+  const [lastInput, setLastInput] = useState<LastInputProps["data-input"]>("keyboard");
+  return {
+    "data-input": lastInput,
+    onKeyDown: () => {
+      setLastInput("keyboard");
+    },
+    onPointerMove: () => {
+      setLastInput("pointer");
+    },
+  };
 }
