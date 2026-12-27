@@ -1,12 +1,16 @@
 import { describeSlip } from "kzkt/design/format/slips";
+import { isWorseStatus } from "kzkt/simulation/node-status";
+import { STATUS_LABEL } from "kzkt/simulation/status-label";
 
 import { type Paint, plain, STATUS_TONE, wrap } from "./terminal";
 
-import type { DesignComparison, DiffResult } from "./diff";
+import type { BoardChange, ChangedParts, DesignComparison, DiffResult } from "./diff";
+import type { NodeStatus } from "kzkt/primitives";
 import type { NodeImpact, SolveComparison } from "kzkt/simulation/solve-diff";
 
 /**
- * A comparison as prose. Two renderings, one set of sentences.
+ * A comparison as text. A terminal gets one sentence for each design. A comment gets a table of
+ * the figures for each design that has one, in the words and the formats of the board.
  */
 
 export type DiffFormat = "human" | "markdown";
@@ -29,10 +33,34 @@ const toMarkdownText: Quote = (text) =>
     .replaceAll("|", "&#124;")
     .replace(/\s*[\r\n]+\s*/g, " ");
 
+/** A name of a node goes into a comment as written, so it can start no emphasis and no link. */
+const toMarkdownName: Quote = (text) => toMarkdownText(text).replace(/[\\`*_[\]~]/g, "\\$&");
+
+/** It follows "the" in a sentence of a terminal, and "The" under a table. */
+const WORKLOAD_CAVEAT = "workload changed too, so this is not attributable to the design alone";
+const WORKLOAD_ONLY_CAVEAT = "workload changed, and the design did not";
+const PROFILES_CAVEAT = "workload profiles changed, and diff does not compare them";
+
+const listProfileCaveats = ({ profiles }: ChangedParts): string[] =>
+  profiles ? [PROFILES_CAVEAT] : [];
+
+/** What a reader must know beside the figures of a design that moved. */
+const listCaveats = (changed: ChangedParts): string[] => [
+  ...(changed.workload ? [changed.design ? WORKLOAD_CAVEAT : WORKLOAD_ONLY_CAVEAT] : []),
+  ...listProfileCaveats(changed),
+];
+
+const formatAsides = (caveats: readonly string[]): string =>
+  caveats.map((caveat) => ` (the ${caveat})`).join("");
+
 const formatNodeMovement = (impact: NodeImpact, paint: Paint, quote: Quote): string =>
   impact.status === undefined
     ? `${quote(impact.nodeId)} errors ${formatSigned(impact.errorRate * 100, 2, "%")}`
-    : `${quote(impact.nodeId)} ${paint(impact.status.from, STATUS_TONE[impact.status.from])} → ${paint(impact.status.to, STATUS_TONE[impact.status.to])}`;
+    : `${quote(impact.nodeId)} ${formatPaintedStatus(impact.status.from, paint)} → ${formatPaintedStatus(impact.status.to, paint)}`;
+
+/** The word the board writes on a card. */
+const formatPaintedStatus = (status: NodeStatus, paint: Paint): string =>
+  paint(STATUS_LABEL[status].toLowerCase(), STATUS_TONE[status]);
 
 /**
  * The deltas worth printing, and only those.
@@ -78,16 +106,15 @@ const formatSentence = (entry: DesignComparison, paint: Paint, quote: Quote): st
       return `${path} — removed`;
     case "unchanged":
       return `${path} — unchanged`;
+    case "profiles-only":
+      return `${path} — only its workload profiles changed, and diff does not compare them`;
     case "quiet":
-      return `${path} — changed, and it moves nothing a solver can see`;
+      return `${path} — changed, and it moves nothing a solver can see${formatAsides(listProfileCaveats(entry.changed))}`;
     case "unreadable":
       return `${path} — cannot be compared: ${quote(entry.reason)}`;
     case "moved": {
       const moved = formatMovementLines(entry.comparison, paint, quote).join(", ");
-      const caveat = entry.workloadChanged
-        ? " (the workload changed too, so this is not attributable to the design alone)"
-        : "";
-      return `${path} — ${moved}${caveat}`;
+      return `${path} — ${moved}${formatAsides(listCaveats(entry.changed))}`;
     }
   }
 };
@@ -99,6 +126,69 @@ const listSlipSentences = (result: DiffResult, quote: Quote): string[] =>
         `${quote(path)}${line === undefined ? "" : `:${line.toString()}`} — ${quote(describeSlip(slip))}`,
     ),
   );
+
+const formatBold = (text: string): string => `**${text}**`;
+
+const formatTable = ({ figures, statuses }: BoardChange): string[] => {
+  const rows = [
+    ...figures.map(({ label, before, after, tone }) => [
+      label,
+      before,
+      tone === "worse" ? formatBold(after) : after,
+    ]),
+    ...statuses.map(({ name, from, to }) => [
+      toMarkdownName(name),
+      STATUS_LABEL[from],
+      isWorseStatus(from, to) ? formatBold(STATUS_LABEL[to]) : STATUS_LABEL[to],
+    ]),
+  ];
+  if (rows.length === 0) return [];
+
+  const lines = [["Whole design", "Before", "After"], ["---", "---", "---"], ...rows];
+  return [lines.map((cells) => `| ${cells.join(" | ")} |`).join("\n")];
+};
+
+const formatNames = (lead: string, names: readonly string[]): string[] =>
+  names.length === 0 ? [] : [`${lead}: ${names.map(toMarkdownName).join(", ")}.`];
+
+/** The table of a design and what goes under it, or nothing where there is neither. */
+const formatSection = (entry: DesignComparison): string | undefined => {
+  if (entry.kind !== "moved" && entry.kind !== "quiet") return undefined;
+
+  const { board } = entry;
+  const blocks = [
+    ...formatTable(board),
+    ...(board.unsettled === undefined
+      ? []
+      : [`The solver does not settle ${board.unsettled} the change, so there are no figures.`]),
+    ...formatNames("Added", board.added),
+    ...formatNames("Removed", board.removed),
+  ];
+  if (blocks.length === 0) return undefined;
+
+  const caveats =
+    entry.kind === "moved" ? listCaveats(entry.changed) : listProfileCaveats(entry.changed);
+  const sentences = caveats.map((caveat) => `The ${caveat}.`);
+  const ignores = entry.ignores.map((line) => `- ${toMarkdownText(line)}`).join("\n");
+  return [
+    `#### ${toMarkdownText(entry.path)}`,
+    ...blocks,
+    ...(ignores === "" ? [] : [ignores]),
+    ...sentences,
+  ].join("\n\n");
+};
+
+/** A design with no table takes one line. */
+const formatListLine = (entry: DesignComparison): string => {
+  const line =
+    entry.kind === "moved"
+      ? `- ${toMarkdownText(entry.path)} — changed, and no figure or status moves${formatAsides(listCaveats(entry.changed))}`
+      : `- ${formatSentence(entry, plain, toMarkdownText)}`;
+  return [line, ...listIgnoreLines(entry).map((each) => `  - ${toMarkdownText(each)}`)].join("\n");
+};
+
+const listIgnoreLines = (entry: DesignComparison): readonly string[] =>
+  "ignores" in entry ? entry.ignores : [];
 
 /** Whether anything here is worth a user's attention at all. */
 const isQuietResult = (result: DiffResult): boolean =>
@@ -121,21 +211,24 @@ export const formatDiff = (
   }
 
   if (format === "human") {
-    const sentences = [
-      ...result.designs.map((entry) => formatSentence(entry, paint, keepText)),
-      ...listSlipSentences(result, keepText),
+    const lines = [
+      ...result.designs.flatMap((entry) => [
+        wrap(formatSentence(entry, paint, keepText), "  ", "    "),
+        ...listIgnoreLines(entry).map((line) => wrap(line, "    ", "      ")),
+      ]),
+      ...listSlipSentences(result, keepText).map((sentence) => wrap(sentence, "  ", "    ")),
     ];
-    return `${sentences.map((sentence) => wrap(sentence, "  ", "    ")).join("\n")}\n`;
+    return `${lines.join("\n")}\n`;
   }
 
-  /*
-   * A heading and a list, and no table. A comment renders inside a thread that
-   * is already mostly prose, and the deltas are one line each — a table would
-   * be scaffolding around three words.
-   */
-  const body = result.designs
-    .map((entry) => `- ${formatSentence(entry, plain, toMarkdownText)}`)
+  // The tables come first, so that a line of the list does not read as part of a design above it.
+  const entries = result.designs.map((entry) => ({ entry, section: formatSection(entry) }));
+  const sections = entries.flatMap(({ section }) => section ?? []);
+  const list = entries
+    .filter(({ section }) => section === undefined)
+    .map(({ entry }) => formatListLine(entry))
     .join("\n");
+  const body = [...sections, ...(list === "" ? [] : [list])].join("\n\n");
   const slipSentences = listSlipSentences(result, toMarkdownText);
   const notes =
     slipSentences.length === 0

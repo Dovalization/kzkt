@@ -1,4 +1,6 @@
-import { formatRps, plural } from "@/shared/lib/format";
+import { formatRps } from "kzkt/simulation/figure-format";
+
+import { plural } from "@/shared/lib/format";
 
 import type { Design } from "kzkt/design/design";
 import type { AssumedSummary, Skipped } from "kzkt/design/import-result";

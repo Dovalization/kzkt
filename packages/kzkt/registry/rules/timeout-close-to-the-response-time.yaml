@@ -1,0 +1,38 @@
+schema: kzkt/rule@1
+id: timeout.close-to-the-response-time
+introducedIn: "0.4.0"
+severity: warn
+explainsFailures: true
+title: Timeout close to the response time
+
+message: >-
+  At least 1 call in 100 reaches its timeout, and the target has capacity to
+  spare.
+
+meaning: >-
+  These calls fail from the timeout, not from load. More replicas do not help.
+
+howToFix: >-
+  Raise Timeout above the p99 response time of the target. If the target waits
+  on a slow call of its own, look there first.
+
+match:
+  kind: edge
+  where:
+    edge:
+      timeoutRate: { gte: 0.01, lt: 0.05 }
+      to:
+        node:
+          status: healthy
+
+# A timeout that is no longer than the network hop has its own rule, which says why.
+supersededBy:
+  - network.timeout-inside-the-round-trip
+  - solve.did-not-converge
+  - solve.oscillates
+  - solve.still-converging
+  - solve.sync-cycle-latency-unbounded
+
+fix:
+  kind: ask
+  field: timeoutMs

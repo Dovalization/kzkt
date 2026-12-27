@@ -928,7 +928,7 @@ const rows: [string, string][] = [
     "autoscales",
   ),
   ruleProbe(
-    "service.thread-pool-full-utilisation-low",
+    "service.thread-pool-full",
     appBlocked,
     withParams(appBlocked, "app", { params: { concurrency: 1024 } }),
     "1,024 threads",

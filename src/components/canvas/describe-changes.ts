@@ -1,10 +1,11 @@
+import { getIgnoredTitle } from "kzkt/cli/design-ignores";
 import {
   getEdgeDisplayName,
   getNodeDisplayName,
   type RequestClassTitle,
 } from "kzkt/design/display-name";
 
-import type { Design, NodeInstance, ObservedFigures } from "kzkt/design/design";
+import type { Design, IgnoreEntry, NodeInstance, ObservedFigures } from "kzkt/design/design";
 import type { DesignDiff } from "kzkt/design/diff";
 import type { ComponentDefinition } from "kzkt/registry/component";
 
@@ -56,7 +57,21 @@ export const describeChanges = (
       after !== undefined || !fieldsWithNewValue.has(`${nodeId}:${field}`),
   );
 
+  const describeIgnore = (design: Design, { rule, at }: IgnoreEntry): string => {
+    const title = getIgnoredTitle(rule);
+    if (at === undefined) return title;
+    const isEdge = design.edges.some(({ id }) => id === at);
+    const place = isEdge
+      ? getEdgeDisplayName(at, design, components, requestClasses)
+      : getNodeDisplayName(at, design, components);
+    return `${title} for ${place}`;
+  };
+
   return [
+    ...diff.ignoresAdded.map((entry) => `ignored ${describeIgnore(afterDesign, entry)}`),
+    ...diff.ignoresRemoved.map(
+      (entry) => `stopped ignoring ${describeIgnore(beforeDesign, entry)}`,
+    ),
     ...(diff.titleChanged === undefined
       ? []
       : [`renamed “${diff.titleChanged.before}” → “${diff.titleChanged.after}”`]),

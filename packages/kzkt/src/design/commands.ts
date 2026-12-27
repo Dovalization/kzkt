@@ -16,10 +16,19 @@ import {
   unsetEdgeRoute,
   withoutRoutes,
 } from "./edge-commands";
+import {
+  buildIgnoreList,
+  buildIgnoreRemoval,
+  buildIgnoreSwitches,
+  isOtherCall,
+  listPlaceIds,
+  toIgnoreKey,
+  withIgnores,
+} from "./ignore";
 import { getGroup } from "./lookup";
 import { withoutFieldProvenance, withProvenanceRestore } from "./provenance";
 
-import type { Design, Group, LayoutHint, NodeInstance } from "./design";
+import type { Design, Group, IgnoreEntry, LayoutHint, NodeInstance } from "./design";
 import type { Command } from "./history";
 
 const mapNode = (
@@ -128,9 +137,11 @@ const removeNode = (design: Design, command: CommandWithOp<"removeNode">): Comma
     }),
     ...evicted.map((group): Command => ({ op: "setGroup", group })),
   ];
+  const dropped = buildIgnoreRemoval(withoutNode, new Set([command.nodeId, ...orphanedIds]));
+  restore.push(...dropped.restore);
 
   return {
-    design: withoutLayoutHint(withoutRoutes(withoutNode, orphanedIds), command.nodeId),
+    design: withoutLayoutHint(withoutRoutes(dropped.design, orphanedIds), command.nodeId),
     inverse: { op: "batch", label: `restored ${command.nodeId}`, commands: restore },
     dirty: buildDirtySet({
       // The nodes at the far end of each cascaded edge repaint too — their
@@ -414,6 +425,18 @@ const unsetRateLimit = (
 };
 
 /**
+ * A file can hold an empty name, note or list of owners, and the commands that write one refuse it.
+ * The inverse of an edit therefore clears the field, which says the same.
+ */
+const isStated = <T extends string | string[]>(previous: T | undefined): previous is T =>
+  previous !== undefined && [previous].flat().some((each) => each.trim().length > 0);
+
+const toLabelInverse = (nodeId: string, previous: string | undefined): Command =>
+  isStated(previous)
+    ? { op: "setNodeLabel", nodeId, label: previous }
+    : { op: "unsetNodeLabel", nodeId };
+
+/**
  * A node's own name, in force over the component's.
  *
  * Blank is refused rather than treated as a clear: a node labelled `""` draws
@@ -432,10 +455,7 @@ const setNodeLabel = (design: Design, command: CommandWithOp<"setNodeLabel">): C
   }
 
   return {
-    inverse:
-      previous === undefined
-        ? { op: "unsetNodeLabel", nodeId: command.nodeId }
-        : { op: "setNodeLabel", nodeId: command.nodeId, label: previous },
+    inverse: toLabelInverse(command.nodeId, previous),
     design: mapNode(design, command.nodeId, (node) => ({ ...node, label })),
     dirty: buildDirtySet({ nodes: new Set([command.nodeId]) }),
   };
@@ -457,10 +477,7 @@ const unsetNodeLabel = (
   const previous = requireNode(design, "unsetNodeLabel", command.nodeId).label;
 
   return {
-    inverse:
-      previous === undefined
-        ? { op: "unsetNodeLabel", nodeId: command.nodeId }
-        : { op: "setNodeLabel", nodeId: command.nodeId, label: previous },
+    inverse: toLabelInverse(command.nodeId, previous),
     design: mapNode(design, command.nodeId, (node) => {
       if (node.label === undefined) return node;
 
@@ -472,9 +489,9 @@ const unsetNodeLabel = (
 };
 
 const toNotesInverse = (nodeId: string, previous: string | undefined): Command =>
-  previous === undefined
-    ? { op: "unsetNodeNotes", nodeId }
-    : { op: "setNodeNotes", nodeId, notes: previous };
+  isStated(previous)
+    ? { op: "setNodeNotes", nodeId, notes: previous }
+    : { op: "unsetNodeNotes", nodeId };
 
 /**
  * A node's notes, trimmed at both ends for `setNodeLabel`'s reason. Blank is refused, because
@@ -515,9 +532,9 @@ const unsetNodeNotes = (
 };
 
 const toOwnersInverse = (nodeId: string, previous: string[] | undefined): Command =>
-  previous === undefined
-    ? { op: "unsetNodeOwners", nodeId }
-    : { op: "setNodeOwners", nodeId, owners: previous };
+  isStated(previous)
+    ? { op: "setNodeOwners", nodeId, owners: previous }
+    : { op: "unsetNodeOwners", nodeId };
 
 /**
  * Names the owners of a node, which then no longer takes the owners of a group (ADR-048).
@@ -628,6 +645,36 @@ const setTitle = (design: Design, command: CommandWithOp<"setTitle">): CommandRe
     design: { ...design, title },
     dirty: buildEmptyDirtySet(),
     inverse: { op: "setTitle", title: design.title },
+  };
+};
+
+/** No node draws the list, so nothing is dirty: the issues are read from the design again. */
+const setIgnore = (design: Design, command: CommandWithOp<"setIgnore">): CommandResult => {
+  const { rule, at, between, isIgnored, isRestore = false } = command;
+  const entry: IgnoreEntry = at === undefined ? { rule } : { rule, at };
+  const isMissingPlace = at !== undefined && !listPlaceIds(design).has(at);
+  const isRefused = isIgnored && !isRestore && isMissingPlace;
+  if (isRefused) {
+    throw new CommandError("setIgnore", `no node and no edge is \`${at}\``);
+  }
+
+  const hasMoved = at !== undefined && between !== undefined && isOtherCall(design, at, between);
+  if (isIgnored && hasMoved) {
+    throw new CommandError("setIgnore", `the call \`${at}\` goes between other nodes now`);
+  }
+
+  const before = design.ignore ?? [];
+  const next = isIgnored
+    ? buildIgnoreList([...before, entry])
+    : before.filter((each) => toIgnoreKey(each) !== toIgnoreKey(entry));
+  return {
+    design: withIgnores(design, next),
+    dirty: buildEmptyDirtySet(),
+    inverse: {
+      op: "batch",
+      label: "restored the ignored rules",
+      commands: buildIgnoreSwitches(next, before),
+    },
   };
 };
 
@@ -812,6 +859,8 @@ export function applyCommand(design: Design, command: Command): CommandResult {
       return setTitle(design, command);
     case "setDescription":
       return setDescription(design, command);
+    case "setIgnore":
+      return setIgnore(design, command);
     // All-or-nothing for free, from purity: a command that throws halfway
     // leaves the caller holding the design it passed in.
     case "batch":

@@ -49,11 +49,21 @@ const VARIANT_MARKS = {
 const VIEW_BOX = `0 0 ${String(MINIATURE_BOX.width)} ${String(MINIATURE_BOX.height)}`;
 const GLYPH_SHARE_OF_DIAMETER = 0.56;
 
+/** The top and the foot of a name, so that a name of two lines stays inside the box. */
+const listNameEnds = (name: MiniatureName, fontSizeUnits: number): Point[] => {
+  const { x, y } = name.anchor;
+  return [
+    { x, y: y - fontSizeUnits },
+    { x, y: y + (name.lines.length - 1) * name.lineHeightUnits },
+  ];
+};
+
 /** The move that puts the middle of what is drawn at the middle of the box. */
-const getCentringOffset = (miniature: Miniature): Point => {
+const getCentringOffset = (miniature: Miniature, shownNames: readonly MiniatureName[]): Point => {
   const points = [
     ...miniature.crests.map((crest) => crest.centre),
     ...miniature.edges.flatMap((edge) => edge.points),
+    ...shownNames.flatMap((name) => listNameEnds(name, miniature.nameFontSizeUnits)),
   ];
   if (points.length === 0) return { x: 0, y: 0 };
   const xs = points.map((point) => point.x);
@@ -98,7 +108,7 @@ export function DesignMiniature({
         height: MINIATURE_BOX.height * 3,
       }
     : { x: 0, y: 0, width: MINIATURE_BOX.width, height: MINIATURE_BOX.height };
-  const offset = isCard ? getCentringOffset(miniature) : { x: 0, y: 0 };
+  const offset = isCard ? getCentringOffset(miniature, shownNames) : { x: 0, y: 0 };
   const drawingTransform = `translate(${offset.x.toFixed(2)} ${offset.y.toFixed(2)})`;
   const edgePaths = miniature.edges.map((edge) => ({
     edgeId: edge.edgeId,

@@ -31,6 +31,7 @@ const state = (over: Partial<NodeState> = {}): NodeState => ({
   errorRate: 0,
   replicas: 1,
   costUnits: 0,
+  loadStatus: "healthy",
   status: "healthy",
   latencyP99BreakdownMs: { serviceMs: 50.6, queueingMs: 0, callWaitMs: 29.1 },
   ...over,
@@ -51,9 +52,9 @@ const figuresOf = (node: NodeState | undefined, archetype: Archetype | undefined
 
 describe("a card whose load never settles", () => {
   it("leads with never settles, in red, and shows its answers as a muted dash", () => {
-    const rows = buildBodyRows(state(), "service", { unsettled: "loop" });
+    const rows = buildBodyRows(state({ status: "unconverged" }), "service", { unsettled: "loop" });
 
-    expect(rows[0]).toEqual({ label: "never settles", isFailing: true });
+    expect(rows[0]).toEqual({ label: "never settles", status: "unconverged", isFailing: true });
     expect(rows.find((row) => row.label === "p99")).toMatchObject({ value: "—", isMuted: true });
   });
 
@@ -83,7 +84,7 @@ describe("a card whose replicas nobody sets", () => {
   });
 
   it("still leads with its status when the status is worth saying", () => {
-    const failing = buildBodyRows(state({ errorRate: 0.84 }), "client", fixed);
+    const failing = buildBodyRows(state({ errorRate: 0.84, status: "failing" }), "client", fixed);
 
     expect(failing[0]).toMatchObject({ label: "failing", isFailing: true });
   });
@@ -337,19 +338,22 @@ describe("what a card says when something is wrong", () => {
     const rows = buildBodyRows(full, "service", { waitedOnLabel: "Ledger" });
 
     expect(rows.map((row) => row.label)).toEqual([
-      "pool exhausted",
+      "thread pool full",
       "utilisation",
       "in flight",
       "waits on",
     ]);
-    expect(rows[0]).toEqual({ label: "pool exhausted", status: "queueing" });
+    expect(rows[0]).toEqual({ label: "thread pool full", status: "queueing" });
     expect(rows.slice(1).map((row) => row.status)).toEqual([undefined, undefined, undefined]);
   });
 
   it("writes failing as the word alone on the replicas row, with no error rate", () => {
-    const rows = buildBodyRows(state({ errorRate: 0.5, throughputRps: 1000 }), "service");
+    const rows = buildBodyRows(
+      state({ errorRate: 0.5, throughputRps: 1000, status: "failing" }),
+      "service",
+    );
 
-    expect(rows[0]).toEqual({ label: "failing", status: "healthy", isFailing: true });
+    expect(rows[0]).toEqual({ label: "failing", status: "failing", isFailing: true });
     expect(rows.map((row) => row.label)).toContain("utilisation");
   });
 
@@ -406,15 +410,13 @@ describe("what a card says when something is wrong", () => {
     expect(rows.find((row) => row.label === "waits on")?.value).toBe("Check…API");
   });
 
-  it("marks a failing node whose status is still healthy", () => {
-    // `status` comes from capacity and in-flight work, and neither moves when a
-    // dependency starts rejecting everything — so a client can be `healthy` and failing
-    // at once. Without the flag its status row had no glyph while the badge below the
-    // same card had one, and the card's own outline read green.
-    const [badge] = buildStatusBadges(state({ errorRate: 0.84 }));
+  it("marks a failing node whose load is still healthy", () => {
+    const [badge] = buildStatusBadges(
+      state({ errorRate: 0.84, loadStatus: "healthy", status: "failing" }),
+    );
 
     expect(badge?.label).toBe("failing");
-    expect(badge?.status).toBe("healthy");
+    expect(badge?.status).toBe("failing");
     expect(badge?.isFailing).toBe(true);
   });
 
@@ -442,7 +444,7 @@ describe("what a card says when something is wrong", () => {
     const groups = buildStatusBadgeGroups(full);
     const [badge] = buildStatusBadges(full);
 
-    expect(badge?.label).toBe("pool exhausted");
+    expect(badge?.label).toBe("thread pool full");
     expect(badge?.value).toBeUndefined();
     expect(groups[0]?.level).toBe("refused");
   });
@@ -452,7 +454,7 @@ describe("what a card says when something is wrong", () => {
       state({ status: "queueing", utilisation: 0.75, backlog: 12 }),
     );
 
-    expect(badge?.label).toBe("pool exhausted");
+    expect(badge?.label).toBe("thread pool full");
     expect(badge?.value).toBeUndefined();
   });
 
@@ -791,6 +793,19 @@ describe("the reading beside a card's meter", () => {
     const ledger = state({ offeredRps: 2458, utilisation: 1.0513 });
 
     expect(getMeterReading(ledger, 8000)).toBe("2.5k / 2.3k rps");
+  });
+
+  it("gives a rate past the break two digits, so it agrees with the fill beside it", () => {
+    // Order ledger in checkout at 5x sheds above 90%: one digit read "≈2k / 2.4k" on a full bar.
+    const ledger = state({ offeredRps: 2380, utilisation: 0.99, isRatePastBreak: true });
+
+    expect(getMeterReading(ledger, 8000)).toBe("≈2.4k / 2.4k rps");
+  });
+
+  it("keeps a rate past the break exact where two digits would move the fill", () => {
+    const small = state({ offeredRps: 105, utilisation: 1, isRatePastBreak: true });
+
+    expect(getMeterReading(small, 400)).toBe("105 / 105 rps");
   });
 
   it("leaves out what a rate limit refuses, so the two figures give the fill", () => {

@@ -1,4 +1,7 @@
+import { FILE_ISSUES } from "kzkt/cli/file-issues";
 import { run } from "kzkt/cli/main";
+import { RULES } from "kzkt/registry/loader";
+import { SOLVE_FINDING_CATALOGUE } from "kzkt/simulation/solver";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -46,6 +49,16 @@ const plant = (name: string, at: string, mutate?: (text: string) => string) => {
   writeFileSync(join(directory, `${name}.design.yaml`), mutate ? mutate(text) : text, "utf8");
 };
 
+/** The checkout at sixteen times its traffic, where its retries are a storm and the check blocks. */
+const underLoad = (text: string): string => text.replace("  rps: 1200\n", "  rps: 19200\n");
+
+/** One more node, with a call that also carries a request class which the workload does not have. */
+const withUndeclaredClass = (text: string): string =>
+  text.replace(
+    "edges: {}\n",
+    "  api:\n    componentId: app-server\n    replicas: 2\nedges:\n  client-api:\n    from:\n      nodeId: client\n    to:\n      nodeId: api\n    mode: sync\n    carries:\n      - edits\n      - joins\n      - ghost\n    fanout: 1\n    timeoutMs: 1000\n",
+  );
+
 /** The path `plant` wrote to, which every assertion here names. */
 const planted = (name: string, at: string) => join(sandbox.repo, at, `${name}.design.yaml`);
 
@@ -75,7 +88,7 @@ describe("kzkt check", () => {
   });
 
   it("exits 1 on a finding, naming the file and the rule", () => {
-    plant("checkout.fan-out", "infra/checkout/kzkt");
+    plant("checkout.fan-out", "infra/checkout/kzkt", underLoad);
 
     expect(run(["check", "--format=human"], write)).toBe(FOUND);
     expect(written()).toContain("infra/checkout/kzkt/checkout.fan-out.design.yaml");
@@ -89,7 +102,7 @@ describe("kzkt check", () => {
 
     expect(run(["check", "--format=human", "--fail-on=warn"], write)).toBe(OK);
     expect(written().replaceAll(/\n */g, " ")).toMatch(
-      /info {3}infra\/room\/kzkt\/collab\.live-room\.design\.yaml:\d+ `replica` has no effect\. Did you mean `replicas`\? \(file\.unread-key\)/,
+      /note {3}A key that has no effect \(file\.unread-key\) infra\/room\/kzkt\/collab\.live-room\.design\.yaml:\d+ `replica` has no effect\. Did you mean `replicas`\?/,
     );
 
     output.length = 0;
@@ -104,7 +117,7 @@ describe("kzkt check", () => {
 
     run(["check", "--format=human"], write);
     expect(written().replaceAll(/\n */g, " ")).toContain(
-      "enters at `cleint`, which is not in the design. Did you mean `client`? (file.unknown-entry)",
+      "enters at `cleint`, which is not in the design. Did you mean `client`?",
     );
   });
 
@@ -119,7 +132,7 @@ describe("kzkt check", () => {
 
   it("exits 2 on a file from a build newer than this one", () => {
     plant("checkout.fan-out", "infra/checkout/kzkt", (text) =>
-      text.replace(/kzkt\/design@\d+/, "kzkt/design@2"),
+      text.replace(/kzkt\/design@\d+/, "kzkt/design@3"),
     );
 
     // Not 1: the design is not the problem, this build is.
@@ -128,7 +141,7 @@ describe("kzkt check", () => {
   });
 
   it("finds every design in a tree, and only the files that claim to be ours", () => {
-    plant("checkout.fan-out", "infra/checkout/kzkt");
+    plant("checkout.fan-out", "infra/checkout/kzkt", underLoad);
     plant("feed.read-path", "infra/feed/kzkt");
     // Somebody else's `.design.yaml`, which the schema line is the only way to
     // tell apart — FORMAT §2.
@@ -143,7 +156,7 @@ describe("kzkt check", () => {
   });
 
   it("takes a single file as readily as a directory", () => {
-    plant("checkout.fan-out", "infra/checkout/kzkt");
+    plant("checkout.fan-out", "infra/checkout/kzkt", underLoad);
 
     expect(
       run(["check", "infra/checkout/kzkt/checkout.fan-out.design.yaml", "--format=human"], write),
@@ -251,6 +264,50 @@ describe("kzkt check, configured", () => {
     expect(writtenErrors()).toContain("which no rule declares");
   });
 
+  it("fails no build for an issue of the solver that the config switches off", () => {
+    plant("collab.live-room", "infra/room/kzkt", withUndeclaredClass);
+    expect(run(["check", "--fail-on=warn"], write)).toBe(FOUND);
+    expect(written()).toContain("solve.unknown-request-class");
+
+    configure("ignore:\n  - solve.unknown-request-class\n  - file.unread-key\n");
+
+    expect(run(["check", "--fail-on=warn"], write, { writeError })).toBe(OK);
+    expect(writtenErrors()).toBe("");
+  });
+
+  it("can switch off each id that a report prints, or says why it cannot", () => {
+    plant("collab.live-room", "infra/room/kzkt");
+    const printedIds = [
+      ...RULES.map((rule) => rule.id),
+      ...[...SOLVE_FINDING_CATALOGUE, ...FILE_ISSUES].map((issue) => issue.ruleId),
+    ];
+    const staysOn = printedIds.filter((id) => {
+      errorOutput.length = 0;
+      configure(`ignore:\n  - ${id}\n`);
+      if (run(["check"], write, { writeError }) === OK) return false;
+      expect(writtenErrors()).toContain(`"${id}" cannot be switched off: `);
+      return true;
+    });
+
+    expect(staysOn.sort()).toEqual([
+      "kzkt.unreadable",
+      "solve.did-not-converge",
+      "solve.oscillates",
+      "solve.request-class-source-missing",
+      "solve.sync-cycle-latency-unbounded",
+    ]);
+  });
+
+  it("says why an issue cannot be switched off", () => {
+    plant("collab.live-room", "infra/room/kzkt");
+    configure("ignore:\n  - solve.oscillates\n");
+
+    expect(run(["check"], write, { writeError })).toBe(TOOL_ERROR);
+    expect(writtenErrors()).toBe(
+      'kzkt: kzkt.config.yaml: "solve.oscillates" cannot be switched off: the figures have no end value.\n',
+    );
+  });
+
   describe("an ignored id that a rule used to have", () => {
     const errors: string[] = [];
     const writeError = (text: string) => {
@@ -259,7 +316,7 @@ describe("kzkt check, configured", () => {
 
     beforeEach(() => {
       errors.length = 0;
-      plant("checkout.fan-out", "infra/checkout/kzkt");
+      plant("checkout.fan-out", "infra/checkout/kzkt", underLoad);
       configure("ignore:\n  - datastore.hot-partition\n  - fanout.into-loaded-dependency\n");
     });
 
@@ -338,7 +395,7 @@ describe("kzkt check, configured", () => {
   });
 
   it("takes `failOn` from the config, and lets a flag override it", () => {
-    plant("checkout.fan-out", "infra/checkout/kzkt");
+    plant("checkout.fan-out", "infra/checkout/kzkt", underLoad);
     configure("failOn: never\n");
 
     expect(run(["check", "--format=human"], write)).toBe(OK);

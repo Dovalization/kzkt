@@ -1,5 +1,6 @@
 "use client";
 
+import { formatRps } from "kzkt/simulation/figure-format";
 import { toRequestClassEntryRates, toSimpleWorkload } from "kzkt/simulation/workload";
 import { Activity } from "lucide-react";
 
@@ -7,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { PROVENANCE_ICON } from "@/components/ui/icons";
 import { RequestClassKindTag } from "@/components/ui/request-class-kind-tag";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { formatFactor, formatRps } from "@/shared/lib/format";
+import { formatFactor } from "@/shared/lib/format";
 
 import { sumEntryRps } from "./entry-rps";
 import { useInteraction, useInteractionStore } from "./interaction-provider";

@@ -51,11 +51,11 @@ export const SaysWhatShareIsAnsweredInTheNote: Story = {
     await waitFor(
       () =>
         expect(
-          canvas.getByText(/of the \d+(\.\d)?% of the requests that are answered\.$/),
+          canvas.getByText(/of the \d+(\.\d)?% of the requests that get a response\.$/),
         ).toBeInTheDocument(),
       AFTER_THE_SOLVE,
     );
-    await expect(canvas.getByText(/^p99/)).toHaveTextContent(/^p99 \S+$/);
+    await expect(canvas.getByText(/^p99/)).toHaveTextContent(/^p99 ≈[\d.]+m?sabout [\d.]+m?s$/);
   },
 };
 
@@ -215,6 +215,35 @@ export const WithoutTheP50: Story = {
     await expectOnScreen(bar.errorsWord);
     await expectEveryWordAnnounced(bar.bar);
     await expect(bar.bar.getBoundingClientRect().height).toBeLessThan(ONE_ROW_MAX_HEIGHT_PX);
+  },
+};
+
+/**
+ * The widths where the bar gives up words or closes its gaps, as `traffic-bar.tsx` sets them. Just
+ * above one, the bar is at its fullest for its width, so a face that draws wider wraps it there first.
+ */
+const THRESHOLD_WIDTHS_PX = [777, 818, 905, 1096];
+const WIDTHS_PAST_A_THRESHOLD_PX = 8;
+
+/** One row on both sides of each threshold, and at no width that a story names by chance. */
+export const OneRowAtEachThreshold: Story = {
+  decorators: loadedBar("w-[1100px]"),
+  play: async ({ canvasElement }) => {
+    await waitForTheSolve(canvasElement);
+    const { bar } = readBar(canvasElement);
+    const holder = bar.closest<HTMLElement>(".w-\\[1100px\\]");
+    if (!holder) throw new Error("the story has no box of a set width");
+
+    const wrapped: number[] = [];
+    const widths = THRESHOLD_WIDTHS_PX.flatMap((threshold) =>
+      Array.from({ length: WIDTHS_PAST_A_THRESHOLD_PX + 1 }, (_, past) => threshold + past),
+    );
+    for (const width of widths) {
+      holder.style.width = `${width}px`;
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      if (bar.getBoundingClientRect().height >= ONE_ROW_MAX_HEIGHT_PX) wrapped.push(width);
+    }
+    await expect(wrapped).toEqual([]);
   },
 };
 

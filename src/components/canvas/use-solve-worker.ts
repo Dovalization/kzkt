@@ -8,8 +8,8 @@ import { describeWorkerError } from "./describe-worker-error";
 import type { SolveAnswer, SolveAsk, SolveReply } from "./solve-protocol";
 
 /**
- * One worker, one question at a time, and the last answer held (`CLAUDE.md`, Stack). The live answer has
- * this worker to itself, deliberately: the headroom ladder runs on a pool of its own.
+ * One worker, one question at a time, and the last answer held (`CLAUDE.md`, Stack). Each caller has a
+ * worker of its own, deliberately, so no second question sits in front of the live answer.
  */
 
 /** `false` on the server and in jsdom, where every answer is computed inline. */

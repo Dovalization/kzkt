@@ -1,7 +1,7 @@
 schema: kzkt/rule@1
 id: scale.fixed-fleet-saturated
-severity: warn
-title: Saturated, with no autoscaling
+severity: error
+title: Full, with no autoscaling
 
 message: >-
   This fleet is out of capacity and does not autoscale, so the traffic above its
@@ -9,7 +9,7 @@ message: >-
 
 meaning: >-
   The nodes behind this one never see the traffic that it refuses, so they
-  look healthy. The design does not show which of them gives way next.
+  look healthy. The design does not show which of them is the next bottleneck.
 
 howToFix: >-
   If your platform does not scale this fleet, add replicas. If it does, turn
@@ -35,9 +35,20 @@ match:
       archetype: [service, proxy]
       status: [saturated, shedding]
       autoscales: false
+      heldByStorm: false
 
+# The first two say what the full fleet does to the requests that a queue or a sender gives it.
 supersededBy:
+  - datastore.writes-fill-every-replica
+  - queue.consumer-cannot-keep-up
+  - async.silent-loss
   - solve.did-not-converge
   - solve.oscillates
   - solve.still-converging
   - solve.sync-cycle-latency-unbounded
+
+# More replicas, or shards, until the node refuses nothing.
+fix:
+  kind: change
+  field: replicas
+  valueFrom: { kind: replicasThatRefuseNothing }

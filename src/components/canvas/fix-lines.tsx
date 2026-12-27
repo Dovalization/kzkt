@@ -7,8 +7,8 @@ import { splitFigure } from "./inspector/inspector-header";
 import { SubjectIcon, SubjectLink } from "./subject-link";
 
 import type { SettingChange, SubjectChange } from "./fix-changes";
-import type { FigureMove, FigureTone } from "./fix-figures";
 import type { Design } from "kzkt/design/design";
+import type { FigureMove, FigureTone } from "kzkt/simulation/figure-moves";
 import type { ReactNode } from "react";
 
 /**

@@ -133,7 +133,8 @@ export const CATALOGUE = {
   },
   /** The file of a version is there, and this build cannot read it. */
   "version-unreadable": {
-    writeReason: ({ branch }) => `The design on ${branch} cannot be read.`,
+    writeReason: ({ branch, gitProviderName }) =>
+      `The version of ${branch} on ${gitProviderName} cannot be read.`,
     writeNextStep: () => "Repair the file in the repository, then try again.",
     actions: ["open-on-git-provider", "retry"],
   },
@@ -217,6 +218,12 @@ export const CATALOGUE = {
     writeReason: ({ designName }) => `A design called ${designName} is open in another tab.`,
     writeNextStep: () => "Close it there, then try again.",
     actions: ["retry"],
+  },
+  /** This tab has left the page of the design, and its last write has not landed. */
+  "still-saving": {
+    writeReason: ({ designName }) => `The last edits of ${designName} are still being saved.`,
+    writeNextStep: () => "Wait a moment, or reload the page, then try again.",
+    actions: ["retry", "reload"],
   },
   "storage-full": {
     writeReason: () => "This browser has no space left.",

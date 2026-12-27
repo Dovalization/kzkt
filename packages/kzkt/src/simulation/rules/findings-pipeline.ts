@@ -1,6 +1,8 @@
+import { attachFailingNodes } from "./failing-nodes";
 import { isEmpty, matchSubjects } from "./matcher";
 
 import type { RuleContext } from "./context";
+import type { Edge, IgnoreEntry } from "kzkt/design/design";
 import type { Rule, Severity } from "kzkt/registry/rule";
 import type { Finding, FindingSubject } from "kzkt/simulation/output";
 
@@ -23,11 +25,9 @@ const SEVERITY_RANK: Record<Severity, number> = { error: 2, warn: 1, info: 0 };
 /**
  * One finding per rule, with every subject it matched listed on it.
  *
- * Not one finding per subject. `supersededBy` names a rule rather than a
- * subject, so per-subject findings would make suppression ask a question it
- * cannot answer; and a collapsed row saying "3 nodes" beats the same sentence
- * printed three times, which is the difference between a surface that ranks and
- * one that nags.
+ * Not one finding per subject: a collapsed row saying "3 nodes" beats the same
+ * sentence printed three times, which is the difference between a surface that
+ * ranks and one that nags.
  *
  * A rule that matches nothing produces nothing. There is no "passed" finding —
  * an advisory surface listing what is fine is a surface nobody reads.
@@ -55,18 +55,61 @@ export const evaluateRules = (rules: readonly Rule[], context: RuleContext): Fin
     ];
   });
 
-const findReportedFindings = (findings: readonly Finding[], rules: readonly Rule[]): Finding[] => {
-  const fired = new Set(findings.map((finding) => finding.ruleId));
+/** A finding of the solver says that the figures have no end value, so it counts everywhere. */
+const isSolverFindingId = (ruleId: string): boolean => ruleId.startsWith("solve.");
 
-  const yieldsTo = new Map(
-    rules
-      .filter((rule) => rule.supersededBy !== undefined)
-      .map((rule) => [rule.id, rule.supersededBy ?? []]),
-  );
+const toSubjectKey = ({ kind, id }: FindingSubject): string => `${kind}:${id}`;
 
-  return findings.filter(
-    (finding) => !(yieldsTo.get(finding.ruleId) ?? []).some((other) => fired.has(other)),
-  );
+/** Whether an entry switches the rule of a finding off at this place. */
+const isOffAt = (finding: Finding, placeId: string, off: readonly IgnoreEntry[]): boolean =>
+  off.some(({ rule, at }) => rule === finding.ruleId && (at === undefined || at === placeId));
+
+/**
+ * The places that a finding speaks for: its subjects, and the node that each of its edges calls. A
+ * switched-off place covers only itself, so that nothing else is hidden with it.
+ */
+const listCoveredKeys = (
+  finding: Finding,
+  calledByEdge: ReadonlyMap<string, string>,
+  off: readonly IgnoreEntry[],
+): string[] =>
+  finding.subjects.flatMap((subject) => {
+    const isCalling = subject.kind === "edge" && !isOffAt(finding, subject.id, off);
+    const called = isCalling ? calledByEdge.get(subject.id) : undefined;
+    const key = toSubjectKey(subject);
+    return called === undefined ? [key] : [key, toSubjectKey({ kind: "node", id: called })];
+  });
+
+/**
+ * A rule yields, on a node or an edge, to a rule of its `supersededBy` that is about the same one.
+ * To the solver it yields everywhere. What fired counts, also where it yielded in its turn.
+ */
+const findReportedFindings = (
+  findings: readonly Finding[],
+  rules: readonly Rule[],
+  edges: readonly Edge[],
+  off: readonly IgnoreEntry[],
+): Finding[] => {
+  const calledByEdge = new Map(edges.map((edge) => [edge.id, edge.to.nodeId]));
+  const yieldsTo = new Map(rules.map((rule) => [rule.id, new Set(rule.supersededBy)]));
+
+  return findings.flatMap((finding) => {
+    const superseders = findings.filter((other) => yieldsTo.get(finding.ruleId)?.has(other.ruleId));
+    if (superseders.length === 0) return [finding];
+    const isEverywhere = superseders.some(
+      (other) =>
+        isSolverFindingId(other.ruleId) &&
+        !off.some(({ rule, at }) => rule === other.ruleId && at === undefined),
+    );
+    if (isEverywhere) return [];
+
+    const covered = new Set(
+      superseders.flatMap((other) => listCoveredKeys(other, calledByEdge, off)),
+    );
+    const subjects = finding.subjects.filter((subject) => !covered.has(toSubjectKey(subject)));
+    if (subjects.length === finding.subjects.length) return [finding];
+    return subjects.length === 0 ? [] : [{ ...finding, subjects }];
+  });
 };
 
 /**
@@ -93,10 +136,62 @@ const compareByRank = (left: Finding, right: Finding): number =>
  * and this project's lib is ES2022 on purpose.
  */
 export const collectFindings = (rules: readonly Rule[], context: RuleContext): Finding[] =>
-  findReportedFindings(
+  collectSplitFindings(rules, context, []).findings;
+
+/** The part of a finding that `ignore` switches off, and the part that counts. */
+export const splitFinding = (
+  finding: Finding,
+  entries: readonly IgnoreEntry[],
+): { counted: Finding | undefined; ignored: Finding | undefined } => {
+  const ofRule = entries.filter((entry) => entry.rule === finding.ruleId);
+  if (ofRule.some(({ at }) => at === undefined)) return { counted: undefined, ignored: finding };
+
+  const places = new Set(ofRule.map(({ at }) => at));
+  const ignored = finding.subjects.filter(({ id }) => places.has(id));
+  if (ignored.length === 0) return { counted: finding, ignored: undefined };
+
+  const counted = finding.subjects.filter(({ id }) => !places.has(id));
+  return {
+    counted: counted.length === 0 ? undefined : { ...finding, subjects: counted },
+    ignored: { ...finding, subjects: ignored },
+  };
+};
+
+export interface SplitFindings {
+  findings: Finding[];
+  ignored: Finding[];
+}
+
+/**
+ * The findings with those that `ignore` names apart. The split is after a sharper rule took its
+ * places, so the general one does not come back, and before the failing nodes are placed, so that a
+ * node goes with its own cause.
+ */
+export const collectSplitFindings = (
+  rules: readonly Rule[],
+  context: RuleContext,
+  ignore: readonly IgnoreEntry[],
+  /** What is switched off and stays in the findings, as the config file's rules do in a report. */
+  offElsewhere: readonly IgnoreEntry[] = [],
+): SplitFindings => {
+  const reported = findReportedFindings(
     [...context.solution.findings, ...evaluateRules(rules, context)],
     rules,
-  ).sort(compareByRank);
+    context.design.edges,
+    [...ignore, ...offElsewhere],
+  );
+  const parts = reported.map((finding) => splitFinding(finding, ignore));
+  const counted = parts.flatMap((part) => part.counted ?? []).sort(compareByRank);
+  const ignored = parts.flatMap((part) => part.ignored ?? []).sort(compareByRank);
+
+  const placed = attachFailingNodes(
+    [...counted, ...ignored],
+    context.design,
+    context.solution,
+    rules,
+  );
+  return { findings: placed.slice(0, counted.length), ignored: placed.slice(counted.length) };
+};
 
 /**
  * The one finding to show on each subject, for a surface with room for one mark.

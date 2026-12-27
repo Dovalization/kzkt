@@ -54,7 +54,7 @@ export const AsALink: Story = {
 export const InContext: Story = {
   render: () => (
     <div className="flex flex-wrap items-center gap-3">
-      <Badge variant="destructive">3 findings</Badge>
+      <Badge variant="destructive">3 issues</Badge>
       <Badge variant="outline" className="rounded-full font-mono">
         deployment
       </Badge>

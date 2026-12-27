@@ -41,7 +41,7 @@ const screen = within(document.body);
 const shortenTheTimeout = (): void => {
   const patch = {
     timeoutMs: SHORT_TIMEOUT_MS,
-    circuitBreaker: { errorRateThreshold: 0.5, openMs: 5000 },
+    circuitBreaker: { openMs: 5000 },
   };
   window.designStore
     ?.getState()
@@ -61,7 +61,7 @@ export const LeadsToTheTimeout: Story = {
 
     const wrench = await screen.findByRole(
       "button",
-      { name: /^Preview fix for breaker would be open/i },
+      { name: /^Preview fix for too many timeouts for a breaker/i },
       AFTER_THE_SOLVE,
     );
     wrench.focus();
@@ -70,7 +70,7 @@ export const LeadsToTheTimeout: Story = {
     await input.userEvent.click(screen.getByRole("button", { name: "Show timeout" }));
 
     await waitFor(() => {
-      expect(screen.queryByRole("dialog", { name: "Breaker would be open" })).toBeNull();
+      expect(screen.queryByRole("dialog", { name: "Too many timeouts for a breaker" })).toBeNull();
     });
     const timeout = await screen.findByRole("spinbutton", { name: "Timeout" });
     await waitFor(() => {

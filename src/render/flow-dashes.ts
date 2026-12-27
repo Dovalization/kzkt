@@ -5,15 +5,15 @@ import type { Graphics } from "pixi.js";
  * The moving dashes that show traffic flowing along an edge.
  *
  * Separate from `graph-layer`: everything here is screen-space geometry with no
- * idea what a node or a registry is. It takes three points and a dash offset, and draws.
+ * idea what a node or a registry is. It takes the points of a path and a phase, and draws.
  */
 
 /**
  * The weave, and there is only one of it now.
  *
  * Exported because the legend draws the real numbers rather than an impression
- * of them — these are screen-space units, so a swatch renders them 1:1 and is
- * exactly what the board draws.
+ * of them — these are screen-space units, so a swatch of an edge of the plain
+ * width renders them 1:1. A wider line draws the same weave, grown with it.
  */
 export const FLOW_DASH = { length: 3, gap: 9 };
 
@@ -28,7 +28,25 @@ export const PLAIN_EDGE_WIDTH_UNITS = 4;
 /** How solid the line of an edge is under its dashes. */
 export const CARRYING_LINE_OPACITY_SHARE = 0.6;
 
+interface DashPattern {
+  length: number;
+  gap: number;
+}
+
 const FLOW_PERIOD = FLOW_DASH.length + FLOW_DASH.gap;
+
+/** The widest dash the pattern is spaced for; a wider one grows its pattern with it. */
+const PATTERN_WIDTH_PX = PLAIN_EDGE_WIDTH_UNITS * FLOW_DASH_WIDTH_RATIO;
+
+/**
+ * A round cap reaches half the width past each end of a dash, so on a line wider than the pattern
+ * was spaced for, the caps close the gaps and the dashes read as a chain of beads. The pattern
+ * grows with the width there, so the gap left between two caps keeps its share of the period.
+ */
+const toWidePattern = (pattern: DashPattern, widthPx: number): DashPattern => {
+  const growth = Math.max(1, widthPx / PATTERN_WIDTH_PX);
+  return { length: pattern.length * growth, gap: pattern.gap * growth };
+};
 
 /** Float noise in a stretched period must not add a dash a millionth of a pixel long. */
 const PERIOD_ROUNDING_TOLERANCE_RATIO = 1e-6;
@@ -93,14 +111,45 @@ const MAX_DASH_SPEED_PX_PER_S = TIGHTEST_TRACK * SAFE_PERIOD_FRACTION * FRAMES_P
  */
 export const FLOW_SPEED_PX_PER_S = Math.min(116, MAX_DASH_SPEED_PX_PER_S);
 
+/** The period that a line of this width is drawn at, in screen pixels. */
+export const getFlowPeriodPx = (widthPx: number): number => {
+  const pattern = toWidePattern(FLOW_DASH, widthPx);
+  return pattern.length + pattern.gap;
+};
+
+interface FlowPhase {
+  share: number;
+  atSeconds: number;
+}
+
+/**
+ * Where the pattern of each line stands, as a share of its period. A period follows the width of its line, which
+ * follows the zoom and the rate, so a travelled distance divided by the period of the frame would
+ * move the dashes backwards when the period changes.
+ */
+export const createFlowPhases = () => {
+  const phases = new Map<string, FlowPhase>();
+
+  return {
+    advance: (key: string, elapsedSeconds: number, periodPx: number): number => {
+      const last = phases.get(key) ?? { share: 0, atSeconds: elapsedSeconds };
+      const travelledPx = (elapsedSeconds - last.atSeconds) * FLOW_SPEED_PX_PER_S;
+      const share = (last.share + travelledPx / periodPx) % 1;
+      phases.set(key, { share, atSeconds: elapsedSeconds });
+      return share;
+    },
+  };
+};
+
 export interface DashStyle {
-  dashOffsetPx: number;
+  /** How far the pattern has travelled toward the end of the path, as a share of its period. */
+  phaseShare?: number;
   colour: number;
   widthPx: number;
   /** Distance to leave clear at the end of the path, in screen pixels. */
   trimEndPx?: number;
   /** Dash and gap in screen pixels. Absent means the traffic weave, `FLOW_DASH`. */
-  pattern?: { length: number; gap: number };
+  pattern?: DashPattern;
   /** Absent means `FLOW_DASH_ALPHA`. */
   opacityShare?: number;
   /** Absent means round, which is what a traffic dot is. A boundary wants square ends. */
@@ -142,15 +191,15 @@ export const strokeFlowDashes = (
   const total = (cumulative[cumulative.length - 1] ?? 0) - (style.trimEndPx ?? 0);
   if (total <= 0) return;
 
-  const requested = style.pattern ?? FLOW_DASH;
+  const requested = toWidePattern(style.pattern ?? FLOW_DASH, style.widthPx);
   const requestedPeriod = requested.length + requested.gap;
   const periodCount = Math.max(1, Math.round(total / requestedPeriod));
   const stretch = style.isClosed ? total / periodCount / requestedPeriod : 1;
   const pattern = { length: requested.length * stretch, gap: requested.gap * stretch };
   const period = requestedPeriod * stretch;
 
-  // Modulo twice, so a negative offset still lands in [0, period).
-  const offset = ((style.dashOffsetPx % period) + period) % period;
+  // The first dash starts this far before the path does.
+  const offset = ((1 - ((style.phaseShare ?? 0) % 1)) % 1) * period;
 
   Array.from(
     { length: Math.ceil((total + offset) / period - PERIOD_ROUNDING_TOLERANCE_RATIO) },

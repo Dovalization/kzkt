@@ -65,6 +65,7 @@ starter:
       from: { nodeId: cdn }
       to: { nodeId: edge }
       mode: sync
+      timeoutMs: 2000
       fanout: 1
       carries: [read]
     - id: client-edge
@@ -78,22 +79,26 @@ starter:
       from: { nodeId: edge }
       to: { nodeId: feed }
       mode: sync
+      timeoutMs: 2000
       fanout: 1
     - id: feed-graph
       from: { nodeId: feed }
       to: { nodeId: graph }
       mode: sync
+      timeoutMs: 100
       fanout: 1
       carries: [read]
     - id: feed-posts
       from: { nodeId: feed }
       to: { nodeId: posts }
       mode: sync
+      timeoutMs: 100
       fanout: 1
     - id: feed-authors
       from: { nodeId: feed }
       to: { nodeId: authors }
       mode: sync
+      timeoutMs: 250
       fanout: 1
       carries: [read]
   layout:

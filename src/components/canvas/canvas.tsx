@@ -8,6 +8,7 @@ import { useIsNarrowScreen } from "@/hooks/use-narrow-screen";
 import { BottomPanel, BottomPanelProvider, useBottomPanel } from "./bottom-panel";
 import { CanvasHeader } from "./canvas-header";
 import { CanvasProviders } from "./canvas-providers";
+import { DeletionAnnouncement } from "./deletion-announcement";
 import { Inspector } from "./inspector";
 import { InspectorSheetButton } from "./inspector-sheet-button";
 import { InspectorSidebar } from "./inspector-sidebar";
@@ -71,6 +72,7 @@ export function Canvas({ account, actions, scene, provenance }: CanvasProps) {
         <CanvasHeader account={account} actions={actions} />
 
         <NarrowScreenNotice isShown={isNarrowScreen} />
+        <DeletionAnnouncement />
 
         {/* The panel's tab state is shared with the status bar, whose issue
             count opens it — the same control an editor puts in the same place. */}

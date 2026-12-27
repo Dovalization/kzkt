@@ -1,4 +1,4 @@
-import { isFailingBehindItsStatus, MIN_SKEW_RATIO } from "./node-figures";
+import { MIN_SKEW_RATIO } from "./node-figures";
 
 import type { Design } from "kzkt/design/design";
 import type { MainErrorSource } from "kzkt/simulation/figure-sources";
@@ -28,7 +28,7 @@ const isOneShardFull = (state: NodeState, shedAbove: number): boolean => {
  * The one cause under a node's status, or nothing where the figure beside it is the whole reason.
  *
  * The cause explains the word that the board shows. A loud status is a limit of the node itself, so
- * its cause is that limit, also where a call fails too. "Failing" is a quiet status with errors, so
+ * its cause is that limit, also where a call fails too. "Failing" means the errors come from what it calls, so
  * its cause is where the errors come from.
  */
 export const findNodeCause = ({
@@ -37,7 +37,7 @@ export const findNodeCause = ({
   shedAbove,
   mainErrorSource,
 }: NodeCauseInput): NodeCause | undefined => {
-  if (isFailingBehindItsStatus(state)) {
+  if (state.status === "failing") {
     return mainErrorSource && { kind: "errors", source: mainErrorSource };
   }
 

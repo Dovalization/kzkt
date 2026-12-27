@@ -110,8 +110,7 @@ describe("evaluateRules", () => {
   const context = contextAt(1);
 
   it("emits one finding per rule, with every subject on it", () => {
-    // Not one finding per subject: supersededBy names a rule rather than a
-    // subject, and a row saying "3 nodes" beats the same sentence three times.
+    // Not one finding per subject: a row saying "3 nodes" beats the same sentence three times.
     const [finding, ...rest] = evaluateRules([rule("r", "warn", anyNode)], context);
 
     expect(rest).toHaveLength(0);
@@ -206,6 +205,16 @@ describe("ranking", () => {
   });
 });
 
+describe("the issue of a wait cycle", () => {
+  it("names the nodes of the cycle, and not a node that waits on it", () => {
+    const cycle = contextFor(CYCLIC, 1).solution.findings.find(
+      (each) => each.ruleId === "solve.sync-cycle-latency-unbounded",
+    );
+
+    expect(cycle?.subjects.map((subject) => subject.id).sort()).toEqual(["api", "db"]);
+  });
+});
+
 describe("supersededBy", () => {
   const context = contextAt(1);
 
@@ -219,6 +228,39 @@ describe("supersededBy", () => {
     );
 
     expect(findings.map((each) => each.ruleId)).toEqual(["headline"]);
+  });
+
+  it("drops only the places that the rule it defers to is about", () => {
+    const stores: Matcher = { kind: "node", where: { node: { archetype: ["datastore"] } } };
+
+    const findings = collectFindings(
+      [
+        rule("detail", "warn", anyNode, { supersededBy: ["headline"] }),
+        rule("headline", "error", stores),
+      ],
+      context,
+    );
+
+    const detail = findings.find((each) => each.ruleId === "detail");
+    expect(detail?.subjects.map((subject) => subject.id)).toEqual(["client", "api"]);
+  });
+
+  it("counts an issue on an edge for the node that the edge calls", () => {
+    const callsToStores: Matcher = {
+      kind: "edge",
+      where: { edge: { to: { node: { archetype: ["datastore"] } } } },
+    };
+
+    const findings = collectFindings(
+      [
+        rule("detail", "warn", anyNode, { supersededBy: ["headline"] }),
+        rule("headline", "error", callsToStores),
+      ],
+      context,
+    );
+
+    const detail = findings.find((each) => each.ruleId === "detail");
+    expect(detail?.subjects.map((subject) => subject.id)).toEqual(["client", "api"]);
   });
 
   it("keeps it when the rule it defers to did not fire", () => {
@@ -309,7 +351,7 @@ describe("supersededBy", () => {
         SOLVER_FINDING_IDS,
         "registry/rules",
       ),
-    ).toThrow(/"r" is superseded by "retry.strom", which is neither a rule nor a finding/);
+    ).toThrow(/"r" is superseded by "retry.strom", which is neither a rule nor an issue/);
   });
 
   it("resolves every deferral in the shipped corpus", () => {

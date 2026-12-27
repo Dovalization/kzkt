@@ -1,16 +1,22 @@
 import { findParamKeyFor } from "kzkt/registry/component";
-import { solve } from "kzkt/simulation/solver";
+import { buildColdCacheDesigns, REFUSING_STATUSES } from "kzkt/simulation/rules/empty-caches";
+import { getBreakerThresholdShare } from "kzkt/simulation/rules/predicates";
+import { solveWithRetryStorm } from "kzkt/simulation/solver";
+import {
+  isByRequestClassWrapped,
+  listDeclaredValues,
+} from "kzkt/simulation/solver/by-request-class";
 import { getEdgeNetworkMs } from "kzkt/simulation/solver/edge";
 import { resolveCapacity } from "kzkt/simulation/solver/node";
 
 import { applyCommands } from "./commands";
+import { findRemainingFailure, isSameFigure, type RemainingFailure } from "./fix-proof";
 import { getEdge, getNode } from "./lookup";
 
-import type { Design, Edge, NodeInstance } from "./design";
+import type { Design, Edge, NodeInstance, RetryPolicy } from "./design";
 import type { Command } from "./history";
-import type { NodeStatus } from "kzkt/primitives";
 import type { ComponentDefinition } from "kzkt/registry/component";
-import type { ChangeFix, ChangeRule, NumericPredicate, Rule } from "kzkt/registry/rule";
+import type { ChangeFix, ChangeRule, Matcher, NumericPredicate, Rule } from "kzkt/registry/rule";
 import type { Finding, FindingSubject, SolveInput, SolveResult } from "kzkt/simulation/output";
 
 /**
@@ -21,9 +27,23 @@ import type { Finding, FindingSubject, SolveInput, SolveResult } from "kzkt/simu
  * - `timeoutTooShort`: the node has capacity to spare, and its calls still reach the timeout.
  * - `failsWithCapacity`: the node has capacity to spare, and it still fails its calls.
  * - `unsettled`: with more replicas the solve does not settle, so no size can be checked.
+ * - `stillFails`: a size clears the finding, but as many requests or messages fail with it.
+ * - `rateLimited`: the node refuses what is over the rate limit that the design states for it.
  */
 export type FixUnreachableReason =
-  "beyondCapacity" | "fixedReplicas" | "timeoutTooShort" | "failsWithCapacity" | "unsettled";
+  | "beyondCapacity"
+  | "fixedReplicas"
+  | "timeoutTooShort"
+  | "failsWithCapacity"
+  | "unsettled"
+  | "stillFails"
+  | "rateLimited";
+
+/** A fix, and the solve of the design with it. */
+export interface ResolvedFix {
+  command: Command;
+  after: SolveResult;
+}
 
 /**
  * Thrown only for a fix that the design puts out of reach. Every other throw here means a rule
@@ -35,11 +55,19 @@ export class FixUnreachable extends Error {
   readonly reason: FixUnreachableReason;
   /** The one subject with no fix, because a finding can name several. */
   readonly subject: FindingSubject;
+  /** Set for `stillFails`. */
+  readonly remaining: RemainingFailure | undefined;
 
-  constructor(message: string, reason: FixUnreachableReason, subject: FindingSubject) {
+  constructor(
+    message: string,
+    reason: FixUnreachableReason,
+    subject: FindingSubject,
+    remaining?: RemainingFailure,
+  ) {
     super(message);
     this.reason = reason;
     this.subject = subject;
+    this.remaining = remaining;
   }
 }
 
@@ -55,6 +83,10 @@ const parseFieldPath = (field: string): FieldPath => {
   return { bareField: field };
 };
 
+/** The clause that names the subject of a rule and states its fields: the first clause of an `all`. */
+const findStatedMatch = (match: Matcher): Matcher =>
+  match.kind === "all" || match.kind === "any" ? findStatedMatch(match.of[0] ?? match) : match;
+
 /**
  * The raw predicate `match` already states for `field`. Only meaningful when a
  * fix derives its clearing value from `match` itself — a fix with a `valueFrom`
@@ -64,7 +96,7 @@ const parseFieldPath = (field: string): FieldPath => {
  * author-supplied string, not a literal known ahead of time.
  */
 const getPredicateAt = (field: string, rule: Rule): unknown => {
-  const { match } = rule;
+  const match = findStatedMatch(rule.match);
   const { endpoint, bareField } = parseFieldPath(field);
 
   if (match.kind === "node") {
@@ -146,34 +178,34 @@ interface Trial {
   replicas: number;
   shards: number;
   utilisation: number | undefined;
+  /** What the node serves at this size. */
+  servedRps: number;
   /** The figure that the rule states a boundary for. */
   reading: number | undefined;
+  /** Whether the subject call can still start a retry storm, by ordinary variation or in a burst. */
+  canStartStorm: boolean;
 }
 
 /** The outcome of a search: the size, or the last candidate tried where no size clears. */
 type SearchResult = { size: number } | { last: Trial };
 
-/** The statuses of a node that refuses requests because of its own size: its rate or its threads. */
-const REFUSING_STATUSES: ReadonlySet<NodeStatus> = new Set(["saturated", "shedding", "queueing"]);
-
 /** High enough that reaching it means out of capacity's reach, not gave up early. */
 const CAPACITY_SEARCH_GIVE_UP_AT = 100_000;
-
-/** A change below this between two sizes is no change: a figure prints with three digits. */
-const SAME_FIGURE = 1e-3;
 
 /** Each such solve runs to its iteration limit, so it costs the most and answers nothing. */
 const MAX_UNSETTLED_TRIALS = 3;
 
-const isSameFigure = (left: number | undefined, right: number | undefined): boolean =>
-  left !== undefined &&
-  right !== undefined &&
-  Math.abs(left - right) <= SAME_FIGURE * Math.max(Math.abs(left), Math.abs(right));
+/**
+ * Where a larger size still helps a full node, twice the replicas serve far more: a store that sheds
+ * serves twice as much. Where each copy takes each write, they serve a few percent more.
+ */
+const LEAST_GAIN_OF_TWICE_THE_SIZE = 0.1;
 
 /**
  * Whether twice the size changed nothing, so twice that cannot either. With room at both sizes the
- * figure itself says so. A full node has to be as full as before, which is a store where each copy
- * takes each write: until then, its figure can stand still far from the size that clears.
+ * figure itself says so. A full node has to be as full as before and serve about as much, which is
+ * a store where each copy takes each write. Utilisation alone cannot say so: a store that sheds
+ * shows the same utilisation at each size while it serves twice as much.
  *
  * Two sizes say nothing where a scaler runs the same fleet at both, or where a hot shard has one
  * machine at both, because a store has a second copy only past one replica for each shard.
@@ -185,7 +217,8 @@ const isPastHelp = (smaller: Trial, larger: Trial): boolean => {
 
   return smaller.hasRoom && larger.hasRoom
     ? isSameFigure(smaller.reading, larger.reading)
-    : isSameFigure(smaller.utilisation, larger.utilisation);
+    : isSameFigure(smaller.utilisation, larger.utilisation) &&
+        larger.servedRps < smaller.servedRps * (1 + LEAST_GAIN_OF_TWICE_THE_SIZE);
 };
 
 /**
@@ -250,7 +283,7 @@ interface FixContext {
 const requireEdgeNamedBy = (design: Design, edgeId: string): Edge => {
   const edge = getEdge(design, edgeId);
   if (!edge) {
-    throw new Error(`resolveFix: edge "${edgeId}" named by the finding is not in this design`);
+    throw new Error(`resolveFix: edge "${edgeId}" named by the issue is not in this design`);
   }
   return edge;
 };
@@ -291,7 +324,15 @@ interface CapacitySearch {
   subjectKind: FindingSubject["kind"];
   /** The figure that the rule states a boundary for, where it states one. */
   read: (solution: SolveResult, subjectId: string) => number | undefined;
-  isCleared: (trial: Pick<Trial, "reading" | "hasRoom">, rule: Rule) => boolean;
+  isCleared: (
+    trial: Pick<Trial, "reading" | "hasRoom" | "canStartStorm">,
+    rule: Rule,
+    subject: { design: Design; id: string },
+  ) => boolean;
+  /** Each candidate is solved once for each cache, with that cache empty. */
+  isWithoutCaches?: boolean;
+  /** The search reads whether a call can start a retry storm, which needs the burst check. */
+  asksAboutStorm?: true;
 }
 
 const isUnderThreshold = (reading: number | undefined, field: string, rule: Rule): boolean =>
@@ -306,32 +347,138 @@ const CAPACITY_SEARCHES: Record<CapacityFixKind, CapacitySearch> = {
   replicasForTimeoutRate: {
     subjectKind: "edge",
     read: ({ edges }, edgeId) => edges[edgeId]?.timeoutRate,
-    isCleared: ({ reading }, rule) => isUnderThreshold(reading, "timeoutRate", rule),
+    isCleared: ({ reading }, _rule, { design, id }) => {
+      const edge = getEdge(design, id);
+      return (
+        reading !== undefined && edge !== undefined && reading < getBreakerThresholdShare(edge)
+      );
+    },
   },
   replicasThatRefuseNothing: {
-    subjectKind: "edge",
+    subjectKind: "node",
     read: () => undefined,
     isCleared: ({ hasRoom }) => hasRoom,
+  },
+  replicasThatRefuseNothingWithoutCaches: {
+    subjectKind: "node",
+    read: () => undefined,
+    isCleared: ({ hasRoom }) => hasRoom,
+    isWithoutCaches: true,
   },
   scaleOutSearch: {
     subjectKind: "edge",
     read: ({ edges }, edgeId) => edges[edgeId]?.amplification,
-    isCleared: ({ reading }, rule) => isUnderThreshold(reading, "amplification", rule),
+    isCleared: ({ reading, canStartStorm }, rule) =>
+      !canStartStorm && isUnderThreshold(reading, "amplification", rule),
+    asksAboutStorm: true,
+  },
+  replicasThatEndTheStorm: {
+    subjectKind: "edge",
+    read: () => undefined,
+    isCleared: ({ canStartStorm }) => !canStartStorm,
+    asksAboutStorm: true,
   },
 };
 
-/** The node that a capacity search sizes: the subject itself, or the target of the subject edge. */
+const STORM_STATES = new Set(["retry-storm", "fails-in-a-burst"]);
+
+/** Whether the solve says that this call can start a retry storm. Where it names no call, each one can. */
+const canCallStartStorm = ({ retryStorm }: SolveResult, edgeId: string): boolean =>
+  retryStorm !== undefined &&
+  STORM_STATES.has(retryStorm.state) &&
+  (retryStorm.edgeId === undefined || retryStorm.edgeId === edgeId);
+
+/**
+ * A fix tries these budgets and no more, because on a large design one try takes seconds. The
+ * first refuses retries only where many calls fail, and the second where fewer do.
+ */
+const BUDGET_PERCENT = 20;
+const TIGHTER_BUDGET_PERCENT = 10;
+
+/** The retry policy with no budget above `budgetShare`, for each request class that retries. */
+const withBudget = (retry: NonNullable<Edge["retry"]>, budgetShare: number) => {
+  const toCappedPolicy = (policy: RetryPolicy): RetryPolicy =>
+    policy.attempts < 2
+      ? policy
+      : { ...policy, budgetShare: Math.min(budgetShare, policy.budgetShare ?? budgetShare) };
+  if (!isByRequestClassWrapped(retry)) return toCappedPolicy(retry);
+
+  const byRequestClass = Object.fromEntries(
+    Object.entries(retry.byRequestClass).map(([id, policy]) => [id, toCappedPolicy(policy)]),
+  );
+  return retry.default === undefined
+    ? { byRequestClass }
+    : { byRequestClass, default: toCappedPolicy(retry.default) };
+};
+
+const toBudgetPatch = ({ id, retry }: Edge, percent: number): readonly Command[] =>
+  retry === undefined
+    ? []
+    : [{ op: "patchEdge", edgeId: id, patch: { retry: withBudget(retry, percent / 100) } }];
+
+const isRetriedCall = (edge: Edge): boolean =>
+  listDeclaredValues(edge.retry).some((policy) => policy.attempts >= 2);
+
+/** A budget must also hold with this much more traffic: the formulas are too hopeful near a storm. */
+const SPARE_TRAFFIC = 1.3;
+
+/**
+ * The most requests that may fail with a budget and that traffic. It is a share of its own, not a
+ * step above what the design fails now, which lets each budget through where the design fails all.
+ */
+const MOST_FAILED_SHARE = 0.01;
+
+/**
+ * The retry budget with which the design can start no retry storm, by ordinary variation or in a
+ * burst, and fails few requests with more traffic: on the calls that the issue names, or else on
+ * each call that retries, because a storm can move to another call. Nothing where no budget does
+ * both, so that the fix of the rule is offered instead.
+ */
+const planRetryBudget = (
+  { design, components, input }: FixContext,
+  namedIds: ReadonlySet<string>,
+): readonly Command[] | undefined => {
+  const retried = design.edges.filter(isRetriedCall);
+  const named = retried.filter((edge) => namedIds.has(edge.id));
+  const holds = (commands: readonly Command[]): boolean => {
+    const { design: candidate } = applyCommands(design, commands);
+    // The busier solve first: it skips the burst check, so it costs less and refuses as much.
+    const busier = solveWithRetryStorm(
+      { ...input, design: candidate, trafficFactor: (input.trafficFactor ?? 1) * SPARE_TRAFFIC },
+      { components, shouldCheckBurst: false },
+    );
+    if (busier.status !== "converged" || busier.system.errorRate > MOST_FAILED_SHARE) return false;
+
+    const now = solveWithRetryStorm({ ...input, design: candidate }, { components });
+    return now.status === "converged" && !STORM_STATES.has(now.retryStorm?.state ?? "calm");
+  };
+
+  const widened =
+    retried.length > named.length ? [{ calls: retried, percent: BUDGET_PERCENT }] : [];
+  const tries = [
+    { calls: named, percent: BUDGET_PERCENT },
+    ...widened,
+    { calls: retried, percent: TIGHTER_BUDGET_PERCENT },
+  ];
+  for (const { calls, percent } of tries) {
+    const commands = calls.flatMap((edge) => toBudgetPatch(edge, percent));
+    if (commands.length > 0 && holds(commands)) return commands;
+  }
+  return undefined;
+};
+
+/**
+ * The node that a capacity search sizes: the subject itself, or the target of the subject edge. A
+ * search that reads only the node sizes the target of an edge, as `to.replicas` names it.
+ */
 const requireSizedNode = (context: FixContext, kind: CapacityFixKind): NodeInstance => {
-  const { rule, subject, design } = context;
-  if (CAPACITY_SEARCHES[kind].subjectKind === "edge")
+  const { subject, design } = context;
+  if (CAPACITY_SEARCHES[kind].subjectKind === "edge" || subject.kind === "edge")
     return requireEdgeSubject(context, kind).toNode;
 
-  if (subject.kind !== "node") {
-    throw new Error(`resolveFix: "${rule.id}"'s ${kind} value source needs a node subject`);
-  }
   const node = getNode(design, subject.id);
   if (!node) {
-    throw new Error(`resolveFix: node "${subject.id}" named by the finding is not in this design`);
+    throw new Error(`resolveFix: node "${subject.id}" named by the issue is not in this design`);
   }
   return node;
 };
@@ -352,10 +499,25 @@ const readUnreachableReason = (
   return timeoutRate > nodeErrorRate ? "timeoutTooShort" : "failsWithCapacity";
 };
 
+/** A file can state any shard count, and a list of every size up to it would hang the search. */
+const MAX_LISTED_SIZES = 100_000;
+
+/** The fleet sizes up to `shards` at which each machine holds as many shards as the others. */
+const listEvenSizes = (shards: number): readonly number[] => {
+  const length = Math.min(Math.floor(Math.sqrt(shards)), MAX_LISTED_SIZES);
+  const small = Array.from({ length }, (_, index) => index + 1).filter(
+    (size) => shards % size === 0,
+  );
+  const large = small.map((size) => shards / size).reverse();
+  return [...new Set([...small, ...large])];
+};
+
 /**
  * The smallest capacity at which the node no longer has what the rule states, from the replicas
- * the node has now: `replicas` alone at the current `shards` first, because each machine past one
- * for each shard adds a share of a copy of the hottest shard. Only if that never clears, which a
+ * the node has now: `replicas` alone at the current `shards` first, at sizes where each machine
+ * holds as many shards as the others: a size that divides the shards, then whole copies of every
+ * shard. A machine past that holds fewer shards, and the design cannot say which: the solve spreads
+ * it over all of them, where on a cold shard it adds nothing. Only if that never clears, which a
  * write charge that grows with each copy can cause, `replicas = shards = N` jointly.
  *
  * Each candidate is a solve of the whole design. A formula for one node cannot see that a retry,
@@ -374,6 +536,14 @@ const findClearingCapacity = (context: FixContext, kind: CapacityFixKind): Capac
     );
   }
 
+  if (context.solution.nodes[node.id]?.loadStatus === "limited") {
+    throw new FixUnreachable(
+      `resolveFix: "${rule.id}" cannot lift the rate limit that "${node.id}" states`,
+      "rateLimited",
+      subject,
+    );
+  }
+
   const shards = resolveCapacity(node, component).sharding.shards;
   const shardParamKey = findParamKeyFor(component, "shards");
 
@@ -383,24 +553,51 @@ const findClearingCapacity = (context: FixContext, kind: CapacityFixKind): Capac
       commands.push({ op: "setParam", nodeId: node.id, key: shardParamKey, value: atShards });
     }
     const { design: candidate } = applyCommands(design, commands);
-    const solution = solve({ ...input, design: candidate }, { components });
+    const solveOf = (each: Design): SolveResult =>
+      solveWithRetryStorm(
+        { ...input, design: each },
+        { components, shouldCheckBurst: search.asksAboutStorm === true },
+      );
+    const isRefusing = (solved: SolveResult): boolean => {
+      const state = solved.nodes[node.id];
+      return state !== undefined && REFUSING_STATUSES.has(state.loadStatus);
+    };
+    // With one cache empty at a time, the solve that decides is one where the node still refuses.
+    const cold = search.isWithoutCaches
+      ? buildColdCacheDesigns(candidate, components).map(solveOf)
+      : [];
+    const solution = cold.find(isRefusing) ?? cold[0] ?? solveOf(candidate);
     const reading = search.read(solution, subject.id);
     const sized = solution.nodes[node.id];
-    const hasRoom = sized !== undefined && !REFUSING_STATUSES.has(sized.status);
+    const hasRoom = sized !== undefined && !REFUSING_STATUSES.has(sized.loadStatus);
+    const canStartStorm = subject.kind === "edge" && canCallStartStorm(solution, subject.id);
     return {
       solution,
-      clears: solution.status === "converged" && search.isCleared({ reading, hasRoom }, rule),
+      clears:
+        solution.status === "converged" &&
+        search.isCleared({ reading, hasRoom, canStartStorm }, rule, {
+          design: candidate,
+          id: subject.id,
+        }),
       hasRoom,
       replicas: sized?.replicas ?? replicas,
       shards: atShards,
       utilisation: sized?.utilisation,
+      servedRps: sized?.throughputRps ?? 0,
       reading,
+      canStartStorm,
     };
   };
 
   const currentReplicas = Math.max(1, node.replicas);
-  const alone = findSmallestClearing(currentReplicas, (replicas) => tryAt(replicas, shards));
-  if ("size" in alone) return { replicas: alone.size };
+  const evenSizes = listEvenSizes(shards);
+  const getSizeAt = (index: number): number =>
+    evenSizes[index - 1] ?? shards * (index - evenSizes.length + 1);
+  const atOrAbove = evenSizes.findIndex((size) => size >= currentReplicas);
+  const firstIndex =
+    atOrAbove >= 0 ? atOrAbove + 1 : evenSizes.length + Math.ceil(currentReplicas / shards) - 1;
+  const alone = findSmallestClearing(firstIndex, (index) => tryAt(getSizeAt(index), shards));
+  if ("size" in alone) return { replicas: getSizeAt(alone.size) };
 
   if (shards > 1 && shardParamKey !== undefined) {
     const from = Math.max(shards + 1, currentReplicas);
@@ -447,15 +644,15 @@ const resolveMutationTarget = (context: FixContext, field: string): MutationTarg
   const { rule, subject, design } = context;
   const { endpoint } = parseFieldPath(field);
 
-  if (rule.match.kind === "node") {
+  if (findStatedMatch(rule.match).kind === "node") {
     if (subject.kind !== "node") {
-      throw new Error(`resolveFix: "${rule.id}" is node-kind but its finding named an edge`);
+      throw new Error(`resolveFix: "${rule.id}" is node-kind but its issue named an edge`);
     }
     return { kind: "node", nodeId: subject.id };
   }
 
   if (subject.kind !== "edge") {
-    throw new Error(`resolveFix: "${rule.id}" is edge-kind but its finding named a node`);
+    throw new Error(`resolveFix: "${rule.id}" is edge-kind but its issue named a node`);
   }
   if (!endpoint) return { kind: "edge", edgeId: subject.id };
 
@@ -562,13 +759,17 @@ const buildTrafficSolver = (
   return (trafficFactor) => {
     const known = solved.get(trafficFactor);
     if (known) return known;
-    const result = solve({ ...input, design, trafficFactor }, { components });
+    const result = solveWithRetryStorm(
+      { ...input, design, trafficFactor },
+      { components, shouldCheckBurst: false },
+    );
     solved.set(trafficFactor, result);
     return result;
   };
 };
 
-export const resolveFix = (
+/** The change that the `field` of a rule's fix names, for one subject. */
+const resolveChange = (
   rule: ChangeRule,
   subject: FindingSubject,
   design: Design,
@@ -592,6 +793,22 @@ export const resolveFix = (
   return target.kind === "node"
     ? planNodeFix(context, fix, target.nodeId)
     : planEdgeFix(context, fix, target.edgeId);
+};
+
+export const resolveFix = (
+  rule: ChangeRule,
+  subject: FindingSubject,
+  design: Design,
+  components: ReadonlyMap<string, ComponentDefinition>,
+  solution: SolveResult,
+  input: SolveInput,
+): readonly Command[] => {
+  const solveAtTraffic = buildTrafficSolver(design, input, components);
+  const context = { rule, subject, design, components, solution, input, solveAtTraffic };
+  const budgets = rule.fix.retryBudgetFirst
+    ? planRetryBudget(context, new Set([subject.id]))
+    : undefined;
+  return budgets ?? resolveChange(rule, subject, design, components, solution, input);
 };
 
 /** The node, and the setting where it is not the replicas, that a sizing command writes. */
@@ -648,10 +865,12 @@ const resolveSizesTogether = (
 
 /**
  * `resolveFix` for every subject one finding names, as the single `Command`
- * that applying "the fix" for that finding actually is.
+ * that applying "the fix" for that finding actually is, and the solve of the design with it.
  *
  * One rule firing on four edges is one claim, so it is one history entry —
  * `batch`, rather than N edits a single undo would only half reverse.
+ *
+ * A fix that sets a count is proved on that solve: `findRemainingFailure`.
  */
 export const resolveFixForFinding = (
   rule: ChangeRule,
@@ -660,19 +879,49 @@ export const resolveFixForFinding = (
   components: ReadonlyMap<string, ComponentDefinition>,
   solution: SolveResult,
   input: SolveInput,
-): Command => {
+): ResolvedFix => {
   const solveAtTraffic = buildTrafficSolver(design, input, components);
   const resolveOn = (current: Design): readonly Command[] =>
     mergeCommands(
       finding.subjects.flatMap((subject) =>
-        resolveFix(rule, subject, current, components, solution, input, solveAtTraffic),
+        resolveChange(rule, subject, current, components, solution, input, solveAtTraffic),
       ),
     );
+  /** One budget for all the calls of the issue, proved together. */
+  const planBudgets = (): readonly Command[] | undefined => {
+    const [subject] = finding.subjects;
+    if (!rule.fix.retryBudgetFirst || subject === undefined) return undefined;
+    const context = { rule, subject, design, components, solution, input, solveAtTraffic };
+    return planRetryBudget(context, new Set(finding.subjects.map((each) => each.id)));
+  };
+
   const { valueFrom } = rule.fix;
   const isCapacityFix = valueFrom !== undefined && valueFrom.kind !== "callerWait";
-  const commands = isCapacityFix ? resolveSizesTogether(design, resolveOn) : resolveOn(design);
+  const budgets = planBudgets();
+  const commands =
+    budgets ?? (isCapacityFix ? resolveSizesTogether(design, resolveOn) : resolveOn(design));
 
   const [only, ...rest] = commands;
-  if (!only) throw new Error(`resolveFixForFinding: "${rule.id}"'s finding named no subjects`);
-  return rest.length === 0 ? only : { op: "batch", label: rule.title, commands: [...commands] };
+  if (!only) throw new Error(`resolveFixForFinding: "${rule.id}"'s issue named no subjects`);
+  const command: Command =
+    rest.length === 0 ? only : { op: "batch", label: rule.title, commands: [...commands] };
+  const { design: candidate } = applyCommands(design, commands);
+  const after = solveWithRetryStorm({ ...input, design: candidate }, { components });
+  if (isCapacityFix && budgets === undefined) {
+    const remaining = findRemainingFailure(
+      finding,
+      commands,
+      { design, solution },
+      { design: candidate, solution: after },
+    );
+    if (remaining) {
+      throw new FixUnreachable(
+        `resolveFix: "${rule.id}" clears its finding and leaves ${String(remaining.share)} failing`,
+        "stillFails",
+        finding.subjects[0] ?? remaining.subject,
+        remaining,
+      );
+    }
+  }
+  return { command, after };
 };

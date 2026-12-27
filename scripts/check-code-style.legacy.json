@@ -176,9 +176,6 @@
       "aimedAt": 1,
       "aimingState": 1,
       "flowThroughAt": 1,
-      "heldComponent": 1,
-      "heldEdgeId": 1,
-      "marqueeRect": 1,
       "showing": 1,
       "update": 1
     },
@@ -262,7 +259,6 @@
       "saveAsFile": 1
     },
     "src/components/designs/starting-design.ts": {
-      "newId": 1,
       "startingDesign": 1
     },
     "src/components/ui/dialog.tsx": {
@@ -302,9 +298,6 @@
     },
     "src/shared/lib/format.ts": {
       "plural": 1,
-      "roundedErrorPercent": 1,
-      "roundedLatencyMs": 1,
-      "scaledLatency": 1,
       "sharePercent": 1,
       "signed": 1,
       "signedFixed": 1
@@ -314,9 +307,6 @@
     }
   },
   "CS019": {
-    "packages/kzkt/src/cli/solve-report.ts": {
-      "buildNodeRow(isConverged)": 1
-    },
     "packages/kzkt/src/simulation/solver/ceiling-search.ts": {
       "findBracketAbove(wasOnStep)": 1,
       "findBracketBelow(wasOnStep)": 1
@@ -329,7 +319,7 @@
       "getNextDampingFactor(oscillating)": 1
     },
     "packages/kzkt/src/simulation/solver/node-state.ts": {
-      "toStatus(isPoolBound)": 1
+      "toLoadStatus(isPoolBound)": 1
     },
     "packages/kzkt/src/simulation/solver/node.ts": {
       "getNodeLatencyMs(isFull)": 1,
@@ -359,9 +349,6 @@
     },
     "src/board/interaction/context-target.ts": {
       "getRightClickSelection(isInsideSelectionBounds)": 1
-    },
-    "src/board/node-badges.ts": {
-      "buildStatusRows(isNodeFailing)": 1
     },
     "src/components/auth/connection-list.tsx": {
       "describe(isSignInConnection)": 1
@@ -435,7 +422,7 @@
       "buildHoverTarget": 1
     },
     "src/board/interaction/keyboard-controls.ts": {
-      "onKeyDown": 4,
+      "onKeyDown": 3,
       "planRemoveSelection": 1
     },
     "src/board/interaction/move-command.ts": {
@@ -510,9 +497,6 @@
     },
     "src/components/canvas/component-palette.tsx": {
       "PaletteBody": 1
-    },
-    "src/components/canvas/conflict-dialog.tsx": {
-      "ConflictDialog": 2
     },
     "src/components/canvas/git-controls.tsx": {
       "GitControls": 1,

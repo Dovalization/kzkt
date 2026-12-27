@@ -2,16 +2,18 @@
 
 import { type ReactNode, useState } from "react";
 
+import { STATUS_LABEL } from "kzkt/simulation/status-label";
 import {
   Activity,
   ChevronDown,
   CircleQuestionMark,
+  FlagTriangleRight,
   Hourglass,
   RotateCwFadingClock,
   X,
 } from "lucide-react";
 
-import { FAILING_MEANING, STATUS_MEANING } from "@/board/node-badges";
+import { STATUS_MEANING } from "@/board/node-badges";
 import { Button } from "@/components/ui/button";
 import { Kbd, KbdGroup } from "@/components/ui/kbd";
 import { PanelCardHeader, PanelCardTitle } from "@/components/ui/panel";
@@ -28,7 +30,7 @@ import {
 } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
-import { STATUS_LABEL } from "./inspector/status";
+import { EDGE_STATUS_LABEL } from "./inspector/status";
 import { StatusIcon } from "./status-icon";
 import { WeaveSwatch } from "./weave-swatch";
 
@@ -57,8 +59,13 @@ interface Shortcut {
 
 const MOVING_MEANING =
   "Traffic flows on this edge. It turns amber or red when retries or failures show.";
+const STORM_RISK_MEANING =
+  "A burst of traffic can start a retry storm on this edge, and it can last after the burst. It has the amber of Retrying. Its hover panel names it and gives the share of calls that fail in a storm.";
+const STORM_MEANING =
+  "Retries pile load onto a full target, so it refuses more calls and draws more retries. It has the red of Failing. Its hover panel names it and gives the share of calls that fail.";
 const ERROR_MEANING = "A rule found a serious problem.";
 const WARNING_MEANING = "A rule found a risk or a limit worth a look.";
+const NOTE_MEANING = "Worth knowing. It may need no change.";
 
 const NODE_COLUMN = "w-4.5";
 const EDGE_COLUMN = "w-10";
@@ -149,16 +156,6 @@ export function LegendPopover() {
                   meaning={STATUS_MEANING[status]}
                 />
               ))}
-              <ExplainedRow
-                markerColumn={NODE_COLUMN}
-                marker={
-                  <MarkDisc tone={STATUS_COLOUR.saturated}>
-                    <X className={GLYPH_CLASS} strokeWidth={3} />
-                  </MarkDisc>
-                }
-                label="Failing"
-                meaning={FAILING_MEANING}
-              />
             </LegendSection>
 
             <LegendSection title="Edges">
@@ -179,8 +176,18 @@ export function LegendPopover() {
                     <WeaveSwatch tone={TRACK_COLOUR.retrying} />
                   </EdgeMarker>
                 }
-                label="Retrying"
+                label={EDGE_STATUS_LABEL.retrying}
                 meaning="The caller makes more attempts on this edge than it gets requests. Its hover panel gives the factor."
+              />
+              <ExplainedRow
+                markerColumn={EDGE_COLUMN}
+                marker={
+                  <EdgeMarker>
+                    <WeaveSwatch tone={TRACK_COLOUR["storm-can-start"]} />
+                  </EdgeMarker>
+                }
+                label={EDGE_STATUS_LABEL["storm-can-start"]}
+                meaning={STORM_RISK_MEANING}
               />
               <ExplainedRow
                 markerColumn={EDGE_COLUMN}
@@ -189,8 +196,18 @@ export function LegendPopover() {
                     <WeaveSwatch tone={TRACK_COLOUR.failing} />
                   </EdgeMarker>
                 }
-                label="Failing"
+                label={EDGE_STATUS_LABEL.failing}
                 meaning="At least 1% of the calls on this edge fail. Its hover panel gives the share."
+              />
+              <ExplainedRow
+                markerColumn={EDGE_COLUMN}
+                marker={
+                  <EdgeMarker>
+                    <WeaveSwatch tone={TRACK_COLOUR["retry-storm"]} />
+                  </EdgeMarker>
+                }
+                label={EDGE_STATUS_LABEL["retry-storm"]}
+                meaning={STORM_MEANING}
               />
               <ExplainedRow
                 markerColumn={EDGE_COLUMN}
@@ -239,6 +256,16 @@ export function LegendPopover() {
                 label="Warning"
                 meaning={WARNING_MEANING}
               />
+              <ExplainedRow
+                markerColumn={NODE_COLUMN}
+                marker={
+                  <MarkDisc tone={SEVERITY_COLOUR.info}>
+                    <FlagTriangleRight className={GLYPH_CLASS} strokeWidth={3} />
+                  </MarkDisc>
+                }
+                label="Note"
+                meaning={NOTE_MEANING}
+              />
             </LegendSection>
           </TabsPanel>
 
@@ -261,7 +288,7 @@ export function LegendPopover() {
 /**
  * The ramp: the six colours `STATUS_COLOUR` declares, in the order it declares them.
  *
- * The words are `STATUS_LABEL`'s, which is the app's. The legend is the one place whose whole job is
+ * The words are `STATUS_LABEL`'s, the ones the app says. The legend is the one place whose whole job is
  * decoding the rest of the interface, so it is the one place that cannot use its own vocabulary.
  *
  * A node's words, not an edge's. "retrying" names an attempt count that only exists on a track, and
@@ -273,8 +300,11 @@ const STATUS_KEY: NodeStatus[] = [
   "limited",
   "shedding",
   "saturated",
+  "retry-storm",
   "down",
   "idle",
+  "failing",
+  "unconverged",
 ];
 
 function LegendSection({ title, children }: { title: string; children: ReactNode }) {
@@ -315,6 +345,14 @@ function StatusMark({ status }: { status: NodeStatus }) {
         status={status}
         className="size-4.5 shrink-0 p-px text-muted-foreground"
       />
+    );
+  }
+
+  if (status === "failing" || status === "unconverged") {
+    return (
+      <MarkDisc tone={STATUS_COLOUR[status]}>
+        <X className={GLYPH_CLASS} strokeWidth={3} />
+      </MarkDisc>
     );
   }
 

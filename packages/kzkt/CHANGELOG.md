@@ -5,6 +5,164 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ## Unreleased
 
+- **A design can switch rules off.** The key `ignore` of a design file names rules, for the whole
+  design or at one node or edge (FORMAT §5.11). `kzkt check` still reports what the list names, marked
+  "(ignored in the design)", does not fail for it, and counts the places at the end. In SARIF they are
+  results at level `note`, marked as suppressed. `kzkt diff` says what a change switches off, and `kzkt solve` leaves out a
+  switched-off note of the solver. An entry that names no rule, or a rule that stays on, is said and
+  the check goes on. An entry with a key besides `rule` and `at` switches nothing off.
+- **A rule that is switched off covers only its own place.** Before, a sharper rule that
+  `kzkt.config.yaml` switched off also took the issue of the node that its call reaches. That issue
+  is reported now, so a build can go red with no change to the design.
+- **`kzkt/design@2` is the version of a file with `ignore`.** A file without the key stays at
+  `kzkt/design@1`. 0.3.0 refuses a file at `@2` by name, so upgrade the gate before a design switches
+  a rule off. In a file at `@1`, 0.3.0 drops the key, and `kzkt fmt` removes it.
+- **A very long service time no longer holds the solve.** A node with millions of servers at work,
+  as one mistyped `serviceTimeP99Ms` gives, held `kzkt check` for minutes in a design with a
+  retried call. It answers at once now.
+- **A thread pool counts a call by the share of the requests that make it.** The change is for a
+  call with a `trafficShare` below 1, from a service with a thread pool. Before, such a call held
+  a thread in each request above a share of one half, and in almost none below. Now it holds a
+  thread for the mean over the requests. So the most that the pool serves falls below a share of
+  one half, and it rises above. A build can go red or green with no change to the design, and a
+  design with no `trafficShare` on a call keeps its figures.
+- **"Too many timeouts for a breaker" reads the threshold of the breaker.** Before, it fired where
+  20% of the calls on an edge time out. Now it fires at the `errorRateThreshold` of the breaker on
+  that edge, and at 20% where the design states none. A breaker that states 50% loses the warning
+  between 20% and 50%, and one that states 10% gets it sooner. A build can go red or green with no
+  change to the design. The message no longer gives the line.
+- **"Consumer slower than its queue" fires on more consumers.** Before, it fired only where the
+  consumer was saturated. Now it also fires where the consumer refuses 1% or more of what the queue
+  or stream gives it: a full thread pool, a rate limit, no replicas, or a node that sheds load. A
+  build can go red with no change to the design.
+- **The figures show a retry storm.** Where the usual changes in traffic are enough to start a retry
+  storm that lasts, `kzkt solve` and `kzkt check` now read the figures of the storm. The target of
+  the call has the status "Retry storm", and each figure of the system is an estimate. The field
+  `retryStorm` of `SolveResult` gives the state, and an edge has `retryStorm` too. A build can go red
+  with no change to the design.
+- **`retry.storm` fires on more calls.** It also fires where the solve shows the storm, which finds
+  storms with 2 attempts that the old test missed. A build can go red with no change to the design.
+- **A new rule, `retry.storm-can-start`**, warns on a call where a burst of traffic can start a retry
+  storm that lasts after the burst. It does not block in this version.
+- **A retry storm that alone fills a node is the one issue there.** In a storm, `capacity.at-limit`
+  and five other rules about capacity do not fire on a node that keeps up in the calm state.
+  The node is in the "Also failing" line of `retry.storm`. A build that ignores `retry.storm` can go
+  green with no change to the design.
+- **`kzkt explain` has one list.** The issues that had their own list "from the solver" are in it,
+  and it now explains `file.unread-key`, `file.unknown-entry` and `kzkt.unreadable`.
+- **`ignore` takes more than the ids of rules.** It also takes the id of an issue of the solver or of
+  a note about a file, where that one can be switched off. Before, `kzkt check` stopped with an error.
+  "Load never settles", "Figures keep moving", "Synchronous cycle with no timeout", "Traffic that
+  enters nowhere" and a file that cannot be read cannot be switched off, and the command says why.
+- **A solve that stops at its cap of 64 rounds has new conditions and words.** "Figures close, not
+  exact" is a note. It fires where each load, latency and error share of each node moved by 1% or
+  less in the last 16 rounds. Otherwise the solve shows the error "Figures keep moving", which was
+  "Load swings". It names the figure that moved, the range of the requests served and the cause in
+  the design. The rule ids stay, but a build can go red or green with no change to the design.
+- **Five issues are notes now.** "Cache used as the only store", "Traffic shares over 100%", "The
+  same call, drawn twice" and "Datastore with no shared owner, called directly" ask a question that
+  only a person can answer. "Figures close, not exact" asks for no change. None of them is a warning,
+  so a build with `--fail-on=warn` passes where only a note is left. The command line prints "note".
+- **A new rule, `circuit-breaker.open`**, warns on a call whose breaker is set open for a share of
+  the time, and lists the nodes that fail because of it. It does not block in this version.
+- **A new rule, `timeout.close-to-the-response-time`**, warns where 1% to 5% of the calls reach their
+  timeout and the target is healthy. It does not block in this version. The nodes that fail because
+  of such a warning are listed under it, as under an error.
+- **A new rule, `node.fails-by-its-own-error-rate`**, is an error on a node whose own error rate is
+  1% or more. No built-in default is that high, so only a rate that a person wrote fires it. It
+  blocks in this version.
+- **A new rule, `call.many-calls-add-up`**, is an error where one request makes so many calls that a
+  rare failure of each reaches 1% of requests. It blocks in this version, so a build can go red with
+  no change to the design.
+- **An error names the nodes that fail because of it.** `kzkt check` prints "Also failing: Shoppers,
+  Load balancer" under the error at the cause, and the other formats put it after the message. No
+  issue is added or removed.
+- **A figure past the break says so.** A node, an edge and the system of `SolveResult` have new
+  fields, `isPastBreak` and `isRatePastBreak`. They are present only where the figure is an estimate,
+  because a node refuses calls, fails or never settles. No figure changes.
+- **`kzkt solve` prints a figure past the break as an estimate.** It rounds the figure in steps
+  that add at most 12.5% to its error, and puts `≈` before it: `≈800 ms`, `≈250 ms`, `≈20%`. A
+  note under the table says what the mark means. No errors and only errors print as they are.
+  `figure-format` exports the same formatting as `formatLatencyOf`, `formatErrorRateOf` and
+  `formatRpsOf`, and `compareSolves` now gives the figures before the change.
+- **A full node is an error.** A new rule, `capacity.at-limit`, fires on each node of any kind that
+  refuses requests and that no sharper rule speaks for, and `capacity.no-replicas` on a node with
+  traffic and no replicas. "Full, with no autoscaling", "Autoscaler at its maximum", "Thread pool
+  full" and "Store limited by a hot shard" were warnings and are errors. Both new rules block in this
+  version, so a build can go red with no change to the design.
+- **A new rule, `datastore.writes-fill-every-replica`**, is an error on a full store where no size
+  takes its writes: each replica takes each write, and the component has no shards to add. It takes
+  the place of the full-node error on that store.
+- **A new rule, `datastore.too-small-without-its-cache`** ("Empty cache overloads the database"),
+  warns on a store that would be full with one of its caches empty, and does not block in this version. It replaces "Most reads rest on one cache"
+  (`cache.single-instance`), which an `ignore` list may still name.
+- **"Retries with no timeout" is a warning.** A build with the default `--fail-on=error` no longer
+  fails for it.
+- **A new rule, `call.without-timeout`**, warns on each call that has no timeout and no retry, where
+  the caller holds a thread while it waits. A client is not such a caller.
+- **"Waiting with no timeout on a saturated node" is gone.** The full node has its own error now,
+  at the node, and takes over the button that sizes it. An `ignore` list that names the old rule
+  is accepted, and the command says that it is no longer a rule.
+- **The starters and the template give their calls a timeout**, the value that the fix of the board
+  suggests, rounded up. The calls of a client and of "The checkout that retries itself down" have none. A call
+  that reaches its timeout fails, so error rates under heavy traffic can be higher than before.
+- **Two new rules.** `timeout.shorter-than-the-response-time` is an error where 1 call in 20 or more
+  reaches its timeout and the target is healthy. It blocks in this version, so a build can go red
+  with no change to the design. `scale.little-capacity-left` warns on a healthy node above 80% of
+  its capacity that cannot grow, and does not block in this version.
+- **A full thread pool has one rule, `service.thread-pool-full`.** `service.thread-pool-full-utilisation-low` and
+  `service.thread-pool-full-near-capacity` are now part of it, and an `ignore` list that names
+  either of them keeps its effect. The rule of 0.3.0 that did not block now blocks with
+  `--fail-on=warn`.
+- **`spof.replicas-share-deployment` is gone.** A node cannot say where each replica runs, so the
+  rule stayed after its own repair. An `ignore` list that names it is accepted, and the command says
+  that the rule is gone.
+- **"Data on one replica" is not reported for an object store or for cold storage.** A provider runs
+  them, and one replica there is not one copy.
+- **The issue of a wait cycle names the nodes of the cycle**, and not each node that waits on it.
+- **A rule yields to another one only where the two are about the same node or edge.** "Retries with
+  no timeout" was not reported anywhere in a design with a "Retry storm". It now shows on each edge
+  that has no storm. A build that ignores `retry.storm` can go red with no change to the design.
+- **"Full, with no autoscaling" is not reported on a node that "Consumer slower than its queue" or
+  "Messages lost with no error" is about.** Those two say the same fact with more in it. The number
+  of issues can go down. No build changes its colour, because the two are errors.
+- **`kzkt check` groups its report by issue.** A rule that fires on several nodes or calls gives one
+  block: the level, the title and the rule id, then each place, then the message once. The last line
+  counts issues and not places. A note
+  on the text of a file comes after the errors and warnings. The `github` and `sarif` formats still
+  have one entry for each place, and the exit codes do not change.
+- **The command line says "issue" where it said "finding".** `kzkt check` ends with "4 issues", and
+  `kzkt explain` says what an issue means. The exit codes, the rule ids and the SARIF output do not
+  change. A script that reads the last line of `kzkt check` must read the new word.
+- **`kzkt solve` and `kzkt diff` give each node one status, the word that the board shows.** A
+  node with 1% errors or more and no limit of its own is "Failing", where it was "Healthy". A node
+  on a loop that does not settle is "Never settles", where it was "—". When a solve does not
+  settle, only the nodes on the loop and the nodes that wait on it show "—", for utilisation and
+  p99, as on the board. The other nodes show their figures. The rules, their issues and the exit
+  codes do not change.
+- **`kzkt solve` names a status as the board does.** It prints "Thread pool full", "Rate limited" and
+  "No traffic" for `queueing`, `limited` and `idle`, and each status with a capital letter.
+- **Nine rules have new titles.** The ids do not change, so an `ignore` list keeps its effect, and
+  no rule fires on other designs than before.
+  - "Fire-and-forget into a full target" is "Messages lost with no error".
+  - "Saturated, with no autoscaling" is "Full, with no autoscaling".
+  - "One replica holding state" is "Data on one replica".
+  - "Consumer cannot keep up" is "Consumer slower than its queue".
+  - "Hot shard caps the store" is "Store limited by a hot shard".
+  - "Fan-out into a loaded dependency" is "Many calls into a nearly full node".
+  - "Autoscaler maxed out, still saturated" is "Autoscaler at its maximum".
+  - "Breaker would be open" is "Too many timeouts for a breaker".
+  - "Thread pool full, near capacity" and "Thread pool full, utilisation low" are "Thread pool full".
+- **The comment of `kzkt diff --format markdown` is a table for each design.** It gives p99,
+  errors, served requests and cost before and after, then each node whose status changes, in the
+  words and the formats of the board. A bold value got worse. It names a node by its name, not by
+  its id. It gives no figure where the solver does not settle, and it shows a cost that changed
+  where nothing else did. It was one sentence of differences. `--format human` does not change.
+- **`kzkt diff` sees a change of the workload.** Where only the workload of a file changed, such as
+  its rate or the shares of its request classes, it said "unchanged" and "Nothing in this pull
+  request changes what these designs do". It now compares the two solves, and says that the workload
+  changed. Where only the workload profiles changed, it says that it does not compare them. No exit
+  code changes.
 - **`kzkt check` names a key that has no effect**, such as `timeout` where the key is `timeoutMs`.
   It gives the line, and the nearest name where there is one. It does the same for a request class
   that enters at a node which is not in the design. It is a note, so no build fails for it.
@@ -21,10 +179,11 @@ rule fires on says so here, because a build can go red with no change to the des
 - **`kzkt check` says how many designs it read**, in the `human` and `github` formats.
 - **A GitHub annotation keeps a title that has a comma.** The `github` format now escapes `%`, `:`
   and `,` where GitHub reads them as its own.
-- **A new rule, `traffic.same-call-twice`, warns where two edges make the same call.** The two
+- **A new rule, `traffic.same-call-twice`, names two edges that make the same call.** The two
   edges join the same nodes in the same direction, for the same request classes and with the same
-  settings, so the target gets the call twice. `kzkt check` reports the rule in this version and
-  does not fail on it.
+  settings, so the target gets the call twice. It is a note.
+- **"Retries into a rate limit" blocks in this version.** 0.3.0 reported it and did not fail on it.
+  It is a warning, so only a build with `--fail-on=warn` can go red.
 - **A thread pool with measured service times can serve more.** The limit of the pool now reads how
   much the measured times vary. The less they vary, the higher the limit, by up to 7.5%. An import
   of traces marks its service times as measured. Other designs do not change, except a pool whose
@@ -34,9 +193,9 @@ rule fires on says so here, because a build can go red with no change to the des
   it. A reader from before the key removes it with no warning.
 - **No component declares the text param `notes` now.** The text that a node held in
   `params.notes` moves to the node's `notes` when a file is read, and `kzkt fmt` writes it there.
-- **The rule `service.blocked-not-busy` is now `service.thread-pool-full-utilisation-low`.** Its
-  title is now "Thread pool full, utilisation low". A `kzkt.config.yaml` that ignores the old id
-  must name the new id, or the finding comes back.
+- **The rule `service.blocked-not-busy` is now `service.thread-pool-full`.** Its title is now
+  "Thread pool full". An `ignore` list that names the old id keeps its effect, and the command
+  says the new id. So does one that names `solve.retry-storm`, the id of `retry.storm` before 0.3.0.
 - **A finding has two texts in place of one.** `meaning` and `howToFix` replace `explain`, on a rule
   and on a finding, and `kzkt explain` prints them under "What it means" and "How to fix it". The
   texts of all rules and of the solver's findings are new and shorter. A program that reads
@@ -46,8 +205,6 @@ rule fires on says so here, because a build can go red with no change to the des
 - **A rule states the kind of its `fix`.** `change` is a change that the engine works out and the
   app previews. `ask` names a figure that only you know, and the app takes you to its field.
   `network.cross-zone-sync-call` now asks for `networkMs`. It proposed an async call before.
-- **The fix of `sync.without-timeout-into-saturated` adds replicas to the target.** It set a
-  timeout before, which cleared the finding and moved no figure. The rule fires on the same designs.
 - **A retried call with the `fail` fallback keeps its wait under a very long timeout.** A timeout
   of 10⁸ ms or more made the wait of such a call read 0, so a latency figure and a rule that reads
   it could be too low. They now read what the call reads with no timeout.
@@ -71,7 +228,7 @@ rule fires on says so here, because a build can go red with no change to the des
   threads of one full service, the first in the file got them. `kzkt solve` and the rules now give
   one answer for each order.
 - **A loop of calls with no timeout is named where its calls multiply too.** The latency of such a
-  design was `null` or a very large number, and the only finding was about the load. It is now the
+  design was `null` or a very large number, and the only issue was about the load. It is now the
   wait of one lap, and `kzkt check` reports "Synchronous cycle with no timeout" as an error.
 - **"Load never settles" names the store whose copies are full.** It left out the work that a write
   puts on each copy, so it could name a node that was not busy.

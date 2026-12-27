@@ -1,5 +1,5 @@
 import { buildComponentRegistry } from "kzkt/registry/loader";
-import { solve } from "kzkt/simulation/solver";
+import { solve, solveWithRetryStorm } from "kzkt/simulation/solver";
 import {
   ASSUMED_RATE_LADDER,
   findBreakingPoints,
@@ -289,6 +289,34 @@ describe("readLadder", () => {
   it("says nothing when a retry budget lets the design recover at each level", () => {
     // T7 again: a budget of 0.1 removes the second state.
     expect(read(stall({ attempts: 3, budgetShare: 0.1 })).recoversUpTo).toBeUndefined();
+  });
+
+  it("breaks where the board shows a retry storm, before the calm solve breaks", () => {
+    // Timeout 16 ms: the store holds from the calm start to 1.5×, and the board shows the storm there.
+    const subject = design(
+      [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 4 },
+        { id: "db", componentId: "sql-store", replicas: 1 },
+      ],
+      [
+        edge("client-api", "client", "api"),
+        edge("api-db", "api", "db", { timeoutMs: 16, retry: { attempts: 3 } }),
+      ],
+    );
+    const input = {
+      design: subject,
+      workload: { ...buildDefaultWorkload("client"), rps: 2000 },
+      registryVersion: "test",
+    };
+    const shown = solveWithRetryStorm({ ...input, trafficFactor: 1.5 }, { components: REGISTRY });
+
+    expect(shown.retryStorm?.state).toBe("retry-storm");
+    expect(solveBreakingPoints(input, REGISTRY)[0]?.atTrafficFactor).toBe(1.75);
+    expect(readLadder(input, REGISTRY).points[0]).toMatchObject({
+      nodeId: "db",
+      atTrafficFactor: 1.5,
+    });
   });
 
   it("gives the same breaking points as the ladder alone", () => {

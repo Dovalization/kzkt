@@ -10,11 +10,7 @@ import {
   Trash,
 } from "lucide-react";
 
-import {
-  planDuplicate,
-  planGroup,
-  planRemoveSelection,
-} from "@/board/interaction/keyboard-controls";
+import { planDuplicate, planGroup, removeSelection } from "@/board/interaction/keyboard-controls";
 import { planBringToFront, planSendToBack } from "@/board/interaction/layer-commands";
 import { planResetEdgeRoute } from "@/board/interaction/route-commands";
 import { resolvePositions } from "@/board/layout";
@@ -125,19 +121,7 @@ export function useSelectionActions(): SelectionActions {
   };
 
   const remove = () => {
-    const deletion = planRemoveSelection(
-      design.getState().design,
-      interaction.getState().selection,
-    );
-    if (!deletion) return;
-
-    design
-      .getState()
-      .dispatch(
-        { op: "batch", label: deletion.label, commands: deletion.commands },
-        deletion.label,
-      );
-    interaction.getState().setSelection(buildNodeSelection([]));
+    removeSelection({ interaction, design });
   };
 
   // One edge and nothing else, since Reverse and Reset route take one edge.

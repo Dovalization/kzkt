@@ -1,6 +1,6 @@
 schema: kzkt/rule@1
 id: traffic.shares-over-100
-severity: warn
+severity: info
 introducedIn: "0.2.0"
 title: Traffic shares over 100%
 

@@ -1,13 +1,13 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { buildComponentRegistry } from "kzkt/registry/loader";
+import { formatErrorRate, formatRps } from "kzkt/simulation/figure-format";
 import { getRefusedShare } from "kzkt/simulation/refused-share";
 import { solve } from "kzkt/simulation/solver";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
-import { formatErrorRate, formatRps } from "@/shared/lib/format";
 
 import { NodePanelProbe } from "./health-cells-probe";
 

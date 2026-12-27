@@ -1,6 +1,6 @@
 import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildScenarioRegistry } from "kzkt/registry/loader";
-import { solve } from "kzkt/simulation/solver";
+import { solveWithRetryStorm } from "kzkt/simulation/solver";
 import { expect } from "storybook/test";
 
 import { getMeterReading } from "@/board/node-figures";
@@ -48,7 +48,7 @@ const sceneOf = (scenarioId: string): CanvasScene => {
 const solveNode = (scenarioId: string, trafficFactor: number, nodeId: string) => {
   const scenario = scenarioOf(scenarioId);
   const design = buildScenarioStarterDesign(scenario);
-  const solution = solve(
+  const solution = solveWithRetryStorm(
     { design, workload: scenario.workload, trafficFactor, registryVersion },
     { components },
   );
@@ -97,6 +97,6 @@ export const WriteChargedStoreAtEightTimes: Story = {
 
     await expect(ledger.state.status).toBe("saturated");
     await expect(ledger.state.utilisation).toBeCloseTo(1.05, 2);
-    await expect(getMeterReading(ledger.state, ledger.nominalRps)).toBe("2.5k / 2.3k rps");
+    await expect(getMeterReading(ledger.state, ledger.nominalRps)).toBe("≈2.5k / 2.3k rps");
   },
 };

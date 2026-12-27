@@ -1172,6 +1172,53 @@ export function getLevelColour(level: Level) {
   });
 });
 
+describe("BD005 — the plain solve outside the ladder", () => {
+  it("leaves the storm solve, the ladder, the solver itself and a test", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/components/canvas/preview.ts",
+      'import { solveWithRetryStorm } from "kzkt/simulation/solver";',
+    );
+    writeRepoFile(
+      repoRoot,
+      "packages/kzkt/src/simulation/traffic-sweep.ts",
+      'import { solve, solveWithRetryStorm } from "./solver";',
+    );
+    writeRepoFile(
+      repoRoot,
+      "packages/kzkt/src/simulation/solver/retry-storm.ts",
+      'import { solve } from "./solve";',
+    );
+    writeRepoFile(
+      repoRoot,
+      "src/components/canvas/preview.test.ts",
+      'import { solve } from "kzkt/simulation/solver";',
+    );
+
+    expect(findingsAt(repoRoot, "BD005")).toEqual([]);
+  });
+
+  it("finds the plain solve imported by name or under another name", () => {
+    const repoRoot = createRepo();
+    writeRepoFile(
+      repoRoot,
+      "src/components/canvas/preview.ts",
+      'import { solve } from "kzkt/simulation/solver";',
+    );
+    writeRepoFile(
+      repoRoot,
+      "packages/kzkt/src/scenario/verdict.ts",
+      'import { solve as solveDesign } from "../simulation/solver";',
+    );
+
+    expect(findingsAt(repoRoot, "BD005").map((finding) => finding.path)).toEqual([
+      "packages/kzkt/src/scenario/verdict.ts",
+      "src/components/canvas/preview.ts",
+    ]);
+  });
+});
+
 describe("BD004 — process.env outside the env module", () => {
   it("leaves the env module, a destructured env, a comment, and the engine's CLI", () => {
     const repoRoot = createRepo();

@@ -16,7 +16,7 @@
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 import { COMPONENT_REGISTRY, REGISTRY_VERSION } from "kzkt/registry/loader";
-import { solve } from "kzkt/simulation/solver";
+import { solveWithRetryStorm } from "kzkt/simulation/solver";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -85,7 +85,7 @@ const withRateLimit = (design: Design, nodeId: string, rateLimitRps: number): De
 });
 
 const solveAt = (design: Design, workload: WorkloadInput, trafficFactor: number): SolveResult => {
-  const result = solve(
+  const result = solveWithRetryStorm(
     { design, workload, registryVersion: REGISTRY_VERSION, trafficFactor },
     { components: COMPONENT_REGISTRY },
   );
@@ -188,7 +188,7 @@ const title = `Share of checkouts that fail, ${FIRST_TRAFFIC_FACTOR}× to ${LAST
 const description = [
   `On the payment provider's default limit, checkout failures stay near zero until ${formatTraffic(paymentLimitRise.trafficFactor - TRAFFIC_STEP)} traffic,`,
   `then reach ${formatApproximatePercent(peakCheckoutShare)} at the ${peakLabel} Black Friday peak and ${formatPercent(lastShare(SERIES.checkoutDefaultLimit))} at ${formatTraffic(LAST_TRAFFIC_FACTOR)}.`,
-  `With the limit raised to ${RAISED_RATE_LIMIT_RPS} a second they stay near zero until the cart store gives way at ${formatTraffic(cartStoreRise.trafficFactor)}, and reach ${formatPercent(lastShare(SERIES.checkoutLimitRaised))} at ${formatTraffic(LAST_TRAFFIC_FACTOR)}.`,
+  `With the limit raised to ${RAISED_RATE_LIMIT_RPS} a second they stay near zero until the cart store breaks at ${formatTraffic(cartStoreRise.trafficFactor)}, and reach ${formatPercent(lastShare(SERIES.checkoutLimitRaised))} at ${formatTraffic(LAST_TRAFFIC_FACTOR)}.`,
   `The share of all requests that fail is ${formatApproximatePercent(peakAllRequestsShare)} at the peak and ${formatPercent(lastShare(SERIES.allRequests))} at ${formatTraffic(LAST_TRAFFIC_FACTOR)}.`,
   `Above ${formatTraffic(RULE_OF_THUMB_FROM_TRAFFIC_FACTOR)} the figures rest on rule-of-thumb rates.`,
 ].join(" ");

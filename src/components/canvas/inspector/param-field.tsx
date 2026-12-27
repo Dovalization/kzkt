@@ -2,10 +2,12 @@
 
 import { useId, useState } from "react";
 
+import { formatRps } from "kzkt/simulation/figure-format";
+
 import { Checkbox } from "@/components/ui/checkbox";
 import { PROVENANCE_ICON, SOFT_FIGURE_ICON } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
-import { capitaliseLabel, formatRps } from "@/shared/lib/format";
+import { capitaliseLabel } from "@/shared/lib/format";
 
 import { useTextBuffer } from "../use-text-buffer";
 import { FieldSelect } from "./field-select";

@@ -22,7 +22,7 @@ export interface NodeImpact {
   /** after − before. Positive is worse. */
   errorRate: number;
   /** Where the node ends: its status and its error rate in `after`. */
-  after: { status: NodeStatus; errorRate: number };
+  after: { status: NodeStatus; errorRate: number; isPastBreak?: true };
 }
 
 /**
@@ -42,8 +42,10 @@ export interface SolveComparison {
   errorRate: number;
   availability: number;
   totalRps: number;
+  /** Where the whole design starts: its p99 and its error rate in `before`. */
+  before: SystemFigures;
   /** Where the whole design ends: its p99 and its error rate in `after`. */
-  after: { p99Ms: number; errorRate: number };
+  after: SystemFigures;
   /** Every node present in BOTH that moved, in `before`'s node order. */
   affected: NodeImpact[];
   /**
@@ -63,12 +65,26 @@ export interface SolveComparison {
   disappeared: string[];
 }
 
+/** The figures of the whole design that a comparison states, marked where they are past the break. */
+export interface SystemFigures {
+  p99Ms: number;
+  errorRate: number;
+  isPastBreak?: true;
+}
+
+const toSystemFigures = (system: SolveResult["system"]): SystemFigures => ({
+  p99Ms: system.p99,
+  errorRate: system.errorRate,
+  ...(system.isPastBreak && { isPastBreak: true as const }),
+});
+
 export const compareSolves = (before: SolveResult, after: SolveResult): SolveComparison => ({
   p99Ms: after.system.p99 - before.system.p99,
   errorRate: after.system.errorRate - before.system.errorRate,
   availability: after.system.availability - before.system.availability,
   totalRps: after.system.totalRps - before.system.totalRps,
-  after: { p99Ms: after.system.p99, errorRate: after.system.errorRate },
+  before: toSystemFigures(before.system),
+  after: toSystemFigures(after.system),
 
   // Nodes on one side only are reported as such rather than dropped by a map
   // lookup that returns nothing.
@@ -88,7 +104,11 @@ export const compareSolves = (before: SolveResult, after: SolveResult): SolveCom
         nodeId,
         ...(hasMovedStatus ? { status: { from: beforeState.status, to: afterState.status } } : {}),
         errorRate,
-        after: { status: afterState.status, errorRate: afterState.errorRate },
+        after: {
+          status: afterState.status,
+          errorRate: afterState.errorRate,
+          ...(afterState.isPastBreak && { isPastBreak: true as const }),
+        },
       },
     ];
   }),

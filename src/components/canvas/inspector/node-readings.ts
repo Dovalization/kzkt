@@ -1,14 +1,9 @@
+import { formatErrorRateOf, formatLatencyOf, formatRpsOf } from "kzkt/simulation/figure-format";
+import { FAILING_ERROR_SHARE } from "kzkt/simulation/node-status";
+
 import { hasNoAnswers, isLatencyOfConnections, MIN_SKEW_RATIO } from "@/board/node-figures";
 import { STATUS_COLOUR } from "@/shared/lib/colours";
-import {
-  capitaliseLabel,
-  ERROR_FLOOR,
-  formatCount,
-  formatErrorRate,
-  formatLatency,
-  formatRps,
-  formatUtilisation,
-} from "@/shared/lib/format";
+import { capitaliseLabel, formatCount, formatUtilisation } from "@/shared/lib/format";
 
 import type { Tone } from "@/shared/lib/colours";
 import type { Archetype } from "kzkt/registry/component";
@@ -85,9 +80,9 @@ const COMPACT_READINGS: Record<Archetype, readonly ReadingKey[]> = {
 
 /** A node offered traffic that it answers none of has no served requests for these to describe. */
 const NO_ANSWERS_REASON = {
-  p50: "It answers no requests, so there is no p50 to show.",
-  p99: "It answers no requests, so there is no p99 to show.",
-  inQueue: "It answers no requests, so there is no queue time to show.",
+  p50: "No request gets a response, so there is no p50 to show.",
+  p99: "No request gets a response, so there is no p99 to show.",
+  inQueue: "No request gets a response, so there is no queue time to show.",
 } as const;
 
 const buildReadings = (
@@ -95,15 +90,15 @@ const buildReadings = (
   state: NodeState,
   { sources = {} }: NodeReadingOptions,
 ): Partial<Record<ReadingKey, HeaderReading>> => {
-  const offeredText = `${formatRps(state.offeredRps)} rps`;
+  const offeredText = `${formatRpsOf(state, state.offeredRps)} rps`;
   const times = {
-    p50: { label: "p50", value: formatLatency(state.latencyP50Ms) },
-    p99: { label: "p99", value: formatLatency(state.latencyP99Ms), source: sources.p99 },
+    p50: { label: "p50", value: formatLatencyOf(state, state.latencyP50Ms) },
+    p99: { label: "p99", value: formatLatencyOf(state, state.latencyP99Ms), source: sources.p99 },
     errors: {
       label: capitaliseLabel("errors"),
-      value: formatErrorRate(state.errorRate),
+      value: formatErrorRateOf(state, state.errorRate),
       source: sources.errors,
-      ...(state.errorRate >= ERROR_FLOOR && { tone: STATUS_COLOUR.saturated }),
+      ...(state.errorRate >= FAILING_ERROR_SHARE && { tone: STATUS_COLOUR.saturated }),
     },
   };
   // A source has no capacity, so nothing of it is offered or refused.
@@ -115,7 +110,7 @@ const buildReadings = (
     offered: { label: capitaliseLabel("offered"), value: offeredText },
     inQueue: {
       label: capitaliseLabel("in queue"),
-      value: formatLatency(state.latencyP99BreakdownMs?.queueingMs ?? 0),
+      value: formatLatencyOf(state, state.latencyP99BreakdownMs?.queueingMs ?? 0),
     },
     backlog: { label: capitaliseLabel("backlog"), value: formatCount(state.backlog) },
     ...(inFlight && {

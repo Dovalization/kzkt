@@ -886,9 +886,13 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * order and 183 and 36 rps in the other. They serve 36 and 183 rps in both. The
  * repair does not make the split even, which it is in truth.
  *
+ * Of the 143, 4 settled before and do not now, and 5 settle now and did not before.
+ * In each of them the order by id is another path of the rounds.
+ *
  * Nothing in this file moved. In 23,660 solves of the starters, the one-edit
- * designs and the bench trees, some figures moved in their last bits only, at
- * most 2 × 10⁻¹⁵ relative.
+ * designs and the bench trees, some figures moved in their last bits only. The
+ * most is 1.1 × 10⁻¹³ relative, on an error rate of 0.1%, which is 10⁻¹⁶. The
+ * nodes, the edges and the names in a finding keep the order of the file.
  *
  * The product owner signed off on 2026-12-25.
  *
@@ -931,8 +935,9 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * its caller. Both now read one function, `getTimeoutMs`, and so do the rules, so
  * `retry.without-timeout` fires on a timeout of 0. MODEL.md §8 item 45.
  *
- * What moved: 869 of 24,000 solves of 4,000 random designs, at 0.5 to 16 times
- * the traffic, each with such a timeout. 284 had a wait below 0. Each design with
+ * What moved: 863 of 24,000 solves of 4,000 random designs, at 0.5 to 16 times
+ * the traffic, each with such a timeout. 260 had a wait below 0. One design settled
+ * before at each of its six levels of traffic, and it does not settle now. Each design with
  * a timeout of 0 now gives the figures of the same design with none, to the bit.
  * An app server that calls one with 2 replicas, with a timeout of 0:
  *   traffic   caller p50, before / now   status, before / now
@@ -962,24 +967,60 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  *
  * The product owner signed off on 2026-12-25.
  *
- * ── The search for a retried wait finds a narrow step (signed off 2026-12-25) ──
+ * ── A thread pool counts a call by the share of the requests that make it (signed off 2026-12-27) ──
  *
- * The Newton search ended at a small step, and on a narrow component of the
- * mixture a step can be small where the level is still far. So the wait of a
- * retried call could stop before that component, most of all where the times of
- * the target are almost constant. The search now ends only where the level is
- * within 10⁻³ too. MODEL.md §8 item 59.
+ * The mean hold of a thread came from one pair of quantiles for each request. So a
+ * call that fewer than half of the requests make held no thread at the p50, and one
+ * that more than half make held a thread in each request. The mean is now over the
+ * sets of calls that a request can make, each with its probability. MODEL.md §1.7,
+ * and §8 item 21.
  *
- * What moved: 735 of 24,000 solves of 4,000 random designs, at 0.5 to 16 times
- * the traffic, and most of them by very little. Against an exact search of the
- * same formula, 276 settled solves were more than 1% off, and 70 are now. 206 came
- * closer, and none went further away. One median goes from 900 s to 3,600 s. The
+ * What moved: each design where a service with a thread pool makes a call for a
+ * share of its requests. A caller with 64 threads and a target of 1 s, at 1,500 rps:
+ *   share that calls   served, before / now   limit of the threads
+ *   2%                 844 / 1,500 rps        1,500 rps
+ *   10%                844 / 562              553
+ *   50%                844 / 125              123
+ *   51%                 63 / 122              120
+ *   100%                63 / 63                62
+ * Of 96 solves of the starters and the 27 design files of the repository, at 1, 2
+ * and 4 times the traffic, 4 moved. `product-audit/filler.design.yaml` moved at each
+ * level: a latency of 3 nodes by 1 ms, and no status. `complex/feed.design.yaml`
+ * moved at 4 times: the feed service gets a limit from its threads, the failed share
+ * of the system goes from 8.9% to 13.1%, and its p50 from 126 ms to 23 ms.
+ *
+ * A second event simulation, which is not in the repository, judged 8,040 designs
+ * that no repair saw. The wrong verdicts of 3,000 random trees fell from 86 to 68.
+ * One tree is new where the board holds and that simulation breaks. Of 1,680 pairs
+ * of one caller and one target, 10 are new where the board breaks and it holds.
+ *
+ * Nothing in this file moved, and none of 23,520 solves of the one-edit designs.
+ * No starter and no bench tree moved. A design with no call for a share runs the
+ * code of before: 0 of 20,053 such designs moved.
+ *
+ * The product owner signed off on 2026-12-27.
+ *
+ * ── The search for a retry storm counts at most 100,000 servers (signed off 2026-12-27) ──
+ *
+ * It takes one step for each server at work, and the count is the rate of a replica times its
+ * service time. One mistyped service time held the solve for minutes. The latency has had the same
+ * limit since `finite-queue.ts`, which says why it can only overstate a wait. No figure in this file
+ * moves: no node here has as many servers.
+ *
+ * ── The search for a retried wait finds a narrow step (signed off 2026-12-27) ──
+ *
+ * The Newton search ended at a small step, and on a narrow component of the mixture a step can be
+ * small where the level is still far. So the wait of a retried call could stop before that
+ * component, most of all where the times of the target are almost constant. The search now ends
+ * only where the level is within 10⁻³ too. MODEL.md §8 item 59.
+ *
+ * What moved: 662 settled solves of 24,000 of 4,000 random designs, at 0.5 to 16 times the traffic.
+ * Against a solve with an exact search, 622 came closer, 28 stayed as far, and 12 went further away
+ * by at most 0.04 percentage points. 386 were more than 1% off, and 83 are now. No solve stopped
+ * settling, and the six of one design started to. 13 status words changed, and no issue did. The
  * error went both ways, also the way that is not safe.
  *
- * Nothing in this file moved, and none of 23,660 solves of the starters, the
- * one-edit designs and the bench trees.
- *
- * The product owner signed off on 2026-12-25.
+ * Nothing in this file moved, and none of 23,520 solves of the starters and the one-edit designs.
  */
 
 const REGISTRY = buildComponentRegistry();
@@ -1016,7 +1057,7 @@ interface NodePin {
   utilisation: number;
   latencyMs: number;
   queueDepth: number;
-  status: NodeState["status"];
+  loadStatus: NodeState["loadStatus"];
 }
 
 const assertNode = (actual: NodeState | undefined, expected: NodePin): void => {
@@ -1026,7 +1067,7 @@ const assertNode = (actual: NodeState | undefined, expected: NodePin): void => {
   expect(actual.utilisation).toBeCloseTo(expected.utilisation, 6);
   expect(actual.latencyP99Ms).toBeCloseTo(expected.latencyMs, 6);
   expect(actual.backlog).toBeCloseTo(expected.queueDepth, 6);
-  expect(actual.status).toBe(expected.status);
+  expect(actual.loadStatus).toBe(expected.loadStatus);
 };
 
 const assertEdgeBaseRps = (
@@ -1048,7 +1089,7 @@ describe("solver parity — the chain", () => {
       utilisation: 0,
       latencyMs: 69.22434288309799,
       queueDepth: 20.964042096192916,
-      status: "healthy",
+      loadStatus: "healthy",
     });
     assertNode(result.nodes.api, {
       offeredRps: 1000,
@@ -1056,7 +1097,7 @@ describe("solver parity — the chain", () => {
       utilisation: 0.05555555555555555,
       latencyMs: 69.22434288309799,
       queueDepth: 0,
-      status: "healthy",
+      loadStatus: "healthy",
     });
     assertNode(result.nodes.db, {
       offeredRps: 3000,
@@ -1064,7 +1105,7 @@ describe("solver parity — the chain", () => {
       utilisation: 0.25,
       latencyMs: 18.000000000006644,
       queueDepth: 0,
-      status: "healthy",
+      loadStatus: "healthy",
     });
     assertEdgeBaseRps(result.edges, "client-api", 1000);
     assertEdgeBaseRps(result.edges, "api-db", 3000);
@@ -1080,7 +1121,7 @@ describe("solver parity — the chain", () => {
       utilisation: 0,
       latencyMs: 69.22435380337065,
       queueDepth: 41.92809037916811,
-      status: "healthy",
+      loadStatus: "healthy",
     });
     assertNode(result.nodes.api, {
       offeredRps: 2000,
@@ -1088,7 +1129,7 @@ describe("solver parity — the chain", () => {
       utilisation: 0.1111111111111111,
       latencyMs: 69.22435380337065,
       queueDepth: 0,
-      status: "healthy",
+      loadStatus: "healthy",
     });
     assertNode(result.nodes.db, {
       offeredRps: 6000,
@@ -1096,7 +1137,7 @@ describe("solver parity — the chain", () => {
       utilisation: 0.5,
       latencyMs: 18.000008114361236,
       queueDepth: 0,
-      status: "healthy",
+      loadStatus: "healthy",
     });
     assertEdgeBaseRps(result.edges, "client-api", 2000);
     assertEdgeBaseRps(result.edges, "api-db", 6000);
@@ -1112,7 +1153,7 @@ describe("solver parity — the chain", () => {
       utilisation: 0,
       latencyMs: 69.29996780243825,
       queueDepth: 62.956393214427436,
-      status: "healthy",
+      loadStatus: "healthy",
     });
     assertNode(result.nodes.api, {
       offeredRps: 3000,
@@ -1120,7 +1161,7 @@ describe("solver parity — the chain", () => {
       utilisation: 0.16666666666666666,
       latencyMs: 69.29996780243825,
       queueDepth: 0,
-      status: "healthy",
+      loadStatus: "healthy",
     });
     assertNode(result.nodes.db, {
       offeredRps: 9000,
@@ -1128,7 +1169,7 @@ describe("solver parity — the chain", () => {
       utilisation: 0.75,
       latencyMs: 18.056193414816466,
       queueDepth: 0,
-      status: "healthy",
+      loadStatus: "healthy",
     });
     assertEdgeBaseRps(result.edges, "client-api", 3000);
     assertEdgeBaseRps(result.edges, "api-db", 9000);
@@ -1144,7 +1185,7 @@ describe("solver parity — the chain", () => {
       utilisation: 0,
       latencyMs: 168.315247538253,
       queueDepth: 990.6128183488471,
-      status: "healthy",
+      loadStatus: "healthy",
     });
     assertNode(result.nodes.api, {
       offeredRps: 8000,
@@ -1152,7 +1193,7 @@ describe("solver parity — the chain", () => {
       utilisation: 0.4444444444444444,
       latencyMs: 168.315247538253,
       queueDepth: 222.6128183488471,
-      status: "healthy",
+      loadStatus: "healthy",
     });
     assertNode(result.nodes.db, {
       offeredRps: 24000,
@@ -1160,7 +1201,7 @@ describe("solver parity — the chain", () => {
       utilisation: 2,
       latencyMs: 120.63081073312094,
       queueDepth: 886.6726339762733,
-      status: "saturated",
+      loadStatus: "saturated",
     });
     assertEdgeBaseRps(result.edges, "client-api", 8000);
     assertEdgeBaseRps(result.edges, "api-db", 24000);
@@ -1176,7 +1217,7 @@ describe("solver parity — the chain", () => {
       utilisation: 0,
       latencyMs: 171.76224205782557,
       queueDepth: 1997.7081128945606,
-      status: "healthy",
+      loadStatus: "healthy",
     });
     assertNode(result.nodes.api, {
       offeredRps: 16000,
@@ -1184,7 +1225,7 @@ describe("solver parity — the chain", () => {
       utilisation: 0.8888888888888888,
       latencyMs: 171.76224205782557,
       queueDepth: 1229.7081128945606,
-      status: "healthy",
+      loadStatus: "healthy",
     });
     assertNode(result.nodes.db, {
       offeredRps: 48000,
@@ -1192,7 +1233,7 @@ describe("solver parity — the chain", () => {
       utilisation: 4,
       latencyMs: 120.63081073312094,
       queueDepth: 886.6726339762733,
-      status: "saturated",
+      loadStatus: "saturated",
     });
     assertEdgeBaseRps(result.edges, "client-api", 16000);
     assertEdgeBaseRps(result.edges, "api-db", 48000);
@@ -1242,7 +1283,7 @@ describe("solver parity — a cache in front of the store", () => {
       utilisation: 0,
       latencyMs: 67.28101149884273,
       queueDepth: 31.583705997583408,
-      status: "healthy",
+      loadStatus: "healthy",
     });
     assertNode(result.nodes.api, {
       offeredRps: 2000,
@@ -1250,7 +1291,7 @@ describe("solver parity — a cache in front of the store", () => {
       utilisation: 0.1111111111111111,
       latencyMs: 67.28101149884273,
       queueDepth: 0,
-      status: "healthy",
+      loadStatus: "healthy",
     });
     assertNode(result.nodes.db, {
       offeredRps: 599.9999999999999,
@@ -1258,7 +1299,7 @@ describe("solver parity — a cache in front of the store", () => {
       utilisation: 0.04999999999999999,
       latencyMs: 18,
       queueDepth: 0,
-      status: "healthy",
+      loadStatus: "healthy",
     });
     assertNode(result.nodes.cache, {
       offeredRps: 6000,
@@ -1266,7 +1307,7 @@ describe("solver parity — a cache in front of the store", () => {
       utilisation: 0.06,
       latencyMs: 18,
       queueDepth: 23.4519020227756,
-      status: "healthy",
+      loadStatus: "healthy",
     });
     assertEdgeBaseRps(result.edges, "client-api", 2000);
     assertEdgeBaseRps(result.edges, "api-cache", 6000);
@@ -1329,7 +1370,7 @@ describe("solver parity — the capped cycle", () => {
       utilisation: 0,
       latencyMs: 543.7007623650696,
       queueDepth: 943.3601284426626,
-      status: "healthy",
+      loadStatus: "healthy",
     });
     assertNode(result.nodes.api, {
       offeredRps: 23600,
@@ -1337,7 +1378,7 @@ describe("solver parity — the capped cycle", () => {
       utilisation: 1.3111111111111111,
       latencyMs: 543.7007623650696,
       queueDepth: 3072,
-      status: "saturated",
+      loadStatus: "saturated",
     });
     assertNode(result.nodes.db, {
       offeredRps: 34200,
@@ -1345,7 +1386,7 @@ describe("solver parity — the capped cycle", () => {
       utilisation: 2.85,
       latencyMs: 429.48632793980556,
       queueDepth: 1024,
-      status: "saturated",
+      loadStatus: "saturated",
     });
     assertEdgeBaseRps(result.edges, "client-api", 2000);
     assertEdgeBaseRps(result.edges, "api-db", 34200);
@@ -1397,7 +1438,7 @@ describe("solver parity — an event stream at its declared throughput", () => {
       utilisation: 0.05,
       latencyMs: 18,
       queueDepth: 0,
-      status: "healthy",
+      loadStatus: "healthy",
     });
   });
 
@@ -1411,7 +1452,7 @@ describe("solver parity — an event stream at its declared throughput", () => {
       utilisation: 0.4,
       latencyMs: 18,
       queueDepth: 0,
-      status: "healthy",
+      loadStatus: "healthy",
     });
   });
 });

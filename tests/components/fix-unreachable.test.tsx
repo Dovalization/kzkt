@@ -38,7 +38,7 @@ const callTo = (componentId: string, label: string, call: Partial<Edge>): Design
       to: { nodeId: "target" },
       mode: "sync",
       fanout: 1,
-      circuitBreaker: { errorRateThreshold: 0.5, openMs: 5000 },
+      circuitBreaker: { openMs: 5000 },
       ...call,
     },
   ],

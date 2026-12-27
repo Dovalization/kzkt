@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 
 import { sceneHref } from "@/app/scenes";
 import { scenarios } from "@/components/canvas/registry";
-import { OPEN_ON_FIRST_LOAD_KEY } from "@/components/canvas/title-and-location-dialog";
 import { Button } from "@/components/ui/button";
 import { BoardSkeleton } from "@/components/ui/skeletons";
 import { DesignMessage } from "@/components/workspace/design-message";
@@ -22,12 +21,12 @@ import type { CommitAuthor } from "@/workspace/storage/history";
 
 interface StartDesignProps {
   /** Checked against the registry by the page. */
-  starterId: string | undefined;
+  starterId: string;
   store: LocalStore;
   author: CommitAuthor;
 }
 
-/** Makes a design, then replaces this address with the design's, so Back skips this page. */
+/** Makes a design from an example, then replaces this address with its own, so Back skips this page. */
 export function StartDesign({ starterId, store, author }: StartDesignProps) {
   const router = useRouter();
   const [error, setError] = useState<AppError>();
@@ -40,12 +39,9 @@ export function StartDesign({ starterId, store, author }: StartDesignProps) {
 
     const start = async (): Promise<string> => {
       const taken = await readTakenNames(store.workspaceId);
-      const starting = startingDesign({
-        starter: starterId === undefined ? undefined : scenarios.get(starterId),
-        isTaken: (name) => taken.has(name),
-        drawRandom: Math.random,
-        newId: () => crypto.randomUUID(),
-      });
+      const starter = scenarios.get(starterId);
+      if (starter === undefined) throw new Error(`No example has the id ${starterId}`);
+      const starting = startingDesign({ starter, isTaken: (name) => taken.has(name) });
 
       const created = await createDesignWithoutRemoteFrom(store.workspaceId, {
         design: starting.design,
@@ -58,8 +54,6 @@ export function StartDesign({ starterId, store, author }: StartDesignProps) {
 
     void start()
       .then((href) => {
-        const isBlank = starterId === undefined;
-        if (isBlank) sessionStorage.setItem(OPEN_ON_FIRST_LOAD_KEY, href);
         router.replace(href);
       })
       .catch((thrown: unknown) => {

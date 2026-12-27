@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import {
@@ -9,6 +9,7 @@ import {
   buildScenarioRegistry,
 } from "kzkt/registry/loader";
 import { hasChangeFix } from "kzkt/registry/rule";
+import { listFigureMoves } from "kzkt/simulation/figure-moves";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
@@ -16,7 +17,6 @@ import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useDesign } from "@/components/canvas/design-provider";
 import { useFindings } from "@/components/canvas/findings-provider";
 import { listSubjectChanges } from "@/components/canvas/fix-changes";
-import { listFigureMoves } from "@/components/canvas/fix-figures";
 import { findFixMessage, type FixEffects, readApplyTone } from "@/components/canvas/fix-message";
 import { FixPreview } from "@/components/canvas/fix-preview";
 import { useInteraction, useInteractionStore } from "@/components/canvas/interaction-provider";
@@ -31,7 +31,7 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
 const components = buildComponentRegistry();
 const rules = buildRuleRegistry().filter(hasChangeFix);
 
-const FULL_TARGET = "sync.without-timeout-into-saturated";
+const FULL_TARGET = "scale.fixed-fleet-saturated";
 const ONE_REPLICA = "spof.single-instance-store";
 
 interface FixOfProps {
@@ -71,7 +71,7 @@ const openPreview = async (
   );
   await userEvent.click(await screen.findByRole("button", { name: "Preview fix" }));
   const dialog = await screen.findByRole("dialog");
-  await within(dialog).findByRole("button", { name: /^Apply/ });
+  await within(dialog).findByRole("button", { name: /^(Apply|Show)/ });
   return dialog;
 };
 
@@ -82,16 +82,22 @@ const withOneReplicaEach = (design: Design): Design => ({
   nodes: design.nodes.map((node) => ({ ...node, replicas: 1, autoscale: undefined })),
 });
 
+/** The starter with no timeout on a call: the fixes of a full node need a wait that nothing limits. */
+const withoutTimeouts = (design: Design): Design => ({
+  ...design,
+  edges: design.edges.map(({ timeoutMs, ...edge }) => edge),
+});
+
 const openStarter = async (starterId: string, fix: FixOfProps, change = asIs) => {
   const scenario = buildScenarioRegistry().get(starterId);
   if (!scenario) throw new Error(`the registry should carry ${starterId}`);
   // Without its scenario, or the design is an attempt and holds its issues back.
   const design = { ...buildScenarioStarterDesign(scenario), scenarioId: undefined };
-  return openPreview(change(design), scenario.workload, fix);
+  return openPreview(change(withoutTimeouts(design)), scenario.workload, fix);
 };
 
 describe("what a fix does to the issue of its window", () => {
-  it("says that the issue moves to the node that is full next, and claims nothing cleared", async () => {
+  it("clears the issue of the node that it makes larger, and names the node that is full next", async () => {
     const dialog = await openStarter(
       "feed.read-path",
       { ruleId: FULL_TARGET, trafficFactor: 4 },
@@ -99,13 +105,13 @@ describe("what a fix does to the issue of its window", () => {
     );
 
     expect(dialog).toHaveTextContent(
-      "Author profiles is full nextIt then refuses 41% of its requests, so this issue moves there.",
+      "Author profiles is full nextIt then refuses ≈40% of its requests. This adds 2 issues.",
     );
-    expect(dialog).not.toHaveTextContent(/cleared/);
+    expect(dialog).toHaveTextContent(/Issue cleared/);
     expect(within(dialog).getByRole("button", { name: "Apply anyway" })).toBeInTheDocument();
   });
 
-  it("names the node that the issue moves to where another node refuses more", async () => {
+  it("names the full node that refuses the most, where more than one is full next", async () => {
     const dialog = await openStarter(
       "timeline.fan-out",
       { ruleId: FULL_TARGET, trafficFactor: 8 },
@@ -113,11 +119,11 @@ describe("what a fix does to the issue of its window", () => {
     );
 
     expect(dialog).toHaveTextContent(
-      /Materialised timelines is full nextIt then refuses 25% of its requests, so this issue moves there\. 1 other node is full too\./,
+      /Fan-out queue is full nextIt then refuses ≈70% of its requests\. 1 other node is full too\./,
     );
   });
 
-  it("says so in red where the design serves less, with the new issues", async () => {
+  it("offers no fix where the design would serve less, and names where the requests fail", async () => {
     const dialog = await openStarter(
       "checkout.fan-out",
       { ruleId: FULL_TARGET, trafficFactor: 4 },
@@ -125,14 +131,14 @@ describe("what a fix does to the issue of its window", () => {
     );
 
     expect(dialog).toHaveTextContent(
-      "Serves fewer requests than nowOrder records is full next and refuses 63% of its requests, so this issue moves there. 1 other node is full too. This adds 2 issues.",
+      /More replicas do not help.*of the requests still fail, most of them at Order records\./,
     );
-    expect(dialog).not.toHaveTextContent(/cleared/);
+    expect(within(dialog).queryByRole("button", { name: /^Apply/ })).toBeNull();
   });
 
   it("says why the new size is enough, at the foot of the window", async () => {
     const dialog = await openStarter("ingest.write-path", {
-      ruleId: FULL_TARGET,
+      ruleId: "capacity.at-limit",
       trafficFactor: 8,
     });
 
@@ -145,19 +151,53 @@ describe("what a fix does to the issue of its window", () => {
       trafficFactor: 4,
     });
 
-    expect(dialog).toHaveTextContent(/2 issues cleared/);
+    expect(dialog).toHaveTextContent(/Issue cleared/);
     expect(dialog).toHaveTextContent(
-      "Event store is still fullIt still refuses 7.2% of its requests.",
+      "Event store is still fullIt still refuses ≈7% of its requests.",
     );
   });
 
-  it("names a new issue, and offers the fix as usual where nothing else is wrong", async () => {
+  it("says where more messages are not delivered, where the fix moves the limit to them", async () => {
     const dialog = await openStarter("timeline.fan-out", {
-      ruleId: FULL_TARGET,
+      ruleId: "scale.fixed-fleet-saturated",
       trafficFactor: 4,
     });
 
-    expect(dialog).toHaveTextContent("This adds 1 issueFan-out into a loaded dependency.");
+    expect(dialog).toHaveTextContent(
+      "This moves the limit and does not remove itThen 26% of the messages to Fan-out workers are not delivered (17% now).",
+    );
+    expect(within(dialog).getByRole("button", { name: "Apply anyway" })).toBeInTheDocument();
+  });
+
+  it("shows the share of the messages not delivered, where the fix gives their consumer room", async () => {
+    const dialog = await openStarter("timeline.fan-out", {
+      ruleId: "queue.consumer-cannot-keep-up",
+      trafficFactor: 2,
+    });
+
+    expect(dialog).toHaveTextContent("Messages not delivered 2.5% to 0.0%");
+    expect(dialog).toHaveTextContent("At this size, Fan-out workers no longer refuses messages.");
+  });
+
+  it("says where the requests still fail, where the fix moves no figure of them", async () => {
+    const dialog = await openStarter("ingest.write-path", {
+      ruleId: "async.silent-loss",
+      trafficFactor: 16,
+    });
+
+    expect(dialog).toHaveTextContent(
+      "Requests still failWith this fix, 86% of the requests still fail, most of them at Event store.",
+    );
+    expect(within(dialog).getByRole("button", { name: "Apply fix" })).toBeInTheDocument();
+  });
+
+  it("names a new issue, and offers the fix as usual where nothing else is wrong", async () => {
+    const dialog = await openStarter("feed.read-path", {
+      ruleId: "capacity.at-limit",
+      trafficFactor: 8,
+    });
+
+    expect(dialog).toHaveTextContent("This adds 1 issueEmpty cache overloads the database.");
     expect(within(dialog).getByRole("button", { name: "Apply fix" })).toBeInTheDocument();
   });
 });
@@ -175,11 +215,13 @@ describe("the message of a fix", () => {
     sizedNodeIds: new Set(),
     movedLimits: [],
     largeSizes: [],
+    messageLoss: undefined,
   };
   const kindOf = (changed: Partial<FixEffects>) =>
     findFixMessage({ ...effects, ...changed }, { kind: "none" })?.kind;
   const limit = { nodeId: "db", refusedShare: 0.2 };
   const large = { nodeId: "api", times: 12, cause: "traffic" as const };
+  const loss = { nodeId: "workers", beforeShare: 0.17, share: 0.26 };
 
   it("is nothing where the fix does what a person expects", () => {
     expect(kindOf({})).toBeUndefined();
@@ -196,6 +238,9 @@ describe("the message of a fix", () => {
 
     expect(kindOf(all)).toBe("servesLess");
     expect(kindOf({ ...all, resultingSystem: system(1000) })).toBe("movesLimit");
+    expect(
+      kindOf({ ...all, resultingSystem: system(1000), movedLimits: [], messageLoss: loss }),
+    ).toBe("losesMessages");
     expect(kindOf({ remainingIssue: all.remainingIssue, largeSizes: [large] })).toBe("keepsIssue");
     expect(kindOf({ largeSizes: [large] })).toBe("makesLarge");
   });
@@ -299,7 +344,7 @@ describe("a fix that moves no figure at this traffic", () => {
 
     expect(within(dialog).queryByText("Nothing else changes.")).toBeNull();
     expect(dialog).toHaveTextContent(
-      /No figure changes at this traffic\. A timeout puts an end to a wait, and here no call waits that long\. Errors stay at \d+(\.\d)?%\. The limit is Order ledger\./,
+      /No figure changes at this traffic\. A timeout puts an end to a wait, and here no call waits that long\. Errors stay at ≈\d+(\.\d)?%\. The bottleneck is Order ledger\./,
     );
 
     await userEvent.click(within(dialog).getByRole("button", { name: "Order ledger" }));
@@ -315,7 +360,7 @@ describe("a fix that moves no figure at this traffic", () => {
     });
 
     expect(dialog).toHaveTextContent(/A timeout puts an end to a wait/);
-    expect(dialog).not.toHaveTextContent(/Errors stay at|The limit is/);
+    expect(dialog).not.toHaveTextContent(/Errors stay at|The bottleneck is/);
   });
 });
 
@@ -362,6 +407,52 @@ describe("the names in the preview", () => {
       trafficFactor: 1,
     });
 
-    expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveFocus();
+    // The dialog gives the focus in the frame after it opens.
+    await waitFor(() => {
+      expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveFocus();
+    });
+  });
+});
+
+describe("the fix of a retry storm that a budget ends", () => {
+  /** An app that calls a store with retries, where a burst can start a storm. */
+  const retriedStore: Design = {
+    title: "Retried store",
+    nodes: [
+      { id: "client", componentId: "client", replicas: 1 },
+      { id: "api", componentId: "app-server", replicas: 4 },
+      { id: "db", componentId: "sql-store", replicas: 1 },
+    ],
+    edges: [
+      {
+        id: "client-api",
+        from: { nodeId: "client" },
+        to: { nodeId: "api" },
+        mode: "sync",
+        fanout: 1,
+      },
+      {
+        id: "api-db",
+        from: { nodeId: "api" },
+        to: { nodeId: "db" },
+        mode: "sync",
+        fanout: 1,
+        timeoutMs: 40,
+        retry: { attempts: 3 },
+      },
+    ],
+  };
+
+  it("changes the retry budget of the call, and no node", async () => {
+    const dialog = await openPreview(
+      retriedStore,
+      { ...buildDefaultWorkload("client"), rps: 2000 },
+      { ruleId: "retry.storm-can-start", trafficFactor: 1 },
+    );
+
+    expect(dialog).toHaveTextContent("App server to SQL storeRetry budget None to 20%");
+    expect(dialog).toHaveTextContent("Past the budget, a failed call is not tried again.");
+    expect(dialog).not.toHaveTextContent("Replicas");
+    expect(dialog).toHaveTextContent(/Issue cleared/);
   });
 });

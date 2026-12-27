@@ -1,7 +1,7 @@
 schema: kzkt/rule@1
 id: queue.consumer-cannot-keep-up
 severity: error
-title: Consumer cannot keep up
+title: Consumer slower than its queue
 
 message: >-
   Work arrives faster than the consumer behind this queue can do it. The
@@ -9,28 +9,48 @@ message: >-
   messages.
 
 meaning: >-
-  The queue itself looks healthy, so the problem is easy to miss. A consumer
+  The queue itself can look healthy, so the problem is easy to miss. A consumer
   past its capacity never catches up while this load lasts.
 
 howToFix: >-
-  Add replicas to the consumer, make each message cheaper to process, or send
-  fewer messages. A deeper queue only delays the moment when it is full.
+  Give the consumer more capacity, make each message cheaper to process, or
+  send fewer messages. A deeper queue only delays the moment when it is full.
 
+# A saturated consumer is over its rate, whatever share it refuses. Any other consumer counts only
+# where it refuses enough to be failing: below that it keeps up, and drops a burst.
 match:
-  kind: edge
-  where:
-    edge:
-      from:
-        node:
-          archetype: [queue, stream]
-      to:
-        node:
-          status: saturated
+  kind: any
+  of:
+    - kind: edge
+      where:
+        edge:
+          from:
+            node:
+              archetype: [queue, stream]
+          to:
+            node:
+              status: saturated
+              heldByStorm: false
+    - kind: edge
+      where:
+        edge:
+          from:
+            node:
+              archetype: [queue, stream]
+          to:
+            node:
+              refusesCalls: true
+              heldByStorm: false
 
 supersededBy:
   - solve.did-not-converge
   - solve.oscillates
   - solve.still-converging
   - solve.sync-cycle-latency-unbounded
-# No `fix`: more consumers are one repair of three. The others are cheaper messages and fewer of
-# them, and only the user knows which one the system can have.
+
+# More consumers are one repair of three, and the only one that a size can prove. The text names
+# the other two: cheaper messages, and fewer of them.
+fix:
+  kind: change
+  field: to.replicas
+  valueFrom: { kind: replicasThatRefuseNothing }

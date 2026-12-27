@@ -67,6 +67,7 @@ const state = (over: Partial<NodeState>): NodeState => ({
   errorRate: 0,
   replicas: 2,
   costUnits: 0,
+  loadStatus: "healthy",
   status: "healthy",
   latencyP99BreakdownMs: { serviceMs: 60, queueingMs: 0, callWaitMs: 20 },
   ...over,
@@ -136,7 +137,7 @@ interface StatusCase {
 
 const UNHEALTHY_CASES: StatusCase[] = [
   {
-    name: "pool exhausted",
+    name: "thread pool full",
     nodeState: state({ status: "queueing" }),
     colourToken: STATUS_COLOUR.queueing,
   },
@@ -155,7 +156,11 @@ const UNHEALTHY_CASES: StatusCase[] = [
     nodeState: state({ status: "down", replicas: 0, errorRate: 1 }),
     colourToken: STATUS_COLOUR.down,
   },
-  { name: "failing", nodeState: state({ errorRate: 0.5 }), colourToken: STATUS_COLOUR.saturated },
+  {
+    name: "failing",
+    nodeState: state({ errorRate: 0.5, status: "failing" }),
+    colourToken: STATUS_COLOUR.failing,
+  },
 ];
 
 const QUIET_CASES: { name: string; nodeState: NodeState }[] = [
@@ -201,11 +206,11 @@ describe("the outline of a card", () => {
     });
   });
 
-  it("uses one amber for shedding and pool exhausted, and one red for failing and saturated", () => {
+  it("uses one amber for shedding and thread pool full, and one red for failing and saturated", () => {
     const colour = (statusCase: string) =>
       getThemeColour(UNHEALTHY_CASES.find((entry) => entry.name === statusCase)?.colourToken ?? "");
 
-    expect(colour("shedding")).toBe(colour("pool exhausted"));
+    expect(colour("shedding")).toBe(colour("thread pool full"));
     expect(colour("failing")).toBe(colour("saturated"));
     expect(colour("shedding")).not.toBe(colour("saturated"));
   });

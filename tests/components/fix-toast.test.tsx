@@ -46,7 +46,7 @@ const previewFix = (starterId: string, ruleId: string) => {
   const rule = rules.filter(hasChangeFix).find((each) => each.id === ruleId);
   if (!finding || !rule) throw new Error(`${starterId} should raise ${ruleId}`);
 
-  const command = resolveFixForFinding(rule, finding, design, components, solution, input);
+  const { command } = resolveFixForFinding(rule, finding, design, components, solution, input);
   const { design: candidate } = applyCommand(design, command);
   const after = solve({ ...input, design: candidate }, { components });
   return { currentSystem: solution.system, resultingSystem: after.system };
@@ -78,6 +78,16 @@ describe("what the toast after a fix says moved", () => {
     });
 
     expect(moves).toBe("p99 191ms → 101ms, errors 52% → 97%, served 480 rps → 30 rps.");
+  });
+
+  it("names the messages not delivered where only they move", () => {
+    const moves = describeFixMoves({
+      currentSystem: system(117, 0.001, 1000),
+      resultingSystem: system(117, 0.001, 1000),
+      lostMessages: { before: 0.525, after: 0 },
+    });
+
+    expect(moves).toBe("messages not delivered 53% → 0.0%.");
   });
 
   it("says nothing of a gain that the preview's precision does not show", () => {
@@ -112,7 +122,7 @@ describe("the title of the toast after a fix", () => {
     {
       case: "a value that was empty on two edges",
       changes: [newTimeout(firstEdge.id), newTimeout(secondEdge.id)],
-      title: "Timeout added to 2 connections",
+      title: "Timeout added to 2 edges",
     },
     {
       case: "one changed value on one node",
@@ -186,7 +196,7 @@ describe("applying a fix", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Apply fix" }));
 
     expect(add).toHaveBeenCalledWith(
-      expect.objectContaining({ title: "Timeout added to 2 connections" }),
+      expect.objectContaining({ title: "Timeout added to 2 edges" }),
     );
     expect(add.mock.calls[0]?.[0]).not.toHaveProperty("description");
     expect(screen.getByLabelText("timeouts").textContent).not.toBe(timeoutsBefore);

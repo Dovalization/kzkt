@@ -2,7 +2,8 @@
 
 **Canonical for the design file format.** It defers to `GLOSSARY.md` for the name of each domain term.
 
-**Version `kzkt/design@1`.** Status: implemented.
+**Version `kzkt/design@2`.** Status: implemented. A writer declares `@2` only for a document that
+uses what it adds, `ignore` (§8.2).
 
 This is a **specification**, not a rationale document. It says what a conforming file
 looks like and what a conforming reader and writer must do. The reasoning behind each
@@ -313,6 +314,7 @@ and this check enforces exactly that claim and no more. Text params never reach 
 | `meta`       | mapping, §5.2      |     | @1    |
 | `title`      | string             | ✓   | @1    |
 | `scenarioId` | string             |     | @1    |
+| `ignore`     | list, §5.11        |     | @2    |
 | `nodes`      | id-keyed map, §5.3 | ✓   | @1    |
 | `edges`      | id-keyed map, §5.4 | ✓   | @1    |
 | `groups`     | id-keyed map, §5.6 |     | @1    |
@@ -645,6 +647,50 @@ states that share states no timing.
 timing, and a closed-form steady state with no clock (invariant 1) cannot answer a question
 about a moment. They are carried because they are true of the system being described.
 
+The rule `circuit-breaker.would-be-tripping` reads `errorRateThreshold`. It fires where that
+share of the calls time out, and at 20% where the key is absent (ADR-058).
+
+### 5.11 `ignore`
+
+The rules that the team of this design switches off. Each entry is a rule id, for the whole design,
+or a mapping for one node or one edge:
+
+```yaml
+ignore:
+  - cache.is-the-store
+  - rule: call.without-timeout
+    at: api-catalogue
+  - rule: scale.little-capacity-left
+    at: orders
+```
+
+| Key    | Type                      | Req | Since |
+| ------ | ------------------------- | --- | ----- |
+| `rule` | string, a rule id         | ✓   | @2    |
+| `at`   | string, a node or edge id |     | @2    |
+
+An entry that is a string is the rule for the whole design. A reader MUST refuse a file with an
+entry that is neither a string nor a mapping with a `rule`, and it MUST NOT read an entry with `at`
+as one for the whole design.
+
+A mapping with a key besides `rule` and `at` switches nothing off: a misspelled `at` would otherwise
+make a place the whole design. A reader reports the entry with its line, and a writer does not keep
+it, as for each key that §4.6 drops.
+
+A reader MUST NOT refuse a file for an entry that names a rule it does not have, a rule that cannot
+be switched off, or an `at` that no node and no edge has. It reports each one, keeps the entry, and
+reads the rest. An entry with no `at` takes the place of the entries of its rule that have one.
+
+A node and an edge can have the same id, and an entry at that id is for both. A tool that removes one
+of them MUST keep the entry. A tool that moves an edge to another node SHOULD remove its entries,
+because it is another connection then.
+
+A writer MUST emit the entries in ascending order of `rule` and then `at`, with no entry twice, an
+entry for the whole design as a string, and no `ignore` key for an empty list.
+
+`ignore` is part of the design, so a change to it is a change to the design. No figure reads it
+(invariant 10 holds for it as for text).
+
 ---
 
 ## 6. `layout`
@@ -855,10 +901,13 @@ Two consequences:
 - **A declared version can go down**, when someone removes the last use of a newer feature.
   This reads oddly in a diff and is correct.
 
-Today every document is `@1`, so a writer tests no clause. Each later version adds one
-clause, and the clause is the same sentence as the `Since` entry of the field. A writer
-tests the clauses HIGHEST first. It does not ask a document that needs `@3` whether the
-document also needs `@2`.
+Each later version adds one clause, and the clause is the same sentence as the `Since` entry of
+the field. A writer tests the clauses HIGHEST first. It does not ask a document that needs `@3`
+whether the document also needs `@2`. The one clause today: a document with `ignore` is `@2`.
+
+A reader of `@2` also reads `ignore` in a file that declares `@1`, where a person wrote it by hand,
+and a writer then declares `@2`. A reader from before `@2` drops the key from such a file, as an
+unknown key (§4.6), and its writer does not keep it.
 
 ### 8.3 One line of versions, from `kzkt/design@1`
 
@@ -886,7 +935,7 @@ exception when the format had no users outside this project.
 ### 8.4 A migrated document loses its source positions, and says so
 
 A reader SHOULD retain a source position — line and column — for every value it parses, so
-that a finding can point at `write-path.design.yaml:47` rather than at the file.
+that an issue can point at `write-path.design.yaml:47` rather than at the file.
 
 A **migration rewrites values, so the positions no longer describe the file**. A reader
 MUST drop them rather than carry them approximately, and MUST annotate a report on a
@@ -913,9 +962,8 @@ meta:
 ```
 
 `kzkt fmt` stamps `writtenBy` and `migratedFrom`. The app's save does not, because §5.2
-calls a load, an edit and a save a fresh write. The example shows a future case: the only version
-today is `kzkt/design@1`, so no build migrates a file yet, and the old `sdc/` line is refused
-(§8.3).
+calls a load, an edit and a save a fresh write. The example shows a future case: the step from `@1` to
+`@2` moves nothing, so no build records a migration yet, and the old `sdc/` line is refused (§8.3).
 
 **A step that writes a value that the file did not state MUST name that value in its
 report.** The conversion from `sdc/` was the first such step (§8.5). The tag `ownership` said

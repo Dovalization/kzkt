@@ -4,7 +4,7 @@ import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader"
 import { hasChangeFix } from "kzkt/registry/rule";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { evaluateRules } from "kzkt/simulation/rules/findings-pipeline";
-import { solve } from "kzkt/simulation/solver";
+import { solve, solveWithRetryStorm } from "kzkt/simulation/solver";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -14,6 +14,7 @@ import type { Design, Edge } from "kzkt/design/design";
 import type { Command } from "kzkt/design/history";
 import type { ChangeRule, Rule } from "kzkt/registry/rule";
 import type { Finding, SolveInput, SolveResult } from "kzkt/simulation/output";
+import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /**
  * Tier 1a, Phase 12 step 1 — `resolveFix` against the four rules whose
@@ -40,10 +41,13 @@ const ruleFor = (id: string): ChangeRule => {
   return rule;
 };
 
-/** A rule about a saturated target with the fix of `retry.without-timeout`, to test that fix there. */
-const withTimeoutFix = (rule: ChangeRule): ChangeRule => ({
-  ...rule,
-  fix: ruleFor("retry.without-timeout").fix,
+/** A rule about a call into a saturated target, with the fix of `retry.without-timeout`. */
+const buildSaturatedCallRule = (): ChangeRule => ({
+  ...ruleFor("retry.without-timeout"),
+  match: {
+    kind: "edge",
+    where: { edge: { mode: "sync", hasTimeout: false, to: { node: { status: "saturated" } } } },
+  },
 });
 
 const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): Edge => ({
@@ -58,6 +62,17 @@ const edge = (id: string, from: string, to: string, rest: Partial<Edge> = {}): E
 /** Applies every `Command` `resolveFix` returned for one subject, in order —
  *  two when replicas alone cannot clear a sharded store and `shards` moves
  *  too. */
+/** A rule with the fix on the node that a call starts from. */
+const buildSoloCacheRule = (): ChangeRule => ({
+  ...ruleFor("retry.without-timeout"),
+  id: "test.solo-cache",
+  match: {
+    kind: "edge",
+    where: { edge: { from: { node: { archetype: "cache", replicas: { eq: 1 } } } } },
+  },
+  fix: { kind: "change", field: "from.replicas" },
+});
+
 const applyFix = (design: Design, commands: readonly Command[]): Design =>
   commands.reduce((current, command) => applyCommand(current, command).design, design);
 
@@ -154,7 +169,10 @@ const resolveHotShard = (
 /** Findings for one rule against one design, at one traffic factor. */
 const findingsAt = (rule: Rule, design: Design, trafficFactor = 0): Finding[] => {
   const { input, solution } = solveDesign(design, trafficFactor);
-  return evaluateRules([rule], buildRuleContext(design, solution, COMPONENTS, input.workload));
+  return evaluateRules(
+    [rule],
+    buildRuleContext(design, solution, COMPONENTS, input.workload, trafficFactor),
+  );
 };
 
 /**
@@ -197,8 +215,8 @@ describe("resolveFix", () => {
     expect(findingsAt(rule, repaired)).toEqual([]);
   });
 
-  it("cache.single-instance: bumps the cache node's replicas via from.replicas", () => {
-    const rule = ruleFor("cache.single-instance");
+  it("bumps the replicas of the node that a call starts from, via from.replicas", () => {
+    const rule = buildSoloCacheRule();
     const design: Design = {
       title: "Solo cache",
       nodes: [
@@ -435,7 +453,7 @@ describe("resolveFix", () => {
   });
 
   it("a timeout from the caller wait counts the edge's network time once", () => {
-    const rule = withTimeoutFix(ruleFor("sync.without-timeout-into-saturated"));
+    const rule = buildSaturatedCallRule();
     const design: Design = {
       title: "Saturated downstream across a hop",
       nodes: [
@@ -474,7 +492,7 @@ describe("resolveFix", () => {
      * "however slow it is while broken", and a margin above it stops a wait with no end and
      * fails no call that the store answers.
      */
-    const rule = withTimeoutFix(ruleFor("sync.without-timeout-into-saturated"));
+    const rule = buildSaturatedCallRule();
     const design: Design = {
       title: "Saturated downstream",
       nodes: [
@@ -551,7 +569,33 @@ describe("resolveFix", () => {
     });
   });
 
-  it("datastore.hot-shard: adds replicas alone past the shard count, where each adds a share of a copy", () => {
+  it("capacity.at-limit: sizes a store with a shard count that nobody could type", () => {
+    // The inspector stops at 4,096. A file does not, and the search listed each size up to it.
+    const rule = ruleFor("capacity.at-limit");
+    const shards = 1_000_000_000;
+    const design: Design = {
+      title: "A billion shards",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "db", componentId: "nosql-store", replicas: 1, params: { shards } },
+      ],
+      edges: [edge("client-db", "client", "db")],
+    };
+    const { input, solution } = solveDesign(design, 15);
+    const [subject] = findingsAt(rule, design, 15)[0]?.subjects ?? [];
+    if (!subject) throw new Error("fixture: expected the full store to fire");
+
+    const repaired = applyFix(
+      design,
+      resolveFix(rule, subject, design, COMPONENTS, solution, input),
+    );
+
+    const replicas = repaired.nodes.find((node) => node.id === "db")?.replicas ?? 0;
+    expect(shards % replicas).toBe(0);
+    expect(findingsAt(rule, repaired, 15)).toEqual([]);
+  });
+
+  it("datastore.hot-shard: adds a whole copy of every shard, because a machine past one holds a single shard", () => {
     const rule = ruleFor("datastore.hot-shard");
     const design: Design = {
       title: "Hot key, past the shard count",
@@ -569,7 +613,7 @@ describe("resolveFix", () => {
     if (!subject) throw new Error("fixture: expected a subject on the finding");
 
     expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toEqual([
-      { op: "setReplicas", nodeId: "db", replicas: 5 },
+      { op: "setReplicas", nodeId: "db", replicas: 8 },
     ]);
 
     const repaired = applyFix(
@@ -580,19 +624,56 @@ describe("resolveFix", () => {
   });
 
   it("datastore.hot-shard: does not raise shards where replicas alone clear", () => {
-    // Four shards at keySkew 0.5 cap four machines at 19,200 rps. Raising both
-    // together cannot pass 24,000 rps, and five replicas alone give 24,000.
+    // Four shards at keySkew 0.5 cap four machines at 19,200 rps. A second copy
+    // of each shard clears 20,000 with the shards as they are.
     expect(resolveHotShard(hotStore(0.5), 20_000, 0)).toEqual({
-      commands: [{ op: "setReplicas", nodeId: "db", replicas: 5 }],
+      commands: [{ op: "setReplicas", nodeId: "db", replicas: 8 }],
       repairedFindings: [],
     });
   });
 
   it("datastore.hot-shard: finds a fix past the ceiling of shards and replicas raised together", () => {
     expect(resolveHotShard(hotStore(0.5), 30_000, 0)).toEqual({
-      commands: [{ op: "setReplicas", nodeId: "db", replicas: 7 }],
+      commands: [{ op: "setReplicas", nodeId: "db", replicas: 8 }],
       repairedFindings: [],
     });
+  });
+
+  it("datastore.hot-shard: goes from a machine past a whole copy to the next whole copy", () => {
+    const fiveMachines: Design = {
+      ...hotStore(0.5),
+      nodes: hotStore(0.5).nodes.map((each) =>
+        each.id === "db" ? { ...each, replicas: 5 } : each,
+      ),
+    };
+    expect(resolveHotShard(fiveMachines, 30_000, 0)).toEqual({
+      commands: [{ op: "setReplicas", nodeId: "db", replicas: 8 }],
+      repairedFindings: [],
+    });
+  });
+
+  it("capacity.at-limit: keeps a stream at a size where each broker holds as many partitions", () => {
+    // event-stream has 12 partitions, so 3 brokers hold 4 each, and 12 is not the next size.
+    const rule = ruleFor("capacity.at-limit");
+    const design: Design = {
+      title: "A stream at its limit",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "events", componentId: "event-stream", replicas: 2 },
+      ],
+      edges: [edge("client-events", "client", "events")],
+    };
+    const { input, solution } = solveStore(design, 100_000, 0);
+    const [finding] = evaluateRules(
+      [rule],
+      buildRuleContext(design, solution, COMPONENTS, input.workload),
+    );
+    const [subject] = finding?.subjects ?? [];
+    if (!subject) throw new Error("fixture: expected the stream to be at its limit");
+
+    expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toEqual([
+      { op: "setReplicas", nodeId: "events", replicas: 3 },
+    ]);
   });
 
   it("datastore.hot-shard: raises shards too when writes stop replicas alone from clearing", () => {
@@ -607,7 +688,7 @@ describe("resolveFix", () => {
     });
   });
 
-  const BREAKER = { errorRateThreshold: 0.5, openMs: 5000 };
+  const BREAKER = { openMs: 5000 };
 
   it("circuit-breaker.would-be-tripping: bumps replicas alone, no downstream dependency", () => {
     const rule = ruleFor("circuit-breaker.would-be-tripping");
@@ -644,7 +725,7 @@ describe("resolveFix", () => {
     expect(findingsAt(rule, twoReplicas, 4)).not.toEqual([]);
   });
 
-  it("circuit-breaker.would-be-tripping: adds replicas alone past the shard count", () => {
+  it("circuit-breaker.would-be-tripping: adds a whole copy of every shard", () => {
     const rule = ruleFor("circuit-breaker.would-be-tripping");
     const design: Design = {
       title: "Timing out, sharded downstream",
@@ -667,7 +748,7 @@ describe("resolveFix", () => {
     expect(subject).toEqual({ kind: "edge", id: "api-db" });
 
     expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toEqual([
-      { op: "setReplicas", nodeId: "db", replicas: 5 },
+      { op: "setReplicas", nodeId: "db", replicas: 8 },
     ]);
 
     const repaired = applyFix(
@@ -846,8 +927,10 @@ describe("resolveFix", () => {
     expect(findingsAt(rule, repaired, 4)).toEqual([]);
   });
 
-  it("retry.storm: adds replicas alone past the shard count", () => {
-    const rule = ruleFor("retry.storm");
+  it("retry.storm: adds a whole copy of every shard", () => {
+    const stated = ruleFor("retry.storm");
+    // Without the budget, which holds here: this is the replica search itself.
+    const rule: ChangeRule = { ...stated, fix: { ...stated.fix, retryBudgetFirst: false } };
     const design: Design = {
       title: "Retry storm, sharded downstream",
       nodes: [
@@ -869,7 +952,7 @@ describe("resolveFix", () => {
     expect(subject).toEqual({ kind: "edge", id: "api-db" });
 
     expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toEqual([
-      { op: "setReplicas", nodeId: "db", replicas: 5 },
+      { op: "setReplicas", nodeId: "db", replicas: 8 },
     ]);
 
     const repaired = applyFix(
@@ -909,12 +992,195 @@ describe("resolveFix", () => {
   });
 });
 
+describe("a fix for a retry storm", () => {
+  /** An app that calls a SQL store with retries and a timeout, at a stated rate. */
+  const retriedStore = (rps: number, timeoutMs: number) => {
+    const design: Design = {
+      title: "Retried store",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 4, params: { shedAbove: 1 } },
+        { id: "db", componentId: "sql-store", replicas: 1, params: { shedAbove: 1 } },
+      ],
+      edges: [
+        edge("client-api", "client", "api"),
+        edge("api-db", "api", "db", { retry: { attempts: 3 }, timeoutMs }),
+      ],
+    };
+    const input: SolveInput = {
+      design,
+      workload: { ...buildDefaultWorkload("client"), rps },
+      registryVersion: "test",
+      trafficFactor: 1,
+    };
+    return { design, input, solution: solveWithRetryStorm(input, { components: COMPONENTS }) };
+  };
+
+  const findingsOn = (rule: Rule, { design, input, solution }: ReturnType<typeof retriedStore>) =>
+    evaluateRules([rule], buildRuleContext(design, solution, COMPONENTS, input.workload));
+
+  const resolveAndApply = (rule: ChangeRule, solved: ReturnType<typeof retriedStore>) => {
+    const commands = resolveFix(
+      rule,
+      { kind: "edge", id: "api-db" },
+      solved.design,
+      COMPONENTS,
+      solved.solution,
+      solved.input,
+    );
+    const design = applyFix(solved.design, commands);
+    const input = { ...solved.input, design };
+    return {
+      commands,
+      repaired: { design, input, solution: solveWithRetryStorm(input, { components: COMPONENTS }) },
+    };
+  };
+
+  const budgetOn = (edgeId: string): Command => ({
+    op: "patchEdge",
+    edgeId,
+    patch: { retry: { attempts: 3, budgetShare: 0.2 } },
+  });
+
+  /** The same design with a second store, which the app calls in the same way. */
+  const withSecondStore = (design: Design, timeoutMs: number): Design => ({
+    ...design,
+    nodes: [
+      ...design.nodes,
+      { id: "other", componentId: "sql-store", replicas: 1, params: { shedAbove: 1 } },
+    ],
+    edges: [
+      ...design.edges,
+      edge("api-other", "api", "other", { retry: { attempts: 3 }, timeoutMs }),
+    ],
+  });
+
+  const solveShown = (design: Design, { input }: ReturnType<typeof retriedStore>) => {
+    const next = { ...input, design };
+    return {
+      design,
+      input: next,
+      solution: solveWithRetryStorm(next, { components: COMPONENTS }),
+    };
+  };
+
+  it("retry.storm-can-start: sets a budget of 20%, and no burst can start a storm", () => {
+    const rule = ruleFor("retry.storm-can-start");
+    const solved = retriedStore(2000, 40);
+    expect(solved.solution.retryStorm?.state).toBe("fails-in-a-burst");
+    expect(findingsOn(rule, solved)).toHaveLength(1);
+
+    const { commands, repaired } = resolveAndApply(rule, solved);
+
+    expect(commands).toEqual([budgetOn("api-db")]);
+    expect(repaired.solution.retryStorm?.state).toBe("calm");
+    expect(findingsOn(rule, repaired)).toEqual([]);
+  });
+
+  /**
+   * A budget of 20% ends the first storm at the traffic of the design, and at 1.3 times that
+   * traffic each request fails with it. A simulation of the events fails 12% with that budget
+   * already at the traffic of the design, so the budget is refused and the store gets more
+   * replicas. At 1.3 times the traffic each request of the design fails before the fix too.
+   */
+  it.each([
+    { trafficFactor: 1, state: "retry-storm" },
+    { trafficFactor: 1.3, state: "calm" },
+  ])("retry.storm: adds replicas where no budget holds, at $trafficFactor times", (row) => {
+    const rule = ruleFor("retry.storm");
+    const base = retriedStore(3000, 16);
+    const input = { ...base.input, trafficFactor: row.trafficFactor };
+    const solved = solveShown(base.design, { ...base, input });
+    expect(solved.solution.retryStorm?.state).toBe(row.state);
+    expect(findingsOn(rule, solved)).toHaveLength(1);
+
+    const { commands, repaired } = resolveAndApply(rule, solved);
+
+    expect(commands).toEqual([{ op: "setReplicas", nodeId: "db", replicas: 3 }]);
+    expect(repaired.solution.retryStorm?.state).toBe("calm");
+    expect(findingsOn(rule, repaired)).toEqual([]);
+  });
+
+  it("sets 10% where 20% does not hold", () => {
+    const design: Design = {
+      title: "Retried store under a wide app",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        {
+          id: "api",
+          componentId: "app-server",
+          replicas: 8,
+          params: { shedAbove: 1, concurrency: 1000 },
+        },
+        { id: "db", componentId: "sql-store", replicas: 1, params: { shedAbove: 1 } },
+      ],
+      edges: [
+        edge("client-api", "client", "api"),
+        edge("api-db", "api", "db", { retry: { attempts: 3 }, timeoutMs: 20 }),
+      ],
+    };
+    const solved = solveShown(design, retriedStore(2600, 20));
+
+    const { commands } = resolveAndApply(ruleFor("retry.storm-can-start"), solved);
+
+    expect(commands).toEqual([
+      { op: "patchEdge", edgeId: "api-db", patch: { retry: { attempts: 3, budgetShare: 0.1 } } },
+    ]);
+  });
+
+  it("puts a budget on each call that retries, where one on the named call is not enough", () => {
+    const rule = ruleFor("retry.storm-can-start");
+    const base = retriedStore(2000, 40);
+    const solved = solveShown(withSecondStore(base.design, 40), base);
+
+    const { commands, repaired } = resolveAndApply(rule, solved);
+
+    expect(commands).toEqual([budgetOn("api-db"), budgetOn("api-other")]);
+    expect(repaired.solution.retryStorm?.state).toBe("calm");
+  });
+
+  it("keeps a tighter budget, and leaves a request class that does not retry", () => {
+    const base = retriedStore(2000, 40);
+    const byClass: Design = {
+      ...base.design,
+      edges: [
+        edge("client-api", "client", "api"),
+        edge("api-db", "api", "db", {
+          timeoutMs: 40,
+          retry: {
+            byRequestClass: { once: { attempts: 1 }, tight: { attempts: 3, budgetShare: 0.05 } },
+            default: { attempts: 3 },
+          },
+        }),
+      ],
+    };
+
+    const { commands } = resolveAndApply(
+      ruleFor("retry.storm-can-start"),
+      solveShown(byClass, base),
+    );
+
+    expect(commands).toEqual([
+      {
+        op: "patchEdge",
+        edgeId: "api-db",
+        patch: {
+          retry: {
+            byRequestClass: { once: { attempts: 1 }, tight: { attempts: 3, budgetShare: 0.05 } },
+            default: { attempts: 3, budgetShare: 0.2 },
+          },
+        },
+      },
+    ]);
+  });
+});
+
 describe("resolveFixForFinding", () => {
   it("dedupes to one command when two subjects resolve to the identical fix", () => {
     // Same cache, two miss edges to two different stores — both subjects
-    // satisfy cache.single-instance's `from.node` clause identically, so
+    // satisfy the rule's `from.node` clause identically, so
     // "fix the cache" should be one command, not the same setReplicas twice.
-    const rule = ruleFor("cache.single-instance");
+    const rule = buildSoloCacheRule();
     const design: Design = {
       title: "One cache, two stores",
       nodes: [
@@ -935,11 +1201,121 @@ describe("resolveFixForFinding", () => {
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     expect(finding.subjects).toHaveLength(2);
 
-    expect(resolveFixForFinding(rule, finding, design, COMPONENTS, solution, input)).toEqual({
+    expect(
+      resolveFixForFinding(rule, finding, design, COMPONENTS, solution, input).command,
+    ).toEqual({
       op: "setReplicas",
       nodeId: "cache",
       replicas: 2,
     });
+  });
+
+  it("datastore.too-small-without-its-cache: sizes the store for each read, and no larger", () => {
+    const rule = ruleFor("datastore.too-small-without-its-cache");
+    const design: Design = {
+      title: "One cache",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "cache", componentId: "cache", replicas: 3 },
+        { id: "db", componentId: "sql-store", replicas: 1 },
+      ],
+      edges: [edge("client-cache", "client", "cache"), edge("cache-db", "cache", "db")],
+    };
+    const { input, solution } = solveDesign(design, 8);
+
+    const [subject] = findingsAt(rule, design, 8)[0]?.subjects ?? [];
+    if (!subject) throw new Error("fixture: expected the trips design to fire");
+    const commands = resolveFix(rule, subject, design, COMPONENTS, solution, input);
+    const [command] = commands;
+    if (command?.op !== "setReplicas") throw new Error("fixture: expected a change of replicas");
+
+    expect(command.nodeId).toBe("db");
+    expect(findingsAt(rule, applyFix(design, commands), 8)).toEqual([]);
+    const oneLess = { ...command, replicas: command.replicas - 1 };
+    expect(findingsAt(rule, applyFix(design, [oneLess]), 8)).toHaveLength(1);
+  });
+
+  it("scale.little-capacity-left: adds a replica to a store at 85% of its capacity", () => {
+    const rule = ruleFor("scale.little-capacity-left");
+    const design: Design = {
+      title: "One primary",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "db", componentId: "sql-store", replicas: 1 },
+      ],
+      edges: [edge("client-db", "client", "db")],
+    };
+    const { input, solution } = solveDesign(design, 1.7);
+
+    const [subject] = findingsAt(rule, design, 1.7)[0]?.subjects ?? [];
+    if (!subject) throw new Error("fixture: expected the trips design to fire");
+
+    expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toEqual([
+      { op: "setReplicas", nodeId: "db", replicas: 2 },
+    ]);
+  });
+
+  it("call.without-timeout: gives a call the timeout that its caller's wait asks for", () => {
+    const rule = ruleFor("call.without-timeout");
+    const design: Design = {
+      title: "One call",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 6 },
+        { id: "db", componentId: "nosql-store", replicas: 3 },
+      ],
+      edges: [edge("client-api", "client", "api"), edge("api-db", "api", "db")],
+    };
+    const { input, solution } = solveDesign(design);
+
+    const subjects = findingsAt(rule, design)[0]?.subjects ?? [];
+    expect(subjects).toEqual([{ kind: "edge", id: "api-db" }]);
+
+    const [subject] = subjects;
+    if (!subject) throw new Error("fixture: expected a subject on the finding");
+    expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toMatchObject([
+      { op: "patchEdge", edgeId: "api-db", patch: { timeoutMs: expect.any(Number) as number } },
+    ]);
+  });
+
+  it("capacity.at-limit: sizes a full sql-store until it refuses nothing", () => {
+    const rule = ruleFor("capacity.at-limit");
+    const design: Design = {
+      title: "One full node",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "target", componentId: "sql-store", replicas: 1 },
+      ],
+      edges: [edge("client-target", "client", "target")],
+    };
+    const { input, solution } = solveDesign(design, 4);
+
+    const [subject] = findingsAt(rule, design, 4)[0]?.subjects ?? [];
+    if (!subject) throw new Error("fixture: expected the node to be full");
+    const commands = resolveFix(rule, subject, design, COMPONENTS, solution, input);
+
+    expect(commands).toMatchObject([{ op: "setReplicas", nodeId: "target" }]);
+    expect(findingsAt(rule, applyFix(design, commands), 4)).toEqual([]);
+  });
+
+  it("scale.fixed-fleet-saturated: sizes a full app-server until it refuses nothing", () => {
+    const rule = ruleFor("scale.fixed-fleet-saturated");
+    const design: Design = {
+      title: "One full node",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "target", componentId: "app-server", replicas: 1 },
+      ],
+      edges: [edge("client-target", "client", "target")],
+    };
+    const { input, solution } = solveDesign(design, 8);
+
+    const [subject] = findingsAt(rule, design, 8)[0]?.subjects ?? [];
+    if (!subject) throw new Error("fixture: expected the node to be full");
+    const commands = resolveFix(rule, subject, design, COMPONENTS, solution, input);
+
+    expect(commands).toMatchObject([{ op: "setReplicas", nodeId: "target" }]);
+    expect(findingsAt(rule, applyFix(design, commands), 8)).toEqual([]);
   });
 
   it("batches distinct commands when a rule fires on more than one real subject", () => {
@@ -959,7 +1335,7 @@ describe("resolveFixForFinding", () => {
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     expect(finding.subjects).toHaveLength(2);
 
-    const command = resolveFixForFinding(rule, finding, design, COMPONENTS, solution, input);
+    const { command } = resolveFixForFinding(rule, finding, design, COMPONENTS, solution, input);
     expect(command).toEqual({
       op: "batch",
       label: rule.title,
@@ -989,7 +1365,7 @@ describe("resolveFixForFinding", () => {
     if (!finding) throw new Error("fixture: expected the hot store to fire");
     expect(finding.subjects).toHaveLength(1);
 
-    const command = resolveFixForFinding(rule, finding, design, COMPONENTS, solution, input);
+    const { command } = resolveFixForFinding(rule, finding, design, COMPONENTS, solution, input);
     expect(command).toEqual({
       op: "batch",
       label: rule.title,
@@ -1007,6 +1383,238 @@ describe("resolveFixForFinding", () => {
         buildRuleContext(repaired, resolved.solution, COMPONENTS, resolved.input.workload),
       ),
     ).toEqual([]);
+  });
+});
+
+describe("a fix for a full thread pool", () => {
+  const rule = ruleFor("service.thread-pool-full");
+
+  /** The issue on one node, and its fix, at `rps` reads a second. */
+  const fixPoolOf = (design: Design, nodeId: string, rps: number, trafficFactor = 1) => {
+    const workload: WorkloadInput = {
+      rps,
+      requestClasses: [
+        {
+          id: "all",
+          label: "Requests",
+          entryNodeId: "client",
+          kind: "read",
+          traffic: { share: 1 },
+        },
+      ],
+    };
+    const input: SolveInput = { design, workload, registryVersion: "test", trafficFactor };
+    const solution = solve(input, { components: COMPONENTS });
+    const context = buildRuleContext(design, solution, COMPONENTS, workload, trafficFactor);
+    const finding = evaluateRules([rule], context).find((each) => each.subjects[0]?.id === nodeId);
+    if (!finding) throw new Error(`fixture: expected the pool of "${nodeId}" to be full`);
+    return () => resolveFixForFinding(rule, finding, design, COMPONENTS, solution, input);
+  };
+
+  const chain = (nodes: Design["nodes"], edges: Edge[]): Design => ({
+    title: "Threads that wait",
+    nodes: [{ id: "client", componentId: "client", replicas: 1 }, ...nodes],
+    edges,
+  });
+
+  it("adds replicas where the threads wait on a provider that is slow and not full", () => {
+    const design = chain(
+      [
+        { id: "api", componentId: "app-server", replicas: 2 },
+        { id: "pay", componentId: "external-api", replicas: 1 },
+      ],
+      [
+        edge("client-api", "client", "api", { timeoutMs: 5000 }),
+        edge("api-pay", "api", "pay", { timeoutMs: 3000 }),
+      ],
+    );
+
+    // 36.4% of the requests fail before, and 0.1% with 4 replicas.
+    const { command, after } = fixPoolOf(design, "api", 1500)();
+
+    expect(command).toMatchObject({ op: "setReplicas", nodeId: "api", replicas: 4 });
+    expect(after.system.errorRate).toBeLessThan(0.01);
+  });
+
+  it("names the full node that the threads wait on, where replicas here leave as many failing", () => {
+    const design = chain(
+      [
+        { id: "web", componentId: "app-server", replicas: 4 },
+        { id: "pricing", componentId: "app-server", replicas: 1 },
+      ],
+      [
+        edge("client-web", "client", "web", { timeoutMs: 5000 }),
+        edge("web-pricing", "web", "pricing"),
+      ],
+    );
+
+    expect(fixPoolOf(design, "web", 4000)).toThrow(
+      expect.objectContaining({
+        reason: "stillFails",
+        remaining: expect.objectContaining({ subject: { kind: "node", id: "pricing" } }),
+      }) as Error,
+    );
+  });
+
+  it("names the full store that the threads wait on, where replicas here change no failure", () => {
+    const design = chain(
+      [
+        { id: "lb", componentId: "load-balancer", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 4 },
+        { id: "db", componentId: "sql-store", replicas: 2 },
+      ],
+      [
+        edge("client-lb", "client", "lb", { timeoutMs: 2000 }),
+        edge("lb-api", "lb", "api", { timeoutMs: 1500 }),
+        edge("api-db", "api", "db", { timeoutMs: 1000 }),
+      ],
+    );
+
+    // 10 replicas of the api leave 10.1% failing at the store, as 4 do. The api refuses 0.15%
+    // itself, so the fix must halve the failures: its threads queue because they wait on the store.
+    expect(fixPoolOf(design, "api", 500, 16)).toThrow(
+      expect.objectContaining({
+        reason: "stillFails",
+        remaining: expect.objectContaining({ subject: { kind: "node", id: "db" } }),
+      }) as Error,
+    );
+  });
+});
+
+describe("a fix for a node with no replicas", () => {
+  it("gives it the replicas that serve its requests", () => {
+    const rule = ruleFor("capacity.no-replicas");
+    const design: Design = {
+      title: "No replicas",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 0 },
+      ],
+      edges: [edge("client-api", "client", "api", { timeoutMs: 2000 })],
+    };
+    const { input, solution } = solveStore(design, 300, 0);
+    const context = buildRuleContext(design, solution, COMPONENTS, input.workload, 1);
+    const [finding] = evaluateRules([rule], context);
+    if (!finding) throw new Error("fixture: expected a node with no replicas");
+
+    const { command, after } = resolveFixForFinding(
+      rule,
+      finding,
+      design,
+      COMPONENTS,
+      solution,
+      input,
+    );
+
+    expect(command).toMatchObject({ op: "setReplicas", nodeId: "api", replicas: 1 });
+    expect(after.system.errorRate).toBeLessThan(0.01);
+  });
+});
+
+describe("a fix for messages that a full target loses", () => {
+  /** The issue of `rule` on one call, and its fix, at `rps` reads a second. */
+  const fixCallOf = (rule: ChangeRule, design: Design, edgeId: string, rps: number) => {
+    const workload: WorkloadInput = {
+      rps,
+      requestClasses: [
+        {
+          id: "all",
+          label: "Requests",
+          entryNodeId: "client",
+          kind: "read",
+          traffic: { share: 1 },
+        },
+      ],
+    };
+    const input: SolveInput = { design, workload, registryVersion: "test", trafficFactor: 1 };
+    const solution = solve(input, { components: COMPONENTS });
+    const context = buildRuleContext(design, solution, COMPONENTS, workload, 1);
+    const finding = evaluateRules([rule], context).find((each) => each.subjects[0]?.id === edgeId);
+    if (!finding) throw new Error(`fixture: expected \`${rule.id}\` on "${edgeId}"`);
+    return {
+      solution,
+      ...resolveFixForFinding(rule, finding, design, COMPONENTS, solution, input),
+    };
+  };
+
+  it("adds replicas to the consumer of a queue, until it loses no messages", () => {
+    const design: Design = {
+      title: "A worker behind a queue",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 2 },
+        { id: "jobs", componentId: "queue", replicas: 2 },
+        { id: "worker", componentId: "worker", replicas: 2 },
+      ],
+      edges: [
+        edge("client-api", "client", "api", { timeoutMs: 2000 }),
+        edge("api-jobs", "api", "jobs", { mode: "async" }),
+        edge("jobs-worker", "jobs", "worker", { mode: "async" }),
+      ],
+    };
+
+    // The worker loses 52.5% of the messages before, and none with 5 replicas.
+    const { command, after } = fixCallOf(
+      ruleFor("queue.consumer-cannot-keep-up"),
+      design,
+      "jobs-worker",
+      2000,
+    );
+
+    expect(command).toMatchObject({ op: "setReplicas", nodeId: "worker", replicas: 5 });
+    expect(after.edges["jobs-worker"]?.errorRate).toBeLessThan(0.01);
+  });
+
+  it("adds replicas to the target of an async call, where the requests fail for another reason", () => {
+    const design: Design = {
+      title: "An audit call beside a full store",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 8 },
+        { id: "db", componentId: "sql-store", replicas: 1 },
+        { id: "audit", componentId: "app-server", replicas: 1 },
+      ],
+      edges: [
+        edge("client-api", "client", "api", { timeoutMs: 5000 }),
+        edge("api-db", "api", "db", { timeoutMs: 2000 }),
+        edge("api-audit", "api", "audit", { mode: "async" }),
+      ],
+    };
+
+    const { command, solution, after } = fixCallOf(
+      ruleFor("async.silent-loss"),
+      design,
+      "api-audit",
+      6000,
+    );
+
+    expect(command).toMatchObject({ op: "setReplicas", nodeId: "audit" });
+    expect(after.edges["api-audit"]?.errorRate).toBeLessThan(0.01);
+    // The store still refuses as many requests: that is an issue of its own.
+    expect(after.system.errorRate).toBeGreaterThan(0.01);
+    expect(after.system.errorRate).toBeCloseTo(solution.system.errorRate, 3);
+  });
+});
+
+describe("a fix for a store that every write fills", () => {
+  it("offers no size, so that the preview says to send fewer writes", () => {
+    const rule = ruleFor("datastore.writes-fill-every-replica");
+    const design: Design = {
+      title: "Writes on every copy",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "db", componentId: "sql-store", replicas: 4 },
+      ],
+      edges: [edge("client-db", "client", "db", { timeoutMs: 1000 })],
+    };
+    const { input, solution } = solveStore(design, 6000, 0.9);
+    const context = buildRuleContext(design, solution, COMPONENTS, input.workload, 1);
+    const [finding] = evaluateRules([rule], context);
+    if (!finding) throw new Error("fixture: expected the writes to fill each copy");
+
+    expect(() => resolveFixForFinding(rule, finding, design, COMPONENTS, solution, input)).toThrow(
+      expect.objectContaining({ reason: "beyondCapacity" }) as Error,
+    );
   });
 });
 

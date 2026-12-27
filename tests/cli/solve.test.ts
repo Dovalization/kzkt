@@ -4,7 +4,9 @@ import { buildNodeRows, type NodeRow } from "kzkt/cli/solve-report";
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 import { COMPONENT_REGISTRY, REGISTRY_VERSION, RULES } from "kzkt/registry/loader";
+import { toPastBreakFigure, toPastBreakShare } from "kzkt/simulation/past-the-break";
 import { solve } from "kzkt/simulation/solver";
+import { STATUS_LABEL } from "kzkt/simulation/status-label";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -86,8 +88,8 @@ const lineOf = (output: string, row: NodeRow): string => {
 /** The output with its line breaks and indents gone, to read wrapped prose. */
 const asProse = (output: string): string => output.replaceAll(/\s+/g, " ");
 
-/** A grouped whole number, or a power of ten, back into a number. */
-const asNumber = (printed: string): number => Number(printed.replaceAll(",", ""));
+/** A grouped whole number, or a power of ten, back into a number, with any ≈ before it dropped. */
+const asNumber = (printed: string): number => Number(printed.replace("≈", "").replaceAll(",", ""));
 
 const sandbox = { root: "" };
 afterEach(() => {
@@ -113,12 +115,17 @@ const expectTheSolvesFigures = (output: string, text: string) => {
     const row = rowOf(rows, node.id);
     const [served = "", offered = served] = row.served.split(" of ");
 
-    expect(row.status).toBe(state.status);
-    // Printed whole at 100 rps and above, to a tenth below.
-    const precision = state.throughputRps >= 100 ? 0.5 : 0.05;
-    expect(Math.abs(asNumber(served) - state.throughputRps)).toBeLessThanOrEqual(precision);
-    expect(Math.abs(asNumber(offered) - state.offeredRps)).toBeLessThanOrEqual(precision);
-    expect(Math.abs(Number.parseFloat(row.errors) - state.errorRate * 100)).toBeLessThanOrEqual(
+    expect(row.status).toBe(STATUS_LABEL[state.status]);
+    // Printed whole at 100 rps and above, to a tenth below. Past the break, rounded first.
+    const toPrintedRate = state.isRatePastBreak ? toPastBreakFigure : (rps: number) => rps;
+    const servedRps = toPrintedRate(state.throughputRps);
+    const offeredRps = toPrintedRate(state.offeredRps);
+    const precision = servedRps >= 100 ? 0.5 : 0.05;
+    expect(Math.abs(asNumber(served) - servedRps)).toBeLessThanOrEqual(precision);
+    expect(Math.abs(asNumber(offered) - offeredRps)).toBeLessThanOrEqual(precision);
+    const isErrorsRounded = state.isPastBreak && state.errorRate > 0 && state.errorRate < 1;
+    const errorRate = isErrorsRounded ? toPastBreakShare(state.errorRate) : state.errorRate;
+    expect(Math.abs(asNumber(row.errors.replace("%", "")) - errorRate * 100)).toBeLessThanOrEqual(
       0.005,
     );
 
@@ -148,10 +155,27 @@ describe("kzkt solve", () => {
     const { output } = solveCommand([planted("checkout.design.yaml", text)]);
     const mailer = rowOf(rowsFor(text), "mailer");
 
-    expect(mailer.status).toBe("saturated");
-    expect(mailer.served).toMatch(/^\d+ of \d+$/);
+    expect(mailer.status).toBe("Saturated");
+    expect(mailer.served).toMatch(/^≈\d+ of ≈\d+$/);
     expect(asProse(output)).toContain("Busiest Receipt mailer, at ");
     expectTheSolvesFigures(output, text);
+  });
+
+  it("rounds a figure past the break, marks it with ≈, and says what the mark means", () => {
+    const text = readFileSync(CHECKOUT, "utf8").replace(
+      "label: Receipt mailer\n    replicas: 3",
+      "label: Receipt mailer\n    replicas: 1",
+    );
+    const { output } = solveCommand([planted("checkout.design.yaml", text)]);
+
+    expect(asProse(output)).toContain("≈ marks a figure past the break.");
+    expect(lineOf(output, rowOf(rowsFor(text), "mailer"))).toContain("≈");
+  });
+
+  it("prints a design that no node strains without a ≈ or its note", () => {
+    const { output } = solveCommand([CHECKOUT]);
+
+    expect(output).not.toContain("≈");
   });
 
   it("says a solve did not settle before it prints any figure", () => {
@@ -164,15 +188,42 @@ describe("kzkt solve", () => {
     expect(output.indexOf("NOT CONVERGED")).toBeLessThan(output.indexOf("  Throughput "));
     expect(asProse(output)).toContain("Converged no (diverging after");
     expect(output).not.toContain("Busiest");
-    // The last iteration says where the load grows, and nothing else.
     const client = rowOf(rowsFor(readFileSync(path, "utf8")), "client");
-    expect([client.status, client.p99, client.errors]).toEqual(["—", "—", "—"]);
+    expect([client.status, client.p99]).toEqual(["Never settles", "—"]);
     expect(client.utilisation).toBeUndefined();
     expect(asNumber(client.served)).toBeGreaterThan(1e9);
     ["Throughput", "p50", "p99", "Errors", "Cost"].forEach((label) => {
       expect(output).toMatch(new RegExp(`^ {2}${label} +—$`, "m"));
     });
     expect(output).toContain("Throughput is the last iteration's load.");
+  });
+
+  it("blanks what the board blanks when a solve does not settle, and gives every node the board's word", () => {
+    const text = readFileSync(join(ROOT, "tests/fixtures/cli/unsettled-loop.design.yaml"), "utf8")
+      .replace(
+        "nodes:\n",
+        "nodes:\n  front:\n    componentId: app-server\n    replicas: 1\n  side:\n    componentId: app-server\n    replicas: 1\n",
+      )
+      .replace(
+        "edges:\n",
+        "edges:\n  front-client:\n    from:\n      nodeId: front\n    to:\n      nodeId: client\n    mode: sync\n    fanout: 1\n",
+      )
+      .replace(
+        "      entryNodeId: client\n      traffic:\n        share: 1\n",
+        "      entryNodeId: front\n      traffic:\n        share: 1\n    other:\n      label: Other\n      entryNodeId: side\n      traffic:\n        share: 1\n",
+      );
+    const rows = rowsFor(text);
+
+    const onTheLoop = rowOf(rows, "client");
+    const waiting = rowOf(rows, "front");
+    const outside = rowOf(rows, "side");
+    expect([onTheLoop.status, onTheLoop.p99]).toEqual(["Never settles", "—"]);
+    expect(waiting.status).not.toBe("Never settles");
+    expect(waiting.p99).toBe("—");
+    expect(waiting.utilisation).toBeUndefined();
+    expect(outside.status).toBe("Healthy");
+    expect(outside.p99).not.toBe("—");
+    expect(outside.utilisation).toBeDefined();
   });
 
   it("names a value the solve read differently from the design", () => {
@@ -246,7 +297,7 @@ describe("kzkt solve", () => {
 
       expect(storefront?.shortId).toBe(storefront?.id.slice(0, 7));
       expect(lineOf(output, storefront ?? rowOf(rows, ""))).toMatch(
-        /^ {2}Storefront API +[0-9a-f]{7} +healthy/,
+        /^ {2}Storefront API +[0-9a-f]{7} +Healthy/,
       );
       expect(new Set(rows.map((row) => row.shortId)).size).toBe(rows.length);
     });
@@ -274,7 +325,7 @@ describe("kzkt solve", () => {
     const painted = solveCommand([CHECKOUT], true).output;
 
     expect(plain).not.toContain("\u001b[");
-    expect(painted).toContain("\u001b[32mhealthy\u001b[0m");
+    expect(painted).toContain("\u001b[32mHealthy\u001b[0m");
     // eslint-disable-next-line no-control-regex -- the escape code is what is under test
     expect(painted.replaceAll(/\u001b\[\d+m/g, "")).toBe(plain);
   });

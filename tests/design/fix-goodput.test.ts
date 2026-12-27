@@ -7,12 +7,11 @@ import {
   buildScenarioRegistry,
 } from "kzkt/registry/loader";
 import { hasChangeFix } from "kzkt/registry/rule";
+import { servesLess } from "kzkt/simulation/figure-moves";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
 import { describe, expect, it } from "vitest";
-
-import { servesLess } from "@/components/canvas/fix-figures";
 
 import type { Design } from "kzkt/design/design";
 import type { Command } from "kzkt/design/history";
@@ -63,27 +62,32 @@ const declaredTimeouts: Command = {
   ],
 };
 
-const findSaturatedWait = (design: Design, solution: SolveResult, workload: WorkloadInput) => {
-  const findings = collectFindings(rules, buildRuleContext(design, solution, components, workload));
-  return findings.find((each) => each.ruleId === "sync.without-timeout-into-saturated");
+const findByRule = (
+  ruleId: string,
+  design: Design,
+  solution: SolveResult,
+  workload: WorkloadInput,
+) => {
+  const context = buildRuleContext(design, solution, components, workload, 16);
+  return collectFindings(rules, context).find((each) => each.ruleId === ruleId);
 };
+
+const LEDGER_CALL = { kind: "edge", id: "history-ledger" } as const;
 
 describe("a fix that clears its finding and serves less", () => {
   it("is what Phase 12's declared timeouts do to a saturated checkout", () => {
     const { design, input, solution } = saturatedCheckout();
     expect(
-      findSaturatedWait(design, solution, input.workload),
-      "the starter at 16x should be waiting on something saturated",
-    ).toBeDefined();
+      findByRule("call.without-timeout", design, solution, input.workload)?.subjects,
+    ).toContainEqual(LEDGER_CALL);
 
     const { design: candidate } = applyCommand(design, declaredTimeouts);
     const after = solve({ ...input, design: candidate }, { components });
 
     // The defect, stated as numbers: the finding clears and nothing comes back.
-    expect(findSaturatedWait(candidate, after, input.workload)?.subjects ?? []).not.toContainEqual({
-      kind: "edge",
-      id: "orders-ledger",
-    });
+    expect(
+      findByRule("call.without-timeout", candidate, after, input.workload)?.subjects ?? [],
+    ).not.toContainEqual(LEDGER_CALL);
     expect(servesLess(solution.system, after.system)).toBe(true);
     expect(after.system.errorRate).toBeGreaterThan(solution.system.errorRate);
 
@@ -91,13 +95,18 @@ describe("a fix that clears its finding and serves less", () => {
     expect(after.system.p99).toBeLessThan(solution.system.p99);
   });
 
-  it("is not what the rule offers there: no size of the ledger takes its writes, and it says so", () => {
+  it("is not what the ledger offers: its writes fill every replica, so its button finds no size", () => {
     const { design, input, solution } = saturatedCheckout();
-    const finding = findSaturatedWait(design, solution, input.workload);
-    if (!finding) throw new Error("the starter at 16x should be waiting on something saturated");
-    const rule = rules.filter(hasChangeFix).find((each) => each.id === finding.ruleId);
-    if (!rule) throw new Error(`no rule \`${finding.ruleId}\``);
+    const finding = findByRule(
+      "datastore.writes-fill-every-replica",
+      design,
+      solution,
+      input.workload,
+    );
+    expect(finding?.subjects).toEqual([{ kind: "node", id: "ledger" }]);
 
+    const rule = rules.filter(hasChangeFix).find((each) => each.id === finding?.ruleId);
+    if (!finding || !rule) throw new Error("the corpus should carry the rule, with its fix");
     expect(() => resolveFixForFinding(rule, finding, design, components, solution, input)).toThrow(
       expect.objectContaining({ reason: "beyondCapacity" }),
     );

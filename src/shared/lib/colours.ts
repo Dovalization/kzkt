@@ -113,7 +113,10 @@ export const STATUS_COLOUR = {
   shedding: "status-shedding",
   saturated: "status-saturated",
   down: "status-down",
-} as const satisfies Record<string, Tone>;
+  failing: "status-saturated",
+  unconverged: "status-saturated",
+  "retry-storm": "status-saturated",
+} as const satisfies Record<NodeStatus, Tone>;
 
 /**
  * An edge's MODE disc, and it is deliberately OFF the severity ramp.
@@ -192,7 +195,9 @@ export const isQuietStatus = (status: NodeStatus): boolean =>
 export const TRACK_COLOUR = {
   healthy: STATUS_COLOUR.healthy,
   retrying: "warning",
-  failing: STATUS_COLOUR.saturated,
+  "storm-can-start": "warning",
+  failing: STATUS_COLOUR.failing,
+  "retry-storm": STATUS_COLOUR["retry-storm"],
 } as const satisfies Record<string, Tone>;
 
 /**

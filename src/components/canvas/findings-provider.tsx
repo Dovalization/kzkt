@@ -4,11 +4,14 @@ import { createContext, useContext, useMemo } from "react";
 
 import { shouldWithholdFindings } from "kzkt/scenario/findings-gate";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
-import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
+import { collectSplitFindings } from "kzkt/simulation/rules/findings-pipeline";
 
 import { useAttempts } from "./attempt-provider";
+import { useRepositoryBinding } from "./design-provider";
+import { type IgnoreList, NO_IGNORE_LIST, readIgnoreList } from "./read-ignore-list";
 import { components, rules } from "./registry";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
+import { useRefusingWithoutCaches } from "./use-refusing-without-caches";
 
 import type { Finding } from "kzkt/simulation/output";
 import type { ReactNode } from "react";
@@ -39,6 +42,13 @@ const FindingsContext = createContext<Finding[] | null>(null);
  */
 const WithheldContext = createContext(false);
 
+/** The issues that the project switches off. They are in no count and on no mark. */
+export interface IgnoredIssues extends IgnoreList {
+  findings: readonly Finding[];
+}
+
+const IgnoredContext = createContext<IgnoredIssues>({ ...NO_IGNORE_LIST, findings: [] });
+
 interface FindingsProviderProps {
   children: ReactNode;
 }
@@ -51,7 +61,8 @@ export function FindingsProvider({ children }: FindingsProviderProps) {
   // the same request classes solve() actually ran, not whatever the store's own
   // workload happens to hold underneath it. The solution already moves when
   // the resolved workload does, so this adds no recompute the memo did not do.
-  const { workload } = useSolveInput();
+  const input = useSolveInput();
+  const { workload } = input;
 
   /**
    * The gate, and it is here so that it is only here: the board's marks, the bar's badge and both
@@ -64,17 +75,44 @@ export function FindingsProvider({ children }: FindingsProviderProps) {
 
   const isWithheld = shouldWithholdFindings(design, isRevealed);
 
-  const findings = useMemo(
-    () =>
-      isWithheld
-        ? []
-        : collectFindings(rules, buildRuleContext(design, solution, components, workload)),
-    [design, solution, workload, isWithheld],
-  );
+  // Asked for the solved input, so the figures are on screen before this second question goes out.
+  const refusingWithoutCaches = useRefusingWithoutCaches(input, !isWithheld);
+
+  const configText = useRepositoryBinding()?.snapshot.configText;
+  const ignoreList = useMemo(() => readIgnoreList(configText), [configText]);
+
+  /* Split as the command line splits, so that the board and the gate list the same issues. */
+  const { findings, ignored } = useMemo(() => {
+    if (isWithheld) return { findings: [], ignored: { ...ignoreList, findings: [] } };
+
+    const split = collectSplitFindings(
+      rules,
+      buildRuleContext(
+        design,
+        solution,
+        components,
+        workload,
+        input.trafficFactor,
+        refusingWithoutCaches,
+      ),
+      [...ignoreList.ruleIds].map((rule) => ({ rule })),
+    );
+    return { findings: split.findings, ignored: { ...ignoreList, findings: split.ignored } };
+  }, [
+    design,
+    solution,
+    workload,
+    input.trafficFactor,
+    refusingWithoutCaches,
+    isWithheld,
+    ignoreList,
+  ]);
 
   return (
     <WithheldContext value={isWithheld}>
-      <FindingsContext value={findings}>{children}</FindingsContext>
+      <IgnoredContext value={ignored}>
+        <FindingsContext value={findings}>{children}</FindingsContext>
+      </IgnoredContext>
     </WithheldContext>
   );
 }
@@ -84,6 +122,8 @@ export function useFindings(): Finding[] {
   if (!findings) throw new Error("useFindings must be called inside <FindingsProvider>");
   return findings;
 }
+
+export const useIgnoredIssues = (): IgnoredIssues => useContext(IgnoredContext);
 
 /** Whether an empty findings list means "withheld" rather than "nothing fired". */
 export const useFindingsWithheld = (): boolean => useContext(WithheldContext);

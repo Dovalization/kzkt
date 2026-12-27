@@ -101,7 +101,7 @@ describe("the text for people", () => {
   it("gives a finding's severity its colour", () => {
     const painted = outputOf(["check", "--format", "human", "kzkt"], true);
 
-    expect(painted).toContain("\u001b[31merror\u001b[0m");
+    expect(painted).toContain("\u001b[33mwarn \u001b[0m");
   });
 
   it("never paints a format that a program reads", () => {

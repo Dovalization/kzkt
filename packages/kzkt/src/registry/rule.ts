@@ -1,5 +1,5 @@
 import { Edge } from "kzkt/design/design";
-import { NodeStatus, SchemaFileBase } from "kzkt/primitives";
+import { LoadStatus, SchemaFileBase } from "kzkt/primitives";
 import { RequestClass } from "kzkt/simulation/workload";
 import { z } from "zod";
 
@@ -43,7 +43,14 @@ export const NodePredicate = z.object({
      * simulated state rather than only about topology.
      */
     utilisation: NumericPredicate.optional(),
-    status: z.union([NodeStatus, z.array(NodeStatus)]).optional(),
+    status: z.union([LoadStatus, z.array(LoadStatus)]).optional(),
+    /**
+     * Whether the node refuses at least `FAILING_ERROR_SHARE` of what it is offered, the share at
+     * which a node is failing. It reads the offered and the served rate and not the status, because
+     * a full thread pool can refuse nothing. A smaller share is a burst that a short queue drops,
+     * from a node that keeps up. A node's own error rate is not a refusal.
+     */
+    refusesCalls: z.boolean().optional(),
     /**
      * How many times over an even key would out-serve this one. Absent unless
      * the component is sharded, so a rule on it skips the rest.
@@ -64,6 +71,24 @@ export const NodePredicate = z.object({
      * that turned it down is judged on the number the solver actually used.
      */
     hitRate: NumericPredicate.optional(),
+    /**
+     * The share of calls that this node fails by itself, at any load: the setting, not what it
+     * refuses. Every component has one; no default is 1% or more.
+     */
+    ownErrorRate: NumericPredicate.optional(),
+
+    /**
+     * False where no size of a store takes its writes: each replica takes every write, the writes
+     * alone pass the limit of a replica, and the component has no shards to add. Absent for what is
+     * not a store.
+     */
+    sizeCanTakeWrites: z.boolean().optional(),
+
+    /**
+     * Whether the node refuses nothing now and would refuse with one of the caches empty. It costs
+     * one more solve of the design for each cache.
+     */
+    refusesWithoutCaches: z.boolean().optional(),
 
     /** Matches if the node belongs to a group carrying this tag. */
     inGroup: z.object({ tag: z.string() }).optional(),
@@ -116,6 +141,13 @@ export const NodePredicate = z.object({
     waitsOnCall: z.boolean().optional(),
 
     /**
+     * Whether a retry storm alone holds it full: it keeps up in the calm state, and the retries of
+     * a call into it fill it. A rule about its capacity says `false`, so that the issue stands at
+     * the storm. Where the node is full in the calm state too, its capacity is a cause of its own.
+     */
+    heldByStorm: z.boolean().optional(),
+
+    /**
      * The largest sum, over the request types that arrive here, of the shares that the
      * outgoing edges DECLARE for one type.
      *
@@ -163,6 +195,13 @@ export const EdgePredicate = z.object({
     hasRetry: z.boolean().optional(),
     hasTimeout: z.boolean().optional(),
     hasCircuitBreaker: z.boolean().optional(),
+    /** The share of the time that the edge declares its breaker open. Absent where it declares none. */
+    breakerOpenShare: NumericPredicate.optional(),
+    /**
+     * Whether the share of the calls that time out reaches the `errorRateThreshold` of the edge's
+     * breaker, or `DEFAULT_BREAKER_THRESHOLD_SHARE` where it states none. Never on an edge with no breaker.
+     */
+    breakerThresholdReached: z.boolean().optional(),
     /**
      * Whether the edge prices its hop: `networkMs` present. A hop priced at `0` is
      * priced, because the user said that it is free.
@@ -205,11 +244,27 @@ export const EdgePredicate = z.object({
     timeoutRate: NumericPredicate.optional(),
 
     /**
+     * Solver output — the state that the retries of this call can hold: `storm` where ordinary
+     * variation starts it and the figures are the storm, `burst` where it takes a burst and the
+     * figures are calm. `solveWithRetryStorm` names one call. Where it names none, as when the
+     * calls retry with no timeout, each retried call matches.
+     */
+    retryStorm: z.enum(["storm", "burst"]).optional(),
+
+    /**
      * The share of the retried calls on this edge that the stated rate limit of its target
      * refuses, over the request classes that the edge carries. Zero where the edge retries
      * nothing. Absent unless the target states a limit.
      */
     refusedShare: NumericPredicate.optional(),
+
+    /**
+     * The share of the caller's requests that fail because one request makes many calls here, and
+     * one failure fails it: `1 - (1 - p) ^ fanout`. Only where each call fails rarely (`p` under
+     * 1%), so that a target which fails by itself is not read as this. It counts `fanout`, never
+     * the tries of a retry. Absent with a fanout of 1.
+     */
+    manyCallsFailureShare: NumericPredicate.optional(),
 
     /**
      * What the declared timeout leaves the far end after the wire is paid:
@@ -306,14 +361,23 @@ export const ChangeFix = z.object({
        * replicas it has now (and `shards`, where replicas alone cannot), until what `match`
        * states is gone. None has an authored number. They differ in what they read: a node's own
        * `utilisation`, the `timeoutRate` or the `amplification` of an edge, or whether the target
-       * of an edge still refuses requests, for its rate or for its threads.
+       * of an edge still refuses requests, for its rate or for its threads. One reads the design with
+       * one cache empty at a time. The last one reads only whether the call can still start a
+       * retry storm.
        */
       z.object({ kind: z.literal("replicasForUtilisation") }),
       z.object({ kind: z.literal("replicasForTimeoutRate") }),
       z.object({ kind: z.literal("replicasThatRefuseNothing") }),
+      z.object({ kind: z.literal("replicasThatRefuseNothingWithoutCaches") }),
       z.object({ kind: z.literal("scaleOutSearch") }),
+      z.object({ kind: z.literal("replicasThatEndTheStorm") }),
     ])
     .optional(),
+  /**
+   * The fix offers a retry budget on the calls first, and changes `field` only where no budget
+   * holds: with no retry storm now, and few failed requests with more traffic.
+   */
+  retryBudgetFirst: z.boolean().optional(),
 });
 export type ChangeFix = z.infer<typeof ChangeFix>;
 
@@ -321,7 +385,10 @@ export type ChangeFix = z.infer<typeof ChangeFix>;
  * A figure that only the user knows. The board takes them to the field and changes nothing. A
  * closed list, because each entry needs a field that the inspector shows.
  */
-export const AskFix = z.object({ kind: z.literal("ask"), field: z.enum(["networkMs"]) });
+export const AskFix = z.object({
+  kind: z.literal("ask"),
+  field: z.enum(["networkMs", "timeoutMs", "maxReplicas", "retryBudget"]),
+});
 export type AskFix = z.infer<typeof AskFix>;
 
 /** How the board helps with a finding: it can change the design, or it can ask the user. */
@@ -332,9 +399,14 @@ export const Rule = SchemaFileBase.extend({
   schema: z.literal("kzkt/rule@1"),
   /** `solve.` marks a finding of the solver, so a rule that wore it would be listed as one. */
   id: z.string().refine((id) => !id.startsWith("solve."), {
-    message: "a rule id may not start with `solve.`, which marks the solver's own findings",
+    message: "a rule id may not start with `solve.`, which marks the solver's own issues",
   }),
   severity: Severity,
+  /**
+   * A warning whose subject is why nodes fail: it lists them, as an error does. An error always
+   * does.
+   */
+  explainsFailures: z.boolean().optional(),
   title: z.string(),
   /** The one line about this design. */
   message: z.string(),
@@ -343,7 +415,10 @@ export const Rule = SchemaFileBase.extend({
   /** What a person can do about it, in one to three sentences, with what each way costs. */
   howToFix: z.string(),
   match: Matcher,
-  /** Suppress when another rule already fired — avoids nagging pile-ups. */
+  /**
+   * Not reported on a node or an edge that a rule of this list is about, which says more. An issue
+   * of the solver in this list hides the rule in the whole design.
+   */
   supersededBy: z.array(z.string()).optional(),
   /**
    * The kzkt version that added this rule. `kzkt check` reports a rule in the version that
@@ -353,7 +428,7 @@ export const Rule = SchemaFileBase.extend({
   introducedIn: z.string().optional(),
   fix: Fix.optional(),
 }).superRefine(({ fix, match }, ctx) => {
-  if (fix?.kind !== "ask") return;
+  if (fix?.kind !== "ask" || fix.field !== "networkMs") return;
 
   const isFieldMissing = match.kind === "edge" && match.where.edge.hasNetworkTime === false;
   if (isFieldMissing) return;

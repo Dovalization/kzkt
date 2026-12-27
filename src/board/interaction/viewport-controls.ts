@@ -29,6 +29,7 @@ import {
 } from "@/board/store";
 import { type DesignStore } from "@/design/store";
 
+import { subscribeToBoardKeys } from "./board-keys";
 import { buildClickOutcome, MOVE_THRESHOLD_PX } from "./click-target";
 import {
   findSelectionCentre,
@@ -903,9 +904,10 @@ export function attachViewportControls({
 
   host.addEventListener("pointerdown", onPointerDown);
   host.addEventListener("contextmenu", onContextMenu);
-  // The window, because nothing on the board can hold the focus.
-  window.addEventListener("keydown", onMenuKey);
-  window.addEventListener("keydown", onPanelKey);
+  const unsubscribeFromKeys = subscribeToBoardKeys(interaction, (event) => {
+    onMenuKey(event);
+    onPanelKey(event);
+  });
   host.addEventListener("dblclick", onDoubleClick);
   const onPointerLeave = () => {
     const { hovered, setHovered } = interaction.getState();
@@ -922,8 +924,7 @@ export function attachViewportControls({
   return () => {
     host.removeEventListener("pointerdown", onPointerDown);
     host.removeEventListener("contextmenu", onContextMenu);
-    window.removeEventListener("keydown", onMenuKey);
-    window.removeEventListener("keydown", onPanelKey);
+    unsubscribeFromKeys();
     host.removeEventListener("dblclick", onDoubleClick);
     host.removeEventListener("pointermove", onPointerMove);
     host.removeEventListener("pointerleave", onPointerLeave);

@@ -29,7 +29,7 @@ The product makes three claims, and each persona tests one of them:
 | Persona            | The claim that the persona tests                                                                     | Where the claim is |
 | ------------------ | ---------------------------------------------------------------------------------------------------- | ------------------ |
 | The decision maker | On registry defaults, the board reasons correctly: ratios, orderings, and which part saturates first | `CLAUDE.md`        |
-| The operator       | On measured figures, the same arithmetic sizes a system to a single-digit percent error              | ADR-006            |
+| The operator       | On measured figures, the same arithmetic sizes a system, with the errors that `MODEL.md` §10.2 lists | ADR-006            |
 | The reviewer       | A design is a living document in a git repository, and a change to it is a change you can review     | ADR-028            |
 
 ## 2. Six principles that every journey shares
@@ -326,16 +326,17 @@ Goal: the first answer of D1 with no account. This browser keeps the work in "Sh
 browser". I need an account for two things: to keep the work private, and to push it (ADR-047).
 I am the decision maker, before my first sign-in.
 
-**D7.1. I start a design with no account, and the board opens at once.**
+**D7.1. I start a design with no account.**
 
 - From the menu, I start a design or a starter. No form asks for an account.
 - The menu lists my last three designs under "Continue". Before I have a design, there is no
   "Continue".
 - A design from a starter gets a drawn name, as any new design does. It has no description.
-- A dialog shows the title and the location of the new design one time. Escape keeps them as
-  they are.
-- A dice button at the end of the title field draws a new generated title into the field. The title
-  is not saved until I confirm the dialog.
+- "New design" opens a window over the start page. It has a drawn title, and the places where the
+  design can be kept. Nothing exists before "Create". "Cancel" and Escape make nothing.
+- A dice button at the end of the title field draws another title.
+- A design from a starter opens at once, with no window.
+- From a new board, Back leads to the start page with no window.
 - The back control returns me to the menu.
 - Each route that is not for a visitor sends me to sign in.
 - Tests: `tests/journeys/t1-a-design-with-no-account.spec.ts`, "starts a design from the menu,
@@ -360,8 +361,8 @@ I am the decision maker, before my first sign-in.
 - I open a scenario from the menu. A reload keeps my attempt, and another tab opens it.
 - A scenario with no starter has one button, "Open the scenario". It has no "Open as a design".
 - Each row shows the nodes of its starter as discs, in the order of the starter, and the number of nodes. A scenario with no starter shows the client alone, and says that I build the rest.
-- I submit the attempt, and the findings show.
-- I open the starter of a scenario as a new design, with its findings and with no objectives. It has a
+- I submit the attempt, and the issues show.
+- I open the starter of a scenario as a new design, with its issues and with no objectives. It has a
   drawn name, and the title of the scenario is its description.
 - Tests: `tests/journeys/t2-a-scenario-with-no-account.spec.ts`, "opens a scenario from the menu,
   submits it, and then sees the issues" and "keeps an attempt across a reload once it is written, and
@@ -428,6 +429,8 @@ silence.
   `helm template`.
 - Each workload becomes a node of the matching kind. For example, a PostgreSQL `StatefulSet`
   becomes a SQL store, not a service.
+- Each `Ingress` that sends requests to a workload becomes a load balancer between the client and
+  that workload. It takes the figures of the component, and the design says that the import chose it.
 - The replica count comes from the manifest. The range of an autoscaler comes from its
   `HorizontalPodAutoscaler`.
 
@@ -510,7 +513,7 @@ holds it.**
 
 **O3.3. I select a service, and the inspector says what breaks if it stops, with no click.**
 
-- The status block has a row "If this dies". The row says what the other services lose when this
+- The status block has a row "If it goes down". The row says what the other services lose when this
   one stops. It shows it without a click, so a figure on the screen is always the answer for the
   design on the screen.
 - When other services break, the row says how many, and names the worst three with their errors.

@@ -1,5 +1,7 @@
 "use client";
 
+import { formatRps, formatRpsOf } from "kzkt/simulation/figure-format";
+
 import {
   getMeterReading,
   getNominalRps,
@@ -15,7 +17,7 @@ import {
   PanelCardHeader,
   PanelCardTitle,
 } from "@/components/ui/panel";
-import { formatCount, formatRps, formatUtilisation, plural } from "@/shared/lib/format";
+import { formatCount, formatUtilisation, plural } from "@/shared/lib/format";
 
 import { useFindings, useFindingsWithheld } from "../findings-provider";
 import { IssueRow, SEVERITY_ICON, useShowFinding } from "../issues-panel";
@@ -143,7 +145,7 @@ export function NodeStatusSection({
     ) : (
       <NoValue reason={noUtilisationReason} />
     );
-  const offeredText = `${formatRps(state.offeredRps)} rps`;
+  const offeredText = `${formatRpsOf(state, state.offeredRps)} rps`;
   const isSource = component.archetype === "client";
   const hasBar = hasCeiling && !isSource;
   const nominalRps = getNominalRps(node, component, state.replicas);

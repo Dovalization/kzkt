@@ -9,7 +9,7 @@
 
 import type { WorkloadInput } from "./workload";
 import type { Design } from "kzkt/design/design";
-import type { NodeStatus, Unit } from "kzkt/primitives";
+import type { LoadStatus, NodeStatus, Unit } from "kzkt/primitives";
 import type { Severity } from "kzkt/registry/rule";
 
 /**
@@ -65,6 +65,17 @@ export type Divergence =
 export const isConverged = (result: { status: SolveStatus }): boolean =>
   result.status === "converged";
 
+/** `calm-or-burst` is the answer of a solve that does not check for a burst: the figures are calm either way. */
+export type RetryStormState = "calm" | "fails-in-a-burst" | "retry-storm" | "calm-or-burst";
+
+export interface RetryStorm {
+  state: RetryStormState;
+  /** The retried call whose tries leave the calm state first. Absent when no call can. */
+  edgeId?: string;
+  /** The state that the figures do not show. Absent when the design has one state. */
+  otherState?: { errorRate: number };
+}
+
 export interface SolveResult {
   status: SolveStatus;
   iterations: number;
@@ -99,8 +110,12 @@ export interface SolveResult {
      * converted it would be a second place doing the same job, quietly.
      */
     costUnits: number;
+    /** The latency and the errors above are past the break. The traffic is the input and stays exact. Absent means exact. */
+    isPastBreak?: true;
   };
   findings: Finding[];
+  /** What the retries of the design can do to it. Only `solveWithRetryStorm` sets it. */
+  retryStorm?: RetryStorm;
 }
 
 export interface LatencySplit {
@@ -190,6 +205,9 @@ export interface NodeState {
    * inherited from what it calls. Absent only before the first solve.
    */
   errorBreakdown?: ErrorBreakdown;
+  /** What the load does to the node's own capacity. The rules read it. */
+  loadStatus: LoadStatus;
+  /** The one word a node shows, everywhere: `toNodeStatus`. */
   status: NodeStatus;
 
   /**
@@ -260,6 +278,15 @@ export interface NodeState {
    * while the node it waits on reads healthy.
    */
   waitedOnEdgeId?: string;
+  /** Its latency and errors are past the break: a surface rounds them and marks them with ≈. Absent means exact. */
+  isPastBreak?: true;
+  /** The requests per second that reach it are past the break, because retries or refusals feed them. Absent means exact. */
+  isRatePastBreak?: true;
+  /**
+   * A retry storm holds it full, and in the calm state it keeps up: the retries are the cause, and
+   * its capacity is not. Only `solveWithRetryStorm` sets it.
+   */
+  isHeldByStorm?: true;
 }
 
 export interface Derivation {
@@ -366,6 +393,15 @@ export interface EdgeState {
    * node the caller waits on.
    */
   holdsCallerPool: boolean;
+  /**
+   * The state that the retries of this call can hold, where `solveWithRetryStorm` names it: `storm`
+   * where the figures are the storm, `burst` where it takes a burst to start one. Absent elsewhere.
+   */
+  retryStorm?: "storm" | "burst";
+  /** Its latency and errors are past the break: a surface rounds them and marks them with ≈. Absent means exact. */
+  isPastBreak?: true;
+  /** Its requests per second are past the break, because retries or refusals feed them. Absent means exact. */
+  isRatePastBreak?: true;
 }
 
 export interface FindingSubject {
@@ -389,4 +425,6 @@ export interface Finding {
   message: string;
   meaning: string;
   howToFix: string;
+  /** The ids of the nodes that fail because of this error and have no error of their own. */
+  alsoFailing?: readonly string[];
 }

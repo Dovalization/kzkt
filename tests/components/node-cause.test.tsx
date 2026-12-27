@@ -60,7 +60,7 @@ describe("a node whose store refuses", () => {
   it("reads Failing, with its errors and the store that they come from", () => {
     const { now, wayOut } = open(STORE_REFUSES);
 
-    expect(now).toHaveAccessibleName("Failing, 52% errors, from Event store");
+    expect(now).toHaveAccessibleName("Failing, about 50% errors, from Event store");
     expect(now).toHaveTextContent(/^Failing$/);
     expect(wayOut).toHaveTextContent(/^fromEvent store$/);
   });
@@ -74,7 +74,7 @@ describe("a node whose store refuses", () => {
 });
 
 const waitForResilience = async (): Promise<HTMLElement> => {
-  const status = await screen.findByRole("button", { name: /^Pool exhausted/ });
+  const status = await screen.findByRole("button", { name: /^Thread pool full/ });
   const resilience = status.ownerDocument.querySelector<HTMLElement>("[data-slot=resilience]");
   if (!resilience) throw new Error("the node should have a Resilience section");
   return resilience;
@@ -104,7 +104,7 @@ describe("the row of more traffic in Resilience", () => {
     const resilience = await waitForResilience();
 
     const row = await within(resilience).findByRole("button", {
-      name: "If traffic grows: at its limit now, concurrency limit at 4.25×",
+      name: "If traffic grows: at its limit now, thread pool full at 4.25×",
     });
     expect(row).toHaveTextContent(/^If traffic growsat its limit now$/);
     await userEvent.click(row);
@@ -122,7 +122,7 @@ describe("the cause of a loud status", () => {
       trafficFactor: 8,
     });
 
-    expect(now).toHaveAccessibleName(/^Pool exhausted, 64% utilisation, waits on Order ledger$/);
+    expect(now).toHaveAccessibleName(/^Thread pool full, 64% utilisation, waits on Order ledger$/);
     expect(wayOut).toHaveTextContent(/^waits onOrder ledger$/);
   });
 
@@ -134,9 +134,7 @@ describe("the cause of a loud status", () => {
     const panel = within(await screen.findByRole("dialog", { name: "Status" }));
 
     // The rule that explains a full pool says it, as the panel of the status on the board does.
-    expect(
-      panel.getByText(/so it refuses requests while it still has capacity\./),
-    ).toBeInTheDocument();
+    expect(panel.getByText(/so the node refuses new requests\./)).toBeInTheDocument();
     const link = panel.getByRole("button", { name: "Order ledger" });
     expect(link.closest("p")).toHaveTextContent(/^Waits on Order ledger$/);
   });
@@ -229,7 +227,7 @@ describe("a node with nothing to explain", () => {
       patch: { rateLimitRps: 1000 },
     });
 
-    expect(now).toHaveAccessibleName("Rate limited, 17% refused");
+    expect(now).toHaveAccessibleName("Rate limited, about 17% refused");
     expect(wayOut).toHaveTextContent(/^refuses above 1\.0k rps$/);
   });
 
@@ -254,7 +252,7 @@ describe("a node that fails by itself", () => {
       patch: { params: { errorRate: 0.05 } },
     });
 
-    expect(now).toHaveAccessibleName("Failing, 5.0% errors, from its own error rate");
+    expect(now).toHaveAccessibleName("Failing, about 5% errors, from its own error rate");
   });
 });
 
@@ -319,7 +317,7 @@ describe("the marks beside the figures", () => {
     });
     const panel = await screen.findByRole("dialog", { name: "Errors" });
     expect(panel).toHaveTextContent(
-      /Refused here, pool full1\.9%From Posts9\.9%From Author profiles8\.4%/,
+      /Refused here, thread pool full1\.9%From Posts9\.9%From Author profiles8\.4%/,
     );
   });
 });

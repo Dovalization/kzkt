@@ -1,4 +1,11 @@
+import { RULES } from "kzkt/registry/loader";
+import { RENAMED_RULE_IDS, RETIRED_RULE_IDS } from "kzkt/registry/renamed-rule-ids";
+import { SOLVE_FINDING_CATALOGUE } from "kzkt/simulation/solver";
+import { parse as parseYaml } from "yaml";
 import { z } from "zod";
+
+import { FILE_ISSUES } from "./file-issues";
+import { type IgnoredRules, resolveIgnoredRules } from "./ignored-rules";
 
 /**
  * `kzkt.config.yaml` — what a repository gates on.
@@ -44,4 +51,102 @@ export const CONFIG_FILE = "kzkt.config.yaml";
 
 export const DEFAULT_CONFIG: Required<Pick<CliConfig, "failOn">> & CliConfig = {
   failOn: "error",
+};
+
+/** Why a config file cannot be used, as the sentence that a person reads. */
+export class ConfigError extends Error {}
+
+/** Every key this build reads, so a refusal can name the alternatives. */
+const formatConfigKeys = (): string => Object.keys(CliConfig.shape).sort().join("`, `");
+
+/** The config that the text of the file states. A YAML error is thrown as the reader gives it. */
+export const parseConfig = (text: string): CliConfig => {
+  const parsed = CliConfig.safeParse(parseYaml(text) ?? {});
+  if (parsed.success) return parsed.data;
+
+  /*
+   * Named, not dumped. A `ZodError`'s own message is a JSON array of issues,
+   * and this one is read by somebody whose build just failed on a file they
+   * hand-wrote — the same audience `checkDesign` formats for, in the same shape.
+   */
+  const unknown = parsed.error.issues.flatMap((issue) =>
+    issue.code === "unrecognized_keys" ? issue.keys : [],
+  );
+
+  if (unknown.length > 0) {
+    throw new ConfigError(
+      `${CONFIG_FILE} sets \`${unknown.join("`, `")}\`, which this build does not read. ` +
+        `It reads \`${formatConfigKeys()}\` — an unknown key is a typo, or one that needs a newer kzkt.`,
+    );
+  }
+
+  throw new ConfigError(
+    `${CONFIG_FILE}: ${parsed.error.issues
+      .map((issue) => `\`${issue.path.join(".")}\`: ${issue.message}`)
+      .join("; ")}`,
+  );
+};
+
+const NO_END_VALUE = "the figures have no end value";
+
+/** Why each issue that cannot be switched off stays on. */
+export const REASONS_TO_STAY_ON: Readonly<Record<string, string>> = {
+  "solve.did-not-converge": NO_END_VALUE,
+  "solve.oscillates": NO_END_VALUE,
+  "solve.sync-cycle-latency-unbounded": NO_END_VALUE,
+  "solve.request-class-source-missing": "the figures leave its traffic out",
+  "kzkt.unreadable": "the file has no other result",
+};
+
+const assertCanSwitchOff = (ids: readonly string[]): void => {
+  const id = ids.find((each) => Object.hasOwn(REASONS_TO_STAY_ON, each));
+  if (id === undefined) return;
+  throw new ConfigError(
+    `${CONFIG_FILE}: "${id}" cannot be switched off: ${REASONS_TO_STAY_ON[id] ?? ""}.`,
+  );
+};
+
+/** The ids that the `ignore` list of the config file can name. */
+export const listSwitchableIds = (): ReadonlySet<string> =>
+  new Set([
+    ...RULES.map((rule) => rule.id),
+    ...[...SOLVE_FINDING_CATALOGUE, ...FILE_ISSUES]
+      .filter((issue) => issue.isSwitchable)
+      .map((issue) => issue.ruleId),
+  ]);
+
+/** The rules that the `ignore` list switches off, or a `ConfigError` for an entry that it cannot name. */
+export const readIgnoredRules = ({ ignore = [] }: CliConfig): IgnoredRules => {
+  const resolved = resolveIgnoredRules(
+    ignore,
+    listSwitchableIds(),
+    RENAMED_RULE_IDS,
+    RETIRED_RULE_IDS,
+  );
+  const { unknownIds } = resolved;
+  assertCanSwitchOff(unknownIds);
+  // A typo'd suppression that appears to work is how a gate stops gating.
+  if (unknownIds.length > 0) {
+    throw new ConfigError(
+      `${CONFIG_FILE} ignores ${unknownIds.map((id) => `\`${id}\``).join(", ")}, which no rule declares`,
+    );
+  }
+  return resolved;
+};
+
+export type ConfigReading =
+  | { kind: "read"; ruleIds: ReadonlySet<string>; notices: readonly string[] }
+  | { kind: "refused"; reason: string };
+
+/** For a caller that shows the refusal and goes on, as the board does. */
+export const readConfigIgnores = (text: string): ConfigReading => {
+  try {
+    const { ruleIds, notices } = readIgnoredRules(parseConfig(text));
+    return { kind: "read", ruleIds, notices };
+  } catch (error) {
+    if (error instanceof ConfigError) return { kind: "refused", reason: error.message };
+    // A YAML error draws the line and a caret under its first line.
+    const [firstLine = ""] = String(error instanceof Error ? error.message : error).split("\n");
+    return { kind: "refused", reason: `${CONFIG_FILE}: ${firstLine.replace(/:$/, "")}` };
+  }
 };

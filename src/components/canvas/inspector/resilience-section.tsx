@@ -13,7 +13,7 @@ interface ResilienceSectionProps {
 const ROW_LABEL: Record<HealthCellKind, string> = {
   now: "Now",
   headroom: "If traffic grows",
-  dies: "If this dies",
+  dies: "If it goes down",
 };
 
 /** The visible words first, so that a name that a user says aloud finds the row. */

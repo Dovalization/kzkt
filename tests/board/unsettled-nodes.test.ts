@@ -1,6 +1,7 @@
+import { findUnsettledNodes } from "kzkt/simulation/unsettled-nodes";
 import { describe, expect, it } from "vitest";
 
-import { findUnsettledNodes, formatNoEndValue } from "@/board/unsettled-nodes";
+import { formatNoEndValue } from "@/board/unsettled-nodes";
 
 import type { Design, Edge } from "kzkt/design/design";
 import type { Finding } from "kzkt/simulation/output";

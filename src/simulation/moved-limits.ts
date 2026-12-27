@@ -1,9 +1,10 @@
 import { getShedShare } from "@/shared/lib/format";
 
 import type { NodeStatus } from "kzkt/primitives";
+import type { PastBreakMarks } from "kzkt/simulation/figure-format";
 import type { SolveResult } from "kzkt/simulation/output";
 
-export interface MovedLimit {
+export interface MovedLimit extends PastBreakMarks {
   nodeId: string;
   /** The share of the requests to it that it refuses after the change. */
   refusedShare: number;
@@ -48,5 +49,6 @@ export const findMovedLimits = (
     const isNews = !wasAtLimit || changedNodeIds.has(nodeId);
     const refusedShare = getShedShare(node);
     const isRefusing = LIMIT_STATUSES.has(node.status) && refusedShare >= SMALLEST_SHOWN_SHARE;
-    return isRefusing && isNews ? [{ nodeId, refusedShare }] : [];
+    const marks = node.isPastBreak ? { isPastBreak: true as const } : {};
+    return isRefusing && isNews ? [{ nodeId, refusedShare, ...marks }] : [];
   });

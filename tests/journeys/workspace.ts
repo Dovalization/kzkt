@@ -1,6 +1,8 @@
 import { expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
+import { watchConsole } from "./journey-test";
+
 import type { Browser, BrowserContextOptions, Page, TestInfo } from "@playwright/test";
 
 /**
@@ -86,6 +88,7 @@ export const openSharedPage = async (browser: Browser, { project }: TestInfo): P
     ...(storageState === undefined ? {} : { storageState }),
   };
   const context = await browser.newContext(options);
+  watchConsole(context);
   const page = await context.newPage();
   await expectEmptyWorkspace(page);
   return page;
@@ -112,13 +115,6 @@ export const openElsewhere = (page: Page) =>
 export const locationDialog = (page: Page) =>
   page.getByRole("dialog", { name: "Title and location" });
 
-/** A new design opens the title and location dialog once by itself. Escape closes it and changes nothing. */
-export const closeFirstOpenDialog = async (page: Page): Promise<void> => {
-  await expect(locationDialog(page)).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(locationDialog(page)).toBeHidden();
-};
-
 export interface OpenedDesign {
   /** The path of the design's board. */
   address: string;
@@ -131,6 +127,16 @@ const openedDesign = async (page: Page): Promise<OpenedDesign> => {
   await waitForBoard(page);
   const address = new URL(page.url()).pathname;
   return { address, name: address.split("/").at(-1) ?? "" };
+};
+
+export const newDesignDialog = (page: Page) => page.getByRole("dialog", { name: "New design" });
+
+/** Presses Create in the window of a new design, under the title that it drew, and opens the board. */
+export const createFromWindow = async (page: Page): Promise<OpenedDesign> => {
+  const title = newDesignDialog(page).getByRole("textbox", { name: "Title" });
+  await expect(title).not.toHaveValue("");
+  await newDesignDialog(page).getByRole("button", { name: "Create" }).click();
+  return openedDesign(page);
 };
 
 /** Imports a design file through the import form, the way a user does, and opens its board. */

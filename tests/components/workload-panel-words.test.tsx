@@ -65,7 +65,7 @@ describe("what the traffic panel says about its two halves", () => {
 
     expect(
       await screen.findByText(
-        "A new request starts with the settings of User traffic on every connection.",
+        "A new request starts with the settings of User traffic on every edge.",
       ),
     ).toBeVisible();
   });

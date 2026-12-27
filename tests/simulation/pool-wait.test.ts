@@ -246,8 +246,8 @@ describe("a node in a cycle of waits", () => {
   });
 
   it("is queueing when the work that it holds reaches its threads", () => {
-    expect(solvedNode(design, workload, "front", 1.5).status).toBe("healthy");
-    expect(solvedNode(design, workload, "front", 2).status).toBe("queueing");
+    expect(solvedNode(design, workload, "front", 1.5).loadStatus).toBe("healthy");
+    expect(solvedNode(design, workload, "front", 2).loadStatus).toBe("queueing");
   });
 });
 
@@ -360,6 +360,6 @@ describe("a full node with a shallow buffer", () => {
   });
 
   it("does not fill the threads of its caller at twice its rate", () => {
-    expect(solvedAt(2).api?.status).toBe("healthy");
+    expect(solvedAt(2).api?.loadStatus).toBe("healthy");
   });
 });

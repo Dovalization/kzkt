@@ -3,7 +3,7 @@ import { parseDesignText } from "kzkt/design/format/text";
 import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { evaluateRules } from "kzkt/simulation/rules/findings-pipeline";
-import { solve, SOLVE_FINDING_CATALOGUE } from "kzkt/simulation/solver";
+import { SOLVE_FINDING_CATALOGUE, solveWithRetryStorm } from "kzkt/simulation/solver";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -56,19 +56,20 @@ const firedOn = (subject: Design, trafficFactor = 1, workload?: WorkloadInput): 
     RULES,
     buildRuleContext(
       subject,
-      solve(
+      solveWithRetryStorm(
         { design: subject, workload: fixed, registryVersion: "test", trafficFactor },
         { components: COMPONENTS },
       ),
       COMPONENTS,
       fixed,
+      trafficFactor,
     ),
   ).map((finding) => finding.ruleId);
 };
 
 /** The solve that `firedOn` reads, for a test that shows its set-up reaches the condition it names. */
 const solvedOn = (subject: Design, trafficFactor: number) =>
-  solve(
+  solveWithRetryStorm(
     {
       design: subject,
       workload: buildDefaultWorkload(subject.nodes[0]?.id ?? ""),
@@ -88,6 +89,24 @@ const store = (replicas: number, params?: Record<string, number>) => ({
 });
 const sqlStore = (replicas: number) => ({ id: "db", componentId: "sql-store", replicas });
 
+/** An app that reads from a cache on each request, as often as the edge says. */
+const fanOutToCache = (apiToCache: Partial<Edge>) =>
+  design(
+    [CLIENT, api(40), cache(12)],
+    [edge("client-api", "client", "api"), edge("api-cache", "api", "cache", apiToCache)],
+  );
+
+/** An app that calls a provider which fails a share of its calls by itself. */
+const callProvider = (errorRate: number) =>
+  design(
+    [
+      CLIENT,
+      api(40),
+      { id: "db", componentId: "external-api", replicas: 40, params: { errorRate } },
+    ],
+    [edge("client-api", "client", "api"), edge("api-db", "api", "db")],
+  );
+
 const chain = (
   apiReplicas: number,
   dbReplicas: number,
@@ -101,19 +120,19 @@ const chain = (
 
 const ROOMY_STORE_REPLICAS = 8;
 
+const STORM_READS: WorkloadInput = {
+  rps: 3000,
+  requestClasses: [
+    { id: "reads", label: "Reads", entryNodeId: "client", kind: "read", traffic: { share: 1 } },
+  ],
+};
+
 /**
  * A store that answers each call in 40ms and refuses none. A store at its rate
  * cannot block its caller, because a call it refuses returns at once and holds
  * no thread. A slow store that answers can.
  */
 const SLOW_STORE = { replicas: 12, params: { serviceTimeP50Ms: 40, serviceTimeP99Ms: 80 } };
-
-/** One app server that calls a store with room across a hop, with no timeout. */
-const appAcrossHop = (appReplicas: number) =>
-  design(
-    [CLIENT, api(appReplicas), sqlStore(8)],
-    [edge("client-api", "client", "api"), edge("api-db", "api", "db", { networkMs: 40 })],
-  );
 
 /**
  * The same chain with a policy to grow on the stateless tier, which is what
@@ -145,8 +164,7 @@ interface RuleCase {
  * This was `replicas: 1` and shared by every cache case, including the ones
  * asserting a GOOD design draws no finding — so the corpus held up a design it
  * warned about, and nothing failed because each assertion named a different
- * rule. `cache.single-instance` is the rule that now says so out loud, which
- * means the shared fixture has to be a cache there is nothing to say about.
+ * rule. So the shared fixture is a cache that there is nothing to say about.
  */
 const cache = (replicas: number, params?: Record<string, number>) => ({
   id: "cache",
@@ -183,7 +201,7 @@ const PAYMENTS: WorkloadInput = {
   requestClasses: [{ id: "pay", label: "Pay", entryNodeId: "client", traffic: { share: 1 } }],
 };
 
-const BREAKER = { errorRateThreshold: 0.5, openMs: 5000 };
+const BREAKER = { openMs: 5000 };
 
 /**
  * A buffer with a consumer behind it: client to app server, handed over async,
@@ -315,6 +333,71 @@ const CASES: RuleCase[] = [
     },
   },
   {
+    ruleId: "timeout.shorter-than-the-response-time",
+    repair: "raise the timeout",
+    trips: {
+      design: chain(6, 3, { timeoutMs: 1 }),
+      trafficFactor: 1,
+    },
+    repaired: {
+      design: chain(6, 3, { timeoutMs: 400 }),
+      trafficFactor: 1,
+    },
+  },
+  {
+    ruleId: "scale.little-capacity-left",
+    // One primary takes 4,000 rps, so 3,400 rps is 85% of it. A second replica halves that.
+    repair: "add a replica",
+    trips: {
+      design: design([CLIENT, sqlStore(1)], [edge("client-db", "client", "db")]),
+      trafficFactor: 1,
+      workload: { ...buildDefaultWorkload("client"), rps: 3400 },
+    },
+    repaired: {
+      design: design([CLIENT, sqlStore(2)], [edge("client-db", "client", "db")]),
+      trafficFactor: 1,
+      workload: { ...buildDefaultWorkload("client"), rps: 3400 },
+    },
+  },
+  {
+    ruleId: "call.without-timeout",
+    repair: "set a timeout",
+    trips: {
+      design: chain(6, 3),
+      trafficFactor: 1,
+    },
+    repaired: {
+      design: chain(6, 3, { timeoutMs: 400 }),
+      trafficFactor: 1,
+    },
+  },
+  {
+    ruleId: "capacity.at-limit",
+    repair: "add replicas to the store",
+    trips: {
+      design: design([CLIENT, sqlStore(1)], [edge("client-db", "client", "db")]),
+      trafficFactor: 1,
+      workload: { ...buildDefaultWorkload("client"), rps: 8000 },
+    },
+    repaired: {
+      design: design([CLIENT, sqlStore(4)], [edge("client-db", "client", "db")]),
+      trafficFactor: 1,
+      workload: { ...buildDefaultWorkload("client"), rps: 8000 },
+    },
+  },
+  {
+    ruleId: "capacity.no-replicas",
+    repair: "set a replica",
+    trips: {
+      design: design([CLIENT, store(0)], [edge("client-db", "client", "db")]),
+      trafficFactor: 1,
+    },
+    repaired: {
+      design: design([CLIENT, store(1)], [edge("client-db", "client", "db")]),
+      trafficFactor: 1,
+    },
+  },
+  {
     ruleId: "spof.single-instance-store",
     repair: "replicate the store",
     trips: {
@@ -327,15 +410,61 @@ const CASES: RuleCase[] = [
     },
   },
   {
-    ruleId: "cache.single-instance",
-    // The repair is replication, and it is a real one rather than a reframing:
-    // three instances means losing one hands the origin a third of the reads
-    // it was answering instead of all of them. Turning the hit rate down would
-    // also silence the rule and would be the non-fix — that changes what the
-    // design claims about itself, not what happens when the cache goes.
-    repair: "replicate the cache, so a loss is partial",
-    trips: { design: cachedStore(cache(1)), trafficFactor: 1 },
-    repaired: { design: cachedStore(cache(3)), trafficFactor: 1 },
+    ruleId: "datastore.too-small-without-its-cache",
+    // The cache keeps five reads in six from the store. Empty, it keeps none.
+    repair: "give the store capacity for each read",
+    trips: { design: cachedStore(cache(3)), trafficFactor: 30 },
+    repaired: {
+      design: design(
+        [CLIENT, cache(3), store(12)],
+        [edge("client-cache", "client", "cache"), edge("cache-db", "cache", "db")],
+      ),
+      trafficFactor: 30,
+    },
+  },
+  {
+    ruleId: "datastore.writes-fill-every-replica",
+    repair: "send fewer writes",
+    trips: {
+      design: design([CLIENT, sqlStore(3)], [edge("client-db", "client", "db")]),
+      trafficFactor: 16,
+      workload: READ_WRITE,
+    },
+    repaired: {
+      design: design([CLIENT, sqlStore(3)], [edge("client-db", "client", "db")]),
+      trafficFactor: 0.5,
+      workload: READ_WRITE,
+    },
+  },
+  {
+    ruleId: "call.many-calls-add-up",
+    repair: "ask for many items in one call",
+    trips: { design: fanOutToCache({ fanout: 150 }), trafficFactor: 0.1 },
+    repaired: { design: fanOutToCache({ fanout: 1 }), trafficFactor: 0.1 },
+  },
+  {
+    ruleId: "node.fails-by-its-own-error-rate",
+    repair: "use a provider that fails less",
+    trips: { design: callProvider(0.02), trafficFactor: 0.01 },
+    repaired: { design: callProvider(0.005), trafficFactor: 0.01 },
+  },
+  {
+    ruleId: "timeout.close-to-the-response-time",
+    repair: "raise the timeout above the p99",
+    trips: { design: chain(6, 3, { timeoutMs: 15 }), trafficFactor: 1 },
+    repaired: { design: chain(6, 3, { timeoutMs: 200 }), trafficFactor: 1 },
+  },
+  {
+    ruleId: "circuit-breaker.open",
+    repair: "close the breaker",
+    trips: {
+      design: chain(6, 3, { timeoutMs: 1000, circuitBreaker: { openShare: 0.5 } }),
+      trafficFactor: 1,
+    },
+    repaired: {
+      design: chain(6, 3, { timeoutMs: 1000, circuitBreaker: { openShare: 0 } }),
+      trafficFactor: 1,
+    },
   },
   {
     ruleId: "retry.without-timeout",
@@ -344,32 +473,7 @@ const CASES: RuleCase[] = [
     repaired: { design: chain(6, 4, { retry: { attempts: 3 }, timeoutMs: 50 }), trafficFactor: 1 },
   },
   {
-    ruleId: "sync.without-timeout-into-saturated",
-    repair: "give the downstream service room",
-    trips: { design: chain(6, 1), trafficFactor: 8 },
-    repaired: {
-      design: chain(6, ROOMY_STORE_REPLICAS),
-      trafficFactor: 8,
-    },
-  },
-  {
-    ruleId: "service.thread-pool-full-near-capacity",
-    // At 2,700 rps one app server is at 90% of its capacity, and the 40 ms hop holds
-    // each thread long enough to fill the pool. A second replica gives both.
-    repair: "add a replica",
-    trips: {
-      design: appAcrossHop(1),
-      trafficFactor: 1,
-      workload: { ...buildDefaultWorkload("client"), rps: 2700 },
-    },
-    repaired: {
-      design: appAcrossHop(2),
-      trafficFactor: 1,
-      workload: { ...buildDefaultWorkload("client"), rps: 2700 },
-    },
-  },
-  {
-    ruleId: "service.thread-pool-full-utilisation-low",
+    ruleId: "service.thread-pool-full",
     // Concurrency fixed low enough that the workers genuinely run out —
     // occupancy runs on the mean wait, so a blocked node has to actually be
     // blocked. The store has room, so the rule's own advice applies: more
@@ -532,25 +636,32 @@ const CASES: RuleCase[] = [
     },
   },
   {
-    ruleId: "spof.replicas-share-deployment",
-    // The model has no per-replica group membership — a `NodeInstance` is one
-    // object with a count, not N objects each assignable to their own box —
-    // so the only honest repair this schema can express is the design-level
-    // fact that made the claim true in the first place: stop declaring every
-    // replica in the same `deployment` group. That is a topology change, the
-    // same way `spof.single-instance-store`'s repair is, not a workaround
-    // that hides the claim without changing what the design says about itself.
-    repair: "split the replicas across more than one deployment group",
+    ruleId: "retry.storm-can-start",
+    repair: "set a retry budget, so that the retries cannot keep the store full",
     trips: {
-      design: {
-        ...design([CLIENT, store(3)], [edge("client-db", "client", "db")]),
-        groups: [{ id: "az-1", label: "AZ 1", tags: ["deployment"], childIds: ["db"] }],
-      },
-      trafficFactor: 0,
+      design: design(
+        [CLIENT, { ...api(4), autoscale: { maxReplicas: 20 } }, sqlStore(2)],
+        [
+          edge("client-api", "client", "api"),
+          edge("api-db", "api", "db", { retry: { attempts: 3 }, timeoutMs: 40 }),
+        ],
+      ),
+      trafficFactor: 1,
+      workload: STORM_READS,
     },
     repaired: {
-      design: design([CLIENT, store(3)], [edge("client-db", "client", "db")]),
-      trafficFactor: 0,
+      design: design(
+        [CLIENT, { ...api(4), autoscale: { maxReplicas: 20 } }, sqlStore(2)],
+        [
+          edge("client-api", "client", "api"),
+          edge("api-db", "api", "db", {
+            retry: { attempts: 3, budgetShare: 0.1 },
+            timeoutMs: 40,
+          }),
+        ],
+      ),
+      trafficFactor: 1,
+      workload: STORM_READS,
     },
   },
   {
@@ -794,8 +905,8 @@ const CASES: RuleCase[] = [
 ];
 
 describe("the shipped corpus", () => {
-  it("ships twenty-five rules, not sixty", () => {
-    expect(RULES).toHaveLength(25);
+  it("ships thirty-three rules, not sixty", () => {
+    expect(RULES).toHaveLength(33);
   });
 
   it("tests every rule it ships", () => {
@@ -1020,27 +1131,54 @@ describe("what the rules deliberately do not say", () => {
     expect(firedOn(cachedStore(cache(1)), 1)).not.toContain("spof.single-instance-store");
   });
 
-  it("cache.single-instance: nothing about a cache answering few of the reads", () => {
-    // The discriminator, and the reason the rule needed `hitRate` rather than
-    // topology alone. Same one instance, same position: at 0.3 the origin sees
-    // 1.4x its read load if the cache goes, against nearly 7x at the default.
-    // Without this the rule would be "you have one of something", which does
-    // not tell a user whether it matters.
-    const marginal = cachedStore(cache(1, { hitRate: 0.3 }));
+  it("too small without its cache: nothing about a store that is full now", () => {
+    // It has an error of its own already, and "without its cache" would not be the reason.
+    const smallStore = design(
+      [CLIENT, cache(3), sqlStore(1)],
+      [edge("client-cache", "client", "cache"), edge("cache-db", "cache", "db")],
+    );
 
-    expect(firedOn(marginal, 1)).not.toContain("cache.single-instance");
+    expect(firedOn(smallStore, 30)).not.toContain("datastore.too-small-without-its-cache");
   });
 
-  it("cache.single-instance: nothing about a cache with nothing behind it", () => {
-    // The reason this rule matches the miss edge and not the cache. Its claim
-    // is that the reads land on the origin, and a cache nobody connected a
-    // store to has no origin for them to land on — the sentence would be
-    // about nothing. A half-drawn design is allowed to be half-drawn
-    // (invariant 6); what it must not draw is a finding that is vacuously
-    // true, which is the failure mode the whole corpus is written against.
-    const dangling = design([CLIENT, cache(1)], [edge("client-cache", "client", "cache")]);
+  it("too small without its cache: nothing where only two empty caches would fill it", () => {
+    // The one in front takes 60% of the reads and the one behind it 60% of the rest. With either
+    // empty the store gets 40% of the reads, and with both empty it would get each one.
+    const half = { hitRate: 0.6 };
+    const twoCaches = design(
+      [CLIENT, { ...cache(3, half), id: "edge-cache" }, cache(3, half), store(3)],
+      [
+        edge("client-edge", "client", "edge-cache"),
+        edge("edge-app", "edge-cache", "cache"),
+        edge("cache-db", "cache", "db"),
+      ],
+    );
 
-    expect(firedOn(dangling, 1)).not.toContain("cache.single-instance");
+    expect(firedOn(twoCaches, 30)).not.toContain("datastore.too-small-without-its-cache");
+  });
+
+  it("writes fill every replica: nothing where reads fill the store", () => {
+    // Each replica more serves more reads, so the answer is more replicas.
+    const readsOnly = design([CLIENT, store(1)], [edge("client-db", "client", "db")]);
+
+    expect(firedOn(readsOnly, 8)).not.toContain("datastore.writes-fill-every-replica");
+  });
+
+  it("many calls: nothing where the target fails by itself", () => {
+    // Then the target is the cause, and fewer calls would not make it fail less.
+    const failing = { id: "db", componentId: "external-api", replicas: 40 };
+    const flaky = design(
+      [CLIENT, api(40), { ...failing, params: { errorRate: 0.02 } }],
+      [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 150 })],
+    );
+
+    expect(firedOn(flaky, 0.01)).not.toContain("call.many-calls-add-up");
+  });
+
+  it("many calls: nothing about the tries of one call", () => {
+    const retried = fanOutToCache({ fanout: 1, retry: { attempts: 150 } });
+
+    expect(firedOn(retried, 0.1)).not.toContain("call.many-calls-add-up");
   });
 
   it("cache.on-write-path: nothing about a cache with nothing behind it", () => {
@@ -1097,11 +1235,11 @@ describe("what the rules deliberately do not say", () => {
     expect(firedOn(unrestricted, 1, readsOnly)).not.toContain("cache.on-write-path");
   });
 
-  it("sync.no-timeout: nothing until the downstream service is actually saturated", () => {
-    expect(firedOn(chain(6, 1), 1)).not.toContain("sync.without-timeout-into-saturated");
+  it("capacity.at-limit: nothing until a node is full", () => {
+    expect(firedOn(chain(6, 1), 1)).not.toContain("capacity.at-limit");
   });
 
-  it("sync.no-timeout: fires on a saturated node behind a caller whose pool never binds", () => {
+  it("capacity.at-limit: fires on a saturated store behind a caller whose pool never binds", () => {
     // 2,048 threads a replica on the api, so it sends the store all of its
     // traffic and the store saturates.
     const wideCaller = design(
@@ -1109,30 +1247,20 @@ describe("what the rules deliberately do not say", () => {
       [edge("client-api", "client", "api"), edge("api-db", "api", "db", { fanout: 3 })],
     );
 
-    expect(firedOn(wideCaller, 8)).toContain("sync.without-timeout-into-saturated");
+    expect(firedOn(wideCaller, 8)).toContain("capacity.at-limit");
   });
 
-  it("sync.no-timeout: nothing when the caller bounds its own wait", () => {
-    // The other repair. Scaling the downstream service is one fix; a timeout is the other,
-    // and the rule has to accept both or it is really a rule about capacity.
-    expect(firedOn(chain(6, 1, { timeoutMs: 50 }), 8)).not.toContain(
-      "sync.without-timeout-into-saturated",
-    );
-  });
-
-  it("thread-pool-full-utilisation-low: nothing about a service that is simply busy", () => {
-    // Six replicas at 8x is 89% — genuinely working, and blocked on the slow
-    // store as well. The rule has to tell those apart or it is a second
-    // saturation chip.
+  it("thread-pool-full: fires on a busy service too, one rule for one state", () => {
+    // Six replicas at 8x is 89%, working and blocked on the slow store as well.
     const busy = solvedOn(chain(6, SLOW_STORE.replicas, {}, SLOW_STORE.params), 8).nodes["api"];
     expect(busy?.status).toBe("queueing");
     expect(busy?.utilisation).toBeGreaterThanOrEqual(0.7);
-    expect(firedOn(chain(6, SLOW_STORE.replicas, {}, SLOW_STORE.params), 8)).not.toContain(
-      "service.thread-pool-full-utilisation-low",
+    expect(firedOn(chain(6, SLOW_STORE.replicas, {}, SLOW_STORE.params), 8)).toContain(
+      "service.thread-pool-full",
     );
   });
 
-  it("thread-pool-full-utilisation-low: fires on a proxy holding synchronous calls open too, not just a service", () => {
+  it("thread-pool-full: fires on a proxy holding synchronous calls open too, not just a service", () => {
     // The rule shipped in Phase 3 against `archetype: service` alone, before
     // `load-balancer` existed as a concurrency-bound proxy — same shape
     // as the CASES entry above, a load balancer standing in for the app
@@ -1146,7 +1274,7 @@ describe("what the rules deliberately do not say", () => {
       [edge("client-lb", "client", "lb"), edge("lb-db", "lb", "db", { fanout: 3 })],
     );
 
-    expect(firedOn(proxyBlocked, 8)).toContain("service.thread-pool-full-utilisation-low");
+    expect(firedOn(proxyBlocked, 8)).toContain("service.thread-pool-full");
   });
 
   it("hot-partition: nothing about an evenly distributed store at the same load", () => {

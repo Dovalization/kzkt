@@ -18,12 +18,45 @@ export const buildMiddleCut = (
   return cuts.find((cut) => getWidth(cut) <= maximumWidth) ?? ELLIPSIS;
 };
 
+/** Where a name can break: at a space, which goes, or after a mark that joins its words, which stays. */
+const BREAK_POINT = /\s+|(?<=[^\s\-_./])[-_./](?=[^\s\-_./])/g;
+
+/** The ways to cut a name in two, one for each place that it can break. */
+const listSplits = (label: string): [string, string][] =>
+  [...label.matchAll(BREAK_POINT)].map((match) => {
+    const isSpace = match[0].trim() === "";
+    const end = isSpace ? match.index : match.index + 1;
+    return [label.slice(0, end), label.slice(match.index + match[0].length)];
+  });
+
+/** The longest part of a name that no line can break: what a line must hold to cut nothing. */
+export const getUnbrokenWidth = (label: string, getWidth: (text: string) => number): number => {
+  const parts = label.split(/\s+|(?<=[^\s\-_./][-_./])(?=[^\s\-_./])/);
+  return Math.max(...parts.map(getWidth));
+};
+
+/**
+ * The two lines of a name, nearest in width, broken at a space, or after a hyphen, underscore,
+ * dot or slash. Nothing for a name that cannot break.
+ */
+export const findBalancedSplit = (
+  label: string,
+  getWidth: (text: string) => number,
+): string[] | undefined => {
+  const splits: string[][] = listSplits(label.trim());
+  const getWidestLine = (lines: string[]): number => Math.max(...lines.map(getWidth));
+  return splits.reduce<string[] | undefined>(
+    (chosen, candidate) =>
+      chosen === undefined || getWidestLine(candidate) < getWidestLine(chosen) ? candidate : chosen,
+    undefined,
+  );
+};
+
 /**
  * The lines a node's name is drawn on, at most two, each no wider than `maximumWidth`.
  *
- * A name that fits is one line. A longer name breaks at the space that leaves the two lines
- * nearest in width. A line that is still too wide, which is a single long word, is cut in the
- * middle and keeps its start and its end.
+ * A name that fits is one line. A longer name takes its balanced split. A line that is still too
+ * wide, which is a single long word, is cut in the middle and keeps its start and its end.
  */
 export const buildNodeLabelLines = (
   label: string,
@@ -32,16 +65,7 @@ export const buildNodeLabelLines = (
 ): string[] => {
   if (getWidth(label) <= maximumWidth) return [label];
 
-  const words = label.split(/\s+/).filter((word) => word !== "");
-  const splits = words
-    .slice(1)
-    .map((_, index) => [words.slice(0, index + 1).join(" "), words.slice(index + 1).join(" ")]);
-  const getWidestLine = (lines: string[]): number => Math.max(...lines.map(getWidth));
-  const balanced = splits.reduce<string[] | undefined>(
-    (chosen, candidate) =>
-      chosen === undefined || getWidestLine(candidate) < getWidestLine(chosen) ? candidate : chosen,
-    undefined,
+  return (findBalancedSplit(label, getWidth) ?? [label]).map((line) =>
+    buildMiddleCut(line, getWidth, maximumWidth),
   );
-
-  return (balanced ?? [label]).map((line) => buildMiddleCut(line, getWidth, maximumWidth));
 };

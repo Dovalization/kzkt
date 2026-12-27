@@ -1,8 +1,8 @@
 schema: kzkt/rule@1
 id: scale.autoscaler-at-max-replicas
-severity: warn
+severity: error
 introducedIn: "0.2.0"
-title: Autoscaler maxed out, still saturated
+title: Autoscaler at its maximum
 
 message: >-
   This fleet has grown to its max replicas and still cannot serve what arrives.
@@ -25,9 +25,15 @@ match:
     node:
       status: [saturated, shedding]
       atMaxReplicas: true
+      heldByStorm: false
 
 supersededBy:
+  - datastore.writes-fill-every-replica
   - solve.did-not-converge
   - solve.oscillates
   - solve.still-converging
   - solve.sync-cycle-latency-unbounded
+
+fix:
+  kind: ask
+  field: maxReplicas

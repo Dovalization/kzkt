@@ -1,11 +1,13 @@
 import { FixUnreachable, resolveFixForFinding } from "kzkt/design/fix";
 import { findBlastRadius } from "kzkt/simulation/blast-radius";
-import { solve } from "kzkt/simulation/solver";
-import { type RungSummary, summariseRung } from "kzkt/simulation/traffic-sweep";
+import { findRefusingWithoutCaches } from "kzkt/simulation/rules/empty-caches";
+import { solveWithRetryStorm } from "kzkt/simulation/solver";
+import { type RungSummary, solveRung } from "kzkt/simulation/traffic-sweep";
 
 import { components } from "./registry";
 
 import type { FixUnreachableReason } from "kzkt/design/fix";
+import type { RemainingFailure } from "kzkt/design/fix-proof";
 import type { Command } from "kzkt/design/history";
 import type { ChangeRule } from "kzkt/registry/rule";
 import type { FindingSubject, SolveInput, SolveResult } from "kzkt/simulation/output";
@@ -25,8 +27,13 @@ export interface FixAsk {
 }
 
 export type FixResolution =
-  | { kind: "command"; command: Command }
-  | { kind: "unreachable"; reason: FixUnreachableReason; subject: FindingSubject };
+  | { kind: "command"; command: Command; after: SolveResult }
+  | {
+      kind: "unreachable";
+      reason: FixUnreachableReason;
+      subject: FindingSubject;
+      remaining?: RemainingFailure;
+    };
 
 /** `baseline` is the live answer for `input`, sent so the worker solves once rather than twice. */
 export interface ImpactAsk {
@@ -40,6 +47,7 @@ export type SolveAsk =
   | { kind: "solve"; input: SolveInput }
   | { kind: "rung"; input: SolveInput; from: SolveStart }
   | { kind: "system"; input: SolveInput }
+  | { kind: "without-caches"; input: SolveInput }
   | ImpactAsk
   | FixAsk;
 
@@ -47,6 +55,7 @@ export type SolveAnswer =
   | { kind: "solve"; result: SolveResult }
   | { kind: "rung"; summary: RungSummary }
   | { kind: "system"; system: SolveResult["system"]; status: SolveResult["status"] }
+  | { kind: "without-caches"; refusing: ReadonlySet<string> }
   | { kind: "impact"; comparison: SolveComparison }
   | { kind: "fix"; resolution: FixResolution };
 
@@ -60,7 +69,7 @@ export type SolveReply = SolveAnswer & { id: number };
 /** Any other throw is a rule authoring bug, and it still fails loudly. */
 export const resolveFixAsk = (ask: FixAsk): FixResolution => {
   try {
-    const command = resolveFixForFinding(
+    const { command, after } = resolveFixForFinding(
       ask.rule,
       { subjects: ask.subjects },
       ask.input.design,
@@ -68,10 +77,13 @@ export const resolveFixAsk = (ask: FixAsk): FixResolution => {
       ask.solution,
       ask.input,
     );
-    return { kind: "command", command };
+    return { kind: "command", command, after };
   } catch (error) {
     if (error instanceof FixUnreachable) {
-      return { kind: "unreachable", reason: error.reason, subject: error.subject };
+      const { reason, subject, remaining } = error;
+      return remaining === undefined
+        ? { kind: "unreachable", reason, subject }
+        : { kind: "unreachable", reason, subject, remaining };
     }
     throw error;
   }
@@ -80,17 +92,30 @@ export const resolveFixAsk = (ask: FixAsk): FixResolution => {
 export const answer = (request: SolveRequest): SolveReply => {
   switch (request.kind) {
     case "solve":
-      return { id: request.id, kind: "solve", result: solve(request.input, { components }) };
+      return {
+        id: request.id,
+        kind: "solve",
+        result: solveWithRetryStorm(request.input, { components }),
+      };
     case "rung":
       return {
         id: request.id,
         kind: "rung",
-        summary: summariseRung(solve(request.input, { components, from: request.from })),
+        summary: solveRung(request.input, components, request.from),
       };
     case "system": {
-      const { system, status } = solve(request.input, { components });
+      const { system, status } = solveWithRetryStorm(request.input, {
+        components,
+        shouldCheckBurst: false,
+      });
       return { id: request.id, kind: "system", system, status };
     }
+    case "without-caches":
+      return {
+        id: request.id,
+        kind: "without-caches",
+        refusing: findRefusingWithoutCaches(request.input, components),
+      };
     case "impact":
       return {
         id: request.id,

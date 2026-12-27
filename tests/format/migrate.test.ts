@@ -52,11 +52,11 @@ const gapped: VersionedSchema = {
 };
 
 describe("the shipped schema", () => {
-  it("is at version 1, the first of its line, with no step yet", () => {
+  it("is at version 2, and its one step from the first of its line moves nothing", () => {
     // There is one kind, because there is one file. The line before it converts through
     // `sdc.ts`, not through this chain.
     expect(DESIGN_SCHEMA.kind).toBe("design");
-    expect(DESIGN_SCHEMA.latestSchemaVersion).toBe(1);
+    expect(DESIGN_SCHEMA.latestSchemaVersion).toBe(2);
     expect(getOldestReadableVersion(DESIGN_SCHEMA)).toBe(1);
   });
 
@@ -117,15 +117,15 @@ describe("a version this build cannot read", () => {
     // The user is someone whose colleague upgraded first, and the failure
     // they must not get is a heap of validation issues about fields this build
     // has never heard of.
-    expect(() => migrateToLatest(DESIGN_SCHEMA, { schema: "kzkt/design@2" })).toThrow(
-      "schema — this file is `kzkt/design@2`; this build understands up to `kzkt/design@1`. Upgrade `kzkt`.",
+    expect(() => migrateToLatest(DESIGN_SCHEMA, { schema: "kzkt/design@3" })).toThrow(
+      "schema — this file is `kzkt/design@3`; this build understands up to `kzkt/design@2`. Upgrade `kzkt`.",
     );
   });
 
   it("never reaches Zod, so the message stays the one about versions", () => {
     // The same file also has no `title` and no `nodes`, either of which Zod
     // would complain about first if the order were wrong.
-    expect(() => parseDesignText("schema: kzkt/design@2\n")).toThrow(/understands up to/);
+    expect(() => parseDesignText("schema: kzkt/design@3\n")).toThrow(/understands up to/);
   });
 });
 

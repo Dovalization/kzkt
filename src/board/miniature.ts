@@ -5,7 +5,7 @@ import { buildEdgeAttachments } from "./edge-attachments";
 import { buildEdgePath, isTopOrBottom } from "./edge-geometry";
 import { buildPlacedNodes } from "./layout";
 import { CARD_SIZE } from "./node-geometry";
-import { buildNodeLabelLines } from "./node-label-fit";
+import { buildMiddleCut, findBalancedSplit, getUnbrokenWidth } from "./node-label-fit";
 
 import type { EdgeAttachment } from "./edge-attachments";
 import type { Point, WorldRect } from "./projection";
@@ -25,6 +25,8 @@ export type MiniatureVariant = keyof typeof MINIATURE_CREST_RADIUS;
 
 const NAME_FONT_SIZE = 11;
 const NAME_MAX_WIDTH = 64;
+/** The most that a line takes so that one long word, as "recommendation", is not cut. */
+const NAME_WORD_MAX_WIDTH = 96;
 const NAME_LINE_HEIGHT = NAME_FONT_SIZE * 1.2;
 const NAME_GAP = 2;
 /** IBM Plex Sans at 500 averages a little over half an em, so a name's box is a bound and not a measure. */
@@ -82,6 +84,23 @@ export interface Miniature {
 }
 
 const getNameWidth = (text: string): number => text.length * NAME_FONT_SIZE * GLYPH_WIDTH_PER_EM;
+
+/**
+ * The ways to write a name, best first: whole on one line, whole on two lines, broken as the
+ * board breaks a card's name, then cut on one line. A name takes the first that finds a free
+ * place, so a way that needs more room never costs a node its name.
+ */
+const listNameForms = (name: string): string[][] => {
+  const unbrokenWidth = getUnbrokenWidth(name, getNameWidth);
+  const lineWidth = Math.max(NAME_MAX_WIDTH, Math.min(unbrokenWidth, NAME_WORD_MAX_WIDTH));
+  const split = findBalancedSplit(name, getNameWidth);
+  const wholeForms = [[name], ...(split ? [split] : [])].filter((lines) =>
+    lines.every((line) => getNameWidth(line) <= lineWidth),
+  );
+  if (getNameWidth(name) <= NAME_MAX_WIDTH) return wholeForms;
+
+  return [...wholeForms, [buildMiddleCut(name, getNameWidth, NAME_MAX_WIDTH)]];
+};
 
 /** The stub from a crest's centre to its card's port, square to the side the port is on. */
 const buildCentreLink = (centre: Point, port: Point, side: EdgeSide): Point[] =>
@@ -210,12 +229,12 @@ interface NameObstacles {
 
 /**
  * Names go top to bottom and left to right on the drawing, so the order of the nodes in the
- * file changes nothing. Each takes its first place that is clear of every crest, every name
- * already placed and every edge, else its first place that is clear of all but the edges.
- * A name with neither is left out.
+ * file changes nothing. Each way of writing a name, in turn, takes its first place that is clear
+ * of every crest, every name already placed and every edge, else its first place that is clear
+ * of all but the edges. A name with no place in any way is left out.
  */
 const placeNames = (
-  placesByCrest: { crest: MiniatureCrest; places: NamePlace[] }[],
+  placesByCrest: { crest: MiniatureCrest; forms: NamePlace[][] }[],
   obstacles: NameObstacles,
 ): MiniatureName[] => {
   const ordered = [...placesByCrest].sort(
@@ -226,7 +245,7 @@ const placeNames = (
   );
 
   return ordered
-    .reduce<NamePlace[]>((placed, { crest, places }) => {
+    .reduce<NamePlace[]>((placed, { crest, forms }) => {
       const isClearOfMarks = (place: NamePlace): boolean =>
         isInsideBox(place.rect) &&
         obstacles.crestRects.every(
@@ -235,9 +254,12 @@ const placeNames = (
         placed.every((other) => !isTouching(place.rect, other.rect));
       const isClearOfEdges = (place: NamePlace): boolean =>
         obstacles.edgeRects.every((rect) => !isTouching(place.rect, rect));
-      const chosen =
-        places.find((place) => isClearOfMarks(place) && isClearOfEdges(place)) ??
-        places.find(isClearOfMarks);
+      const [chosen] = forms.flatMap(
+        (places) =>
+          places.find((place) => isClearOfMarks(place) && isClearOfEdges(place)) ??
+          places.find(isClearOfMarks) ??
+          [],
+      );
 
       return chosen ? [...placed, chosen] : placed;
     }, [])
@@ -304,14 +326,8 @@ export const buildMiniature = (
   }));
   const placesByCrest = crests.map((crest) => ({
     crest,
-    places: buildNamePlaces(
-      crest,
-      buildNodeLabelLines(
-        getNodeDisplayName(crest.nodeId, design, components),
-        getNameWidth,
-        NAME_MAX_WIDTH,
-      ),
-      nameCrestRadius,
+    forms: listNameForms(getNodeDisplayName(crest.nodeId, design, components)).map((lines) =>
+      buildNamePlaces(crest, lines, nameCrestRadius),
     ),
   }));
 

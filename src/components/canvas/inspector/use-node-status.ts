@@ -1,19 +1,15 @@
+import { formatErrorRateOf } from "kzkt/simulation/figure-format";
 import { findErrorSources, findWaitSources } from "kzkt/simulation/figure-sources";
 import { getRefusedShare } from "kzkt/simulation/refused-share";
+import { STATUS_LABEL } from "kzkt/simulation/status-label";
 
 import { findNodeCause } from "@/board/node-cause";
-import { hasNoAnswers, isFailingBehindItsStatus } from "@/board/node-figures";
-import { formatErrorRate } from "@/shared/lib/format";
+import { hasNoAnswers } from "@/board/node-figures";
 
 import { useSolution, useSolveInput } from "../solution-provider";
 import { buildNodeReadings } from "./node-readings";
 import { buildReadingSources } from "./reading-sources";
-import {
-  describeRateLimit,
-  findClassesAboveTheirLimit,
-  formatUtilisationReading,
-  STATUS_LABEL,
-} from "./status";
+import { describeRateLimit, findClassesAboveTheirLimit, formatUtilisationReading } from "./status";
 import { useNoEndValue } from "./use-no-end-value";
 
 import type { NodeInstance } from "kzkt/design/design";
@@ -38,7 +34,7 @@ export const useNodeStatus = (
   const utilisationReading = state ? formatUtilisationReading(state.utilisation, shedAbove) : "";
   const statusReading =
     state?.status === "limited"
-      ? `${formatErrorRate(getRefusedShare(state))} refused`
+      ? `${formatErrorRateOf(state, getRefusedShare(state))} refused`
       : utilisationReading;
   // A component that states neither a rate nor a pool has no ceiling, as a third-party API.
   const hasCeiling =
@@ -77,7 +73,7 @@ export const useNodeStatus = (
       }),
     });
   const failedShare =
-    state && isFailingBehindItsStatus(state) ? formatErrorRate(state.errorRate) : undefined;
+    state?.status === "failing" ? formatErrorRateOf(state, state.errorRate) : undefined;
 
   return {
     shedAbove,
@@ -96,7 +92,7 @@ export const useNodeStatus = (
       hasNoAnswers: state !== undefined && hasNoAnswers(state),
       failedShare,
       cause,
-      neverSettlesReason: noEndValue?.unsettled === "loop" ? noEndValue.reason : undefined,
+      neverSettlesReason: state?.status === "unconverged" ? noEndValue?.reason : undefined,
     },
   };
 };

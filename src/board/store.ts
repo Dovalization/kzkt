@@ -6,6 +6,7 @@ import { type Camera, DEFAULT_CAMERA, type Point } from "@/board/projection";
 import { isSameSubject, type LinkedSubject } from "@/board/subject-links";
 
 import type { ConnectionEnds } from "@/board/interaction/connect-edge";
+import type { BoardLight } from "@/board/light";
 import type { Design, EdgeSide } from "kzkt/design/design";
 
 /**
@@ -228,6 +229,8 @@ export type Gesture =
 
 export type MoveGesture = Extract<Gesture, { kind: "move" }>;
 
+export type DeletionKind = "deleted" | "ungrouped";
+
 /**
  * What is selected, split by kind rather than a bare id set.
  */
@@ -315,6 +318,11 @@ export interface InteractionState {
    */
   framingRequest: number;
   /**
+   * The last deletion, for the word that a screen reader says. The count makes two in a row two.
+   * `ungrouped` is one of groups alone, whose nodes stay.
+   */
+  deletion: { kind: DeletionKind; count: number } | undefined;
+  /**
    * The node whose name field takes focus when the inspector shows it. A placement sets it. The
    * field clears it when it mounts, and a selection without that node clears it, so a later
    * selection of the same node does not steal focus.
@@ -401,6 +409,8 @@ export interface InteractionState {
   isAnimating: boolean;
   /** The browser draws the board on the CPU, which makes every step of saving wait for a frame. */
   isSoftwareRenderer: boolean;
+  /** Which cards and edges are lit, set by a page that starts the board node by node. */
+  light: BoardLight | undefined;
   gesture: Gesture;
   /**
    * How far a dragged node moves at a time.
@@ -441,6 +451,7 @@ export interface InteractionState {
   setCamera: (camera: Camera) => void;
   /** Ask the board to frame the whole design. See `framingRequest`. */
   requestFraming: () => void;
+  recordDeletion: (kind: DeletionKind) => void;
   /** Ask the inspector to focus this node's name field. See `nameFocusNodeId`. */
   requestNameFocus: (nodeId: string) => void;
   clearNameFocus: () => void;
@@ -478,6 +489,7 @@ export interface InteractionState {
   setUsdPerCostUnit: (rate: number | undefined) => void;
   setAnimating: (running: boolean) => void;
   setSoftwareRenderer: (isSoftware: boolean) => void;
+  setLight: (light: BoardLight | undefined) => void;
   setSelection: (selection: Selection) => void;
   /** Select the edge already there, and offer the pull's ends as a second one. */
   offerSecondEdge: (edgeId: string, ends: ConnectionEnds) => void;
@@ -565,6 +577,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
     return {
       camera,
       framingRequest: 0,
+      deletion: undefined,
       nameFocusNodeId: undefined,
       zoomRequest: { factor: 1, count: 0 },
       linked: undefined,
@@ -583,6 +596,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       // paused, and the first thing anyone does with this tool is watch it move.
       isAnimating: true,
       isSoftwareRenderer: false,
+      light: undefined,
       gesture: { kind: "idle" },
       snapStep: GRID_STEP,
       // Closed. It is a dialog over the middle of the board, so leaving it up
@@ -595,6 +609,8 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       // A kept panel stands at a point of the screen, so a move of the camera closes it.
       setCamera: (next) => set({ camera: next, kept: undefined }),
       requestFraming: () => set({ framingRequest: get().framingRequest + 1 }),
+      recordDeletion: (kind) =>
+        set({ deletion: { kind, count: (get().deletion?.count ?? 0) + 1 } }),
       requestNameFocus: (nodeId) => set({ nameFocusNodeId: nodeId }),
       clearNameFocus: () => set({ nameFocusNodeId: undefined }),
       requestZoom: (factor) => set({ zoomRequest: { factor, count: get().zoomRequest.count + 1 } }),
@@ -633,6 +649,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
         set({ usdPerCostUnit: rate !== undefined && rate < 0 ? 0 : rate }),
       setAnimating: (running) => set({ isAnimating: running }),
       setSoftwareRenderer: (isSoftware) => set({ isSoftwareRenderer: isSoftware }),
+      setLight: (light) => set({ light }),
       setSelection: (selection) =>
         set(({ nameFocusNodeId, secondEdgeOffer }) => ({
           selection,

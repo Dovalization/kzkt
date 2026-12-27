@@ -1,4 +1,4 @@
-import { solve } from "kzkt/simulation/solver";
+import { solveWithRetryStorm } from "kzkt/simulation/solver";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { EdgePanel } from "@/components/canvas/inspector/edge-panel";
@@ -93,7 +93,10 @@ const solveUnsent = () => {
     throw new Error("the scene should carry a design and a workload");
   }
   const { design, workload } = unsentScene.design;
-  return solve({ design, workload, trafficFactor: 1, registryVersion }, { components });
+  return solveWithRetryStorm(
+    { design, workload, trafficFactor: 1, registryVersion },
+    { components },
+  );
 };
 
 /** The caller serves traffic, but none of its mix takes this call: it sends nothing here. */
@@ -250,7 +253,7 @@ export const Retrying: Story = {
     await expect(carries.getByText("Sent in all").nextSibling).toHaveTextContent("2.0k rps");
 
     await userEvent.keyboard("{Escape}");
-    const wait = await openSource(canvasElement, "Wait p99", "Caller wait p99");
+    const wait = await openSource(canvasElement, "Wait p99");
     await expect(wait.getByText("Attempts, at most").nextSibling).toHaveTextContent("3");
     await expect(wait.getByText(/waits longest on this call for Orders\.$/)).toBeVisible();
   },
@@ -269,7 +272,10 @@ const solveTimingOut = () => {
     throw new Error("the scene should carry a design and a workload");
   }
   const { design, workload } = timingOutScene.design;
-  return solve({ design, workload, trafficFactor: 8, registryVersion }, { components });
+  return solveWithRetryStorm(
+    { design, workload, trafficFactor: 8, registryVersion },
+    { components },
+  );
 };
 
 /** Most calls reach the timeout before the store answers, so the cause is the timeout. */
@@ -279,7 +285,7 @@ export const TimingOut: Story = {
   play: async ({ canvasElement }) => {
     const status = await within(canvasElement).findByRole(
       "button",
-      { name: "Failing, 87% errors, timed out at 250ms" },
+      { name: "Failing, about 87% errors, timed out at 250ms" },
       AFTER_THE_SOLVE,
     );
     await expect(status).toBeVisible();
@@ -298,7 +304,10 @@ const solveBreaking = () => {
     throw new Error("the scene should carry a design and a workload");
   }
   const { design, workload } = breakingScene.design;
-  return solve({ design, workload, trafficFactor: 1, registryVersion }, { components });
+  return solveWithRetryStorm(
+    { design, workload, trafficFactor: 1, registryVersion },
+    { components },
+  );
 };
 
 /** The timeout takes the way out, so the panel of the status gives the issues after it. */

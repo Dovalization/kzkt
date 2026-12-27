@@ -113,3 +113,20 @@ describe("describeChanges, on a node's notes", () => {
     ]);
   });
 });
+
+describe("a change of what is switched off", () => {
+  it("is named by the rule's title, at its place", () => {
+    const after = {
+      ...MEASURED,
+      ignore: [{ rule: "cache.is-the-store" }, { rule: "capacity.at-limit", at: "api" }],
+    };
+
+    expect(describeChanges(diffDesigns(MEASURED, after), MEASURED, after, COMPONENTS, [])).toEqual([
+      "ignored Cache used as the only store",
+      "ignored Node at its limit for Orders",
+    ]);
+    expect(
+      describeChanges(diffDesigns(after, MEASURED), after, MEASURED, COMPONENTS, []),
+    ).toContain("stopped ignoring Cache used as the only store");
+  });
+});

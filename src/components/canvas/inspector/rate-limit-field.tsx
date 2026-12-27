@@ -17,6 +17,9 @@ import { LineInput, SettingLine } from "./setting-line";
 import type { ChosenSource, FigureSource } from "./figure-source";
 import type { NodeInstance } from "kzkt/design/design";
 
+/** The input of the rate limit that the inspector shows. */
+export const RATE_LIMIT_FIELD = "[data-node-field=rateLimitRps]";
+
 type RateLimit = NonNullable<NodeInstance["rateLimitRps"]>;
 
 const HELP =

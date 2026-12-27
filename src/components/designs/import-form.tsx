@@ -31,9 +31,12 @@ import { buildImportedDesign } from "./starting-design";
 import { readTakenNames } from "./taken-names";
 
 import type { ImportSource } from "@/components/designs/detect-import-source";
+import type { ImportWay } from "@/components/designs/import-drop-area";
 import type { ImportedDesign } from "@/components/designs/import-preview";
+import type { ImportFileRead } from "@/components/designs/read-import-file";
 import type { AppError } from "@/shared/errors/app-error";
 import type { LocalStore } from "@/workspace/local-store";
+import type { FileSlip } from "kzkt/design/format/slips";
 import type { ImportResult } from "kzkt/design/import-result";
 
 interface SourceConfig {
@@ -119,7 +122,7 @@ const SOURCES: Record<ImportSource, SourceConfig> = {
         import("kzkt/design/format/text"),
         import("kzkt/design/format/document"),
       ]);
-      const { document } = parseDesignText(designText);
+      const { document, slips } = parseDesignText(designText);
       const design = fromDesignDocument(document);
       const workload = toWorkload(document);
       const imported: ImportResult = { design, skipped: [], serviceTimes: [], untimed: [] };
@@ -127,9 +130,18 @@ const SOURCES: Record<ImportSource, SourceConfig> = {
       // laid out the way an import is, rather than opening as one row.
       const placed = Object.keys(design.layout ?? {}).length > 0 ? imported : laidOut(imported);
 
-      return workload === undefined ? placed : { ...placed, workload };
+      return { ...placed, slips, ...(workload === undefined ? {} : { workload }) };
     },
   },
+};
+
+/** Why a chosen file gave nothing. Text that was read and is empty says so. */
+const formatFileFault = (name: string, kind: ImportFileRead["kind"]): string => {
+  if (kind === "unreadable") return `${name} could not be read. Choose it again.`;
+  if (kind === "damaged-gzip") {
+    return `${name} starts like a gzip file and does not decompress. Unzip it, then choose it again.`;
+  }
+  return `${name} is empty.`;
 };
 
 interface ImportProblemProps {
@@ -181,6 +193,11 @@ export interface ImportHome {
  */
 const PREVIEW_DEBOUNCE_MS = 300;
 
+/** The control that had the focus went with the step before, and the next Tab goes on from here. */
+const takeLostFocus = (heading: HTMLElement | null): void => {
+  if (document.activeElement === document.body) heading?.focus({ preventScroll: true });
+};
+
 export function ImportForm({ home }: ImportFormProps) {
   const router = useRouter();
   const [given, setGiven] = useState<Given>(NOTHING_GIVEN);
@@ -198,6 +215,7 @@ export function ImportForm({ home }: ImportFormProps) {
     result: ImportedDesign | null;
     error?: AppError;
   } | null>(null);
+  const [focusedWay, setFocusedWay] = useState<ImportWay>();
   const [fileFault, setFileFault] = useState<string>();
   const [createError, setCreateError] = useState<AppError>();
   const [isPending, startTransition] = useTransition();
@@ -256,26 +274,26 @@ export function ImportForm({ home }: ImportFormProps) {
     (file: File): void => {
       clearFaults();
       setGiven({ kind: "file", name: file.name });
-      void readImportFile(file).then(
-        (fileText) => {
-          if (fileText.trim() === "") {
-            setFileFault(`${file.name} is empty.`);
-            setGiven(NOTHING_GIVEN);
-            return;
-          }
-          setGiven({ kind: "file", name: file.name, text: fileText });
-        },
-        () => {
-          setFileFault(
-            `${file.name} starts like a gzip file and does not decompress. Unzip it, then choose it again.`,
-          );
-          setGiven(NOTHING_GIVEN);
-        },
-      );
+      void readImportFile(file).then((outcome) => {
+        if (outcome.kind === "text" && outcome.text.trim() !== "") {
+          setGiven({ kind: "file", name: file.name, text: outcome.text });
+          return;
+        }
+        setFileFault(formatFileFault(file.name, outcome.kind));
+        setGiven(NOTHING_GIVEN);
+      });
     },
     [clearFaults],
   );
-  const isFileOver = useFileOverPage(handleFile);
+  const handleFolder = useCallback(
+    (name: string): void => {
+      clearFaults();
+      setFileFault(`${name} is a folder. Choose the files in it.`);
+      setGiven(NOTHING_GIVEN);
+    },
+    [clearFaults],
+  );
+  const isFileOver = useFileOverPage(handleFile, handleFolder);
 
   const handlePasteText = (): void => {
     clearFaults();
@@ -284,14 +302,30 @@ export function ImportForm({ home }: ImportFormProps) {
   const handlePastedText = (pasted: string): void => {
     setGiven({ kind: "paste", text: pasted });
   };
-  const handleReset = (): void => {
+  const handleReset = (nextFocusedWay: ImportWay): void => {
     clearFaults();
+    setFocusedWay(nextFocusedWay);
     setGiven(NOTHING_GIVEN);
+  };
+  const handleBack = (): void => {
+    handleReset("paste");
+  };
+  const handleCancel = (): void => {
+    handleReset("file");
   };
 
   const anotherFileRef = useRef<HTMLInputElement>(null);
   const handleChooseAnother = (): void => {
     anotherFileRef.current?.click();
+  };
+
+  /** Writes the repair into the text itself, so the preview and the design come from one file. */
+  const handleSlipRepair = (slip: FileSlip, written: string): void => {
+    void import("kzkt/design/format/slips").then(({ withNearestName }) => {
+      const repaired = withNearestName(text, { ...slip, nearestName: written });
+      if (given.kind === "file") setGiven({ ...given, text: repaired });
+      if (given.kind === "paste") handlePastedText(repaired);
+    });
   };
 
   /** Only ever the read that matches what was given last. */
@@ -364,7 +398,13 @@ export function ImportForm({ home }: ImportFormProps) {
         <header className="flex items-center gap-3 border-b border-border px-4 py-3">
           <KindIcon aria-hidden className="size-5 shrink-0" />
           <span className="flex min-w-0 flex-col">
-            <h2 className="truncate text-base font-semibold">{fileName}</h2>
+            <h2
+              ref={takeLostFocus}
+              tabIndex={-1}
+              className="truncate text-base font-semibold outline-none"
+            >
+              {fileName}
+            </h2>
             <span className="text-xs text-muted-foreground-subtle">{name}</span>
           </span>
           <FileInput inputRef={anotherFileRef} onFileChosen={handleFile} />
@@ -372,7 +412,7 @@ export function ImportForm({ home }: ImportFormProps) {
             Choose another
           </Button>
         </header>
-        <ImportPreview preview={preview} />
+        <ImportPreview preview={preview} onSlipRepair={handleSlipRepair} />
         {createError && (
           <div className="border-t border-border p-3">
             <FailureMessage
@@ -384,7 +424,7 @@ export function ImportForm({ home }: ImportFormProps) {
         )}
         <footer className="flex flex-wrap items-center justify-end gap-3 border-t border-border px-4 py-3">
           <ImportCounts preview={preview} />
-          <Button variant="outline" onClick={handleReset}>
+          <Button variant="outline" onClick={handleCancel}>
             Cancel
           </Button>
           <Button isPending={isPending} pendingLabel="Opening…" onClick={onConfirm}>
@@ -410,7 +450,7 @@ export function ImportForm({ home }: ImportFormProps) {
         <PasteArea
           text={given.text}
           onTextChange={handlePastedText}
-          onBack={handleReset}
+          onBack={handleBack}
           problem={problem}
         />
       )}
@@ -420,6 +460,7 @@ export function ImportForm({ home }: ImportFormProps) {
           onFileChosen={handleFile}
           onPasteText={handlePasteText}
           problem={problem}
+          focusedWay={focusedWay}
         />
       )}
       <ImportKindCards isFaded={isFileOver} readingKind={readingKind} />

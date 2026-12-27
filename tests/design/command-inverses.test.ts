@@ -106,6 +106,29 @@ describe("every command's inverse round-trips", () => {
     { op: "setDescription", description: "" },
   );
 
+  itRoundTrips("setIgnore", design(), {
+    op: "setIgnore",
+    rule: "call.without-timeout",
+    at: "api-db",
+    isIgnored: true,
+  });
+  itRoundTrips(
+    "setIgnore that takes the list out",
+    { ...design(), ignore: [{ rule: "cache.is-the-store" }] },
+    { op: "setIgnore", rule: "cache.is-the-store", isIgnored: false },
+  );
+  itRoundTrips(
+    "setIgnore that takes the places of a rule under the whole design",
+    {
+      ...design(),
+      ignore: [
+        { rule: "cache.is-the-store", at: "api" },
+        { rule: "cache.is-the-store", at: "db" },
+      ],
+    },
+    { op: "setIgnore", rule: "cache.is-the-store", isIgnored: true },
+  );
+
   // The inverse restores the OLD title, so a rename that only changes case or
   // whitespace still has to come back exactly -- `toStrictEqual` on the whole
   // design is what catches a trim leaking into the value being restored.
@@ -508,6 +531,26 @@ describe("every command's inverse round-trips", () => {
     edgeId: "api-db",
   });
 
+  it.each([
+    [{ label: "" }, { op: "setNodeLabel", nodeId: "api", label: "Orders" }],
+    [{ label: " " }, { op: "unsetNodeLabel", nodeId: "api" }],
+    [{ notes: "" }, { op: "setNodeNotes", nodeId: "api", notes: "The front door" }],
+    [{ notes: "" }, { op: "unsetNodeNotes", nodeId: "api" }],
+    [{ owners: [] }, { op: "setNodeOwners", nodeId: "api", owners: ["Payments"] }],
+    [{ owners: [""] }, { op: "unsetNodeOwners", nodeId: "api" }],
+  ] satisfies [Partial<NodeInstance>, Command][])(
+    "clears a field that the file held empty, %o",
+    (empty, command) => {
+      const start = design();
+      const nodes = start.nodes.map((each) => (each.id === "api" ? { ...each, ...empty } : each));
+      const forward = applyCommand({ ...start, nodes }, command);
+
+      const [field = ""] = Object.keys(empty);
+      const undone = applyCommand(forward.design, forward.inverse).design;
+      expect(undone.nodes.find(({ id }) => id === "api")).not.toHaveProperty(field);
+    },
+  );
+
   // Its own inverse, which is what makes applying it twice a no-op.
   itRoundTrips("reverseEdge", design(), { op: "reverseEdge", edgeId: "api-db" });
 
@@ -657,6 +700,7 @@ describe("coverage", () => {
       reverseEdge: true,
       setTitle: true,
       setDescription: true,
+      setIgnore: true,
       batch: true,
     };
 

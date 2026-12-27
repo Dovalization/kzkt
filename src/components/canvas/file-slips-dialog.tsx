@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/select";
 
 import { components } from "./registry";
-import { buildSlipRepair, formatSlipLine, getSlipPlace } from "./slip-repair";
+import { buildSlipRepair, formatSlipLine, getSlipPlace, isDroppedOnSave } from "./slip-repair";
 
 import type { DesignStore, DesignStoreState } from "@/design/store";
 import type { FileSlip } from "kzkt/design/format/slips";
@@ -40,6 +40,11 @@ interface SlipRowProps extends Pick<FileSlipsDialogProps, "onRepair" | "onEntryC
   board: Pick<DesignStoreState, "design" | "workload">;
 }
 
+interface EntrySelectProps extends Pick<SlipRowProps, "slip" | "board" | "onEntryChange"> {
+  /** Names the request class for a screen reader. */
+  place: string;
+}
+
 /** What a design file says and nothing reads, one row for each, with what puts it right. */
 export function FileSlipsDialog({
   slips,
@@ -52,7 +57,7 @@ export function FileSlipsDialog({
   const workload = useStore(store, (state) => state.workload);
   const board = { design, workload };
   const rows = slips.map((slip) => ({ key: slip.keyPath.join("/"), slip }));
-  const hasUnreadKey = slips.some(({ kind }) => kind === "unread-key");
+  const hasUnreadKey = slips.some(isDroppedOnSave);
   const handleOpenChange = (isOpen: boolean) => {
     if (!isOpen) onClose();
   };
@@ -89,7 +94,8 @@ export function FileSlipsDialog({
   );
 }
 
-function SlipRow({ slip, board, onRepair, onEntryChange }: SlipRowProps) {
+/** One slip with what puts it right. The import preview lists the slips of a file with it too. */
+export function SlipRow({ slip, board, onRepair, onEntryChange }: SlipRowProps) {
   const place = getSlipPlace(slip, board);
   const { nearestName } = slip;
   const canRepair = buildSlipRepair(slip, board) !== undefined;
@@ -121,12 +127,7 @@ function SlipRow({ slip, board, onRepair, onEntryChange }: SlipRowProps) {
   );
 }
 
-function EntrySelect({
-  slip,
-  board,
-  place,
-  onEntryChange,
-}: Pick<SlipRowProps, "slip" | "board" | "onEntryChange"> & { place: string }) {
+export function EntrySelect({ slip, board, place, onEntryChange }: EntrySelectProps) {
   const names = Object.fromEntries(
     board.design.nodes.map(({ id }) => [id, getNodeDisplayName(id, board.design, components)]),
   );

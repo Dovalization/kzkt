@@ -1,6 +1,7 @@
 # Checks each design in this repository on each push to main and each pull request.
 # A pull request that makes a design worse fails here, and each finding is an
-# annotation on the changed file.
+# annotation on the changed file. On a pull request, one comment says what the
+# change does to each design.
 #
 # The CLI is one file from a GitHub Release of KZKT, and it needs Node and nothing
 # else: no package registry, no account and no network after the download.
@@ -11,16 +12,17 @@ on:
     branches: [main]
   pull_request:
 
+env:
+  # A pinned release, so that a new rule cannot fail a pull request that changed
+  # nothing. Change it in its own pull request, and read the changelog first.
+  KZKT_VERSION: v0.3.0
+
 jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
-    env:
-      # A pinned release, so that a new rule cannot fail a pull request that changed
-      # nothing. Change it in its own pull request, and read the changelog first.
-      KZKT_VERSION: v0.3.0
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -42,3 +44,45 @@ jobs:
 
       - name: kzkt fmt --check
         run: node "$RUNNER_TEMP/kzkt.mjs" fmt --check
+
+  # Says on the pull request what the change does to each design. It gates nothing:
+  # `check` does that. It is a job of its own, so that no other job can write.
+  comment:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          # `kzkt diff` compares with the base branch, so the history has to be here.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 24
+
+      - name: Download kzkt
+        run: >-
+          curl --fail --silent --show-error --location
+          --output "$RUNNER_TEMP/kzkt.mjs"
+          "https://github.com/Dovalization/kzkt/releases/download/$KZKT_VERSION/kzkt.mjs"
+
+      - name: kzkt diff
+        run: |
+          git worktree add "$RUNNER_TEMP/base" "origin/$GITHUB_BASE_REF"
+          node "$RUNNER_TEMP/kzkt.mjs" diff "$RUNNER_TEMP/base" --format markdown > "$RUNNER_TEMP/diff.md"
+
+      # `--edit-last`, so that many pushes leave one comment. A pull request from a
+      # fork gets a token that cannot write, so this step is allowed to fail.
+      - name: Comment what changed
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh pr comment "$NUMBER" --body-file "$RUNNER_TEMP/diff.md" --edit-last \
+            || gh pr comment "$NUMBER" --body-file "$RUNNER_TEMP/diff.md"

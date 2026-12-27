@@ -1,5 +1,6 @@
 import { applyCommand } from "kzkt/design/commands";
 import { FixUnreachable, resolveFixForFinding } from "kzkt/design/fix";
+import { findMessageLoss } from "kzkt/design/fix-proof";
 import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import {
   buildComponentRegistry,
@@ -8,7 +9,7 @@ import {
 } from "kzkt/registry/loader";
 import { hasChangeFix } from "kzkt/registry/rule";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
-import { evaluateRules } from "kzkt/simulation/rules/findings-pipeline";
+import { collectFindings, evaluateRules } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
@@ -25,7 +26,7 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
 
 const COMPONENTS = buildComponentRegistry();
 const RULES = buildRuleRegistry();
-const BREAKER = { errorRateThreshold: 0.5, openMs: 5000 };
+const BREAKER = { openMs: 5000 };
 
 const ruleFor = (ruleId: string) => {
   const rule = RULES.find((candidate) => candidate.id === ruleId);
@@ -78,7 +79,8 @@ const findingOf = (ruleId: string, loaded: Loaded) => {
 const resolveOn = (ruleId: string, loaded: Loaded): Command => {
   const { finding, input, solution } = findingOf(ruleId, loaded);
   if (!finding) throw new Error(`fixture: expected ${ruleId} to fire`);
-  return resolveFixForFinding(ruleFor(ruleId), finding, loaded.design, COMPONENTS, solution, input);
+  return resolveFixForFinding(ruleFor(ruleId), finding, loaded.design, COMPONENTS, solution, input)
+    .command;
 };
 
 const findingAfter = (ruleId: string, loaded: Loaded, command: Command): Finding | undefined =>
@@ -182,8 +184,15 @@ describe("why no size clears it", () => {
     );
     const workload = { ...buildDefaultWorkload("client"), rps: 12_000 };
 
-    expect(reasonFor("retry.storm", { design, trafficFactor: 1, workload }).reason).toBe(
-      "failsWithCapacity",
+    const loaded = { design, trafficFactor: 1, workload };
+    const { finding, input, solution } = findingOf("retry.storm", loaded);
+    if (!finding) throw new Error("fixture: expected retry.storm to fire");
+    const stated = ruleFor("retry.storm");
+    // Without the budget, which holds here: this is what the replica search says by itself.
+    const rule = { ...stated, fix: { ...stated.fix, retryBudgetFirst: false } };
+
+    expect(() => resolveFixForFinding(rule, finding, design, COMPONENTS, solution, input)).toThrow(
+      expect.objectContaining({ reason: "failsWithCapacity" }) as Error,
     );
   });
 });
@@ -307,8 +316,8 @@ describe("how far a search looks", () => {
   });
 });
 
-describe("a wait with no timeout on a target that is full", () => {
-  const RULE_ID = "sync.without-timeout-into-saturated";
+describe("a node at its limit", () => {
+  const RULE_ID = "capacity.at-limit";
   const solveAfter = (loaded: Loaded) => {
     const { design } = applyCommand(loaded.design, resolveOn(RULE_ID, loaded));
     return findingOf(RULE_ID, { ...loaded, design });
@@ -355,7 +364,8 @@ describe("a wait with no timeout on a target that is full", () => {
     const loaded: Loaded = {
       design: {
         ...starter,
-        edges: starter.edges.map((each) =>
+        // With no timeout, so that the wait on a full target has no limit.
+        edges: starter.edges.map(({ timeoutMs, ...each }) =>
           each.id === "edge-feed" ? { ...each, fanout: 5 } : each,
         ),
       },
@@ -366,5 +376,242 @@ describe("a wait with no timeout on a target that is full", () => {
 
     expect(finding?.subjects.length).toBeGreaterThan(1);
     expect(findingAfter(RULE_ID, loaded, resolveOn(RULE_ID, loaded))).toBeUndefined();
+  });
+});
+
+describe("a store that sheds", () => {
+  const AT_LIMIT = "capacity.at-limit";
+  const STORE = { subjects: [{ kind: "node" as const, id: "db" }] };
+  const readsAndWrites = (rps: number, writeShare: number): WorkloadInput => ({
+    rps,
+    requestClasses: [
+      {
+        id: "reads",
+        label: "Reads",
+        entryNodeId: "client",
+        kind: "read",
+        traffic: { share: 1 - writeShare },
+      },
+      {
+        id: "writes",
+        label: "Writes",
+        entryNodeId: "client",
+        kind: "write",
+        traffic: { share: writeShare },
+      },
+    ],
+  });
+  const solveOf = (loaded: Loaded) => {
+    const input: SolveInput = {
+      design: loaded.design,
+      workload: loaded.workload ?? buildDefaultWorkload("client"),
+      registryVersion: "test",
+      trafficFactor: loaded.trafficFactor,
+    };
+    return { input, solution: solve(input, { components: COMPONENTS }) };
+  };
+  const resolveForStore = (loaded: Loaded): Command => {
+    const { input, solution } = solveOf(loaded);
+    return resolveFixForFinding(
+      ruleFor(AT_LIMIT),
+      STORE,
+      loaded.design,
+      COMPONENTS,
+      solution,
+      input,
+    ).command;
+  };
+  const storeAfter = (loaded: Loaded, command: Command) => {
+    const { solution } = solveOf({
+      ...loaded,
+      design: applyCommand(loaded.design, command).design,
+    });
+    return solution.nodes.db;
+  };
+  const reasonForStore = (loaded: Loaded) => {
+    try {
+      resolveForStore(loaded);
+    } catch (error) {
+      if (error instanceof FixUnreachable) return error.reason;
+      throw error;
+    }
+    throw new Error("fixture: expected no fix within reach");
+  };
+
+  it("gets the size that clears it behind a cache with no hits, though it shows the same utilisation at 2 and 4", () => {
+    const loaded: Loaded = {
+      design: designOf(
+        [
+          node("api", "app-server", { replicas: 10 }),
+          node("cache", "cache", { replicas: 2, params: { hitRate: 0 } }),
+          node("db", "sql-store"),
+        ],
+        [
+          edge("client", "api", { timeoutMs: 2000 }),
+          edge("api", "cache", { timeoutMs: 500 }),
+          edge("cache", "db", { timeoutMs: 400 }),
+        ],
+      ),
+      trafficFactor: 1,
+      workload: readsAndWrites(20_000, 0),
+    };
+
+    const command = resolveForStore(loaded);
+
+    expect(command).toEqual({ op: "setReplicas", nodeId: "db", replicas: 6 });
+    expect(storeAfter(loaded, command)?.loadStatus).toBe("healthy");
+  });
+
+  it("gets the size that clears it where reads and writes come on two calls", () => {
+    const loaded: Loaded = {
+      design: designOf(
+        [node("api", "app-server", { replicas: 3 }), node("db", "sql-store", { replicas: 2 })],
+        [
+          edge("client", "api", { timeoutMs: 2000 }),
+          { ...edge("api", "db", { timeoutMs: 800, carries: ["reads"] }), id: "api-db-reads" },
+          { ...edge("api", "db", { timeoutMs: 800, carries: ["writes"] }), id: "api-db-writes" },
+        ],
+      ),
+      trafficFactor: 16,
+      workload: readsAndWrites(500, 0.2),
+    };
+
+    expect(solveOf(loaded).solution.nodes.db?.loadStatus).toBe("shedding");
+    expect(resolveForStore(loaded)).toEqual({ op: "setReplicas", nodeId: "db", replicas: 16 });
+  });
+
+  const writeHeavy: Loaded = {
+    design: designOf(
+      [node("api", "app-server", { replicas: 4 }), node("db", "sql-store", { replicas: 4 })],
+      [edge("client", "api", { timeoutMs: 3000 }), edge("api", "db", { timeoutMs: 1000 })],
+    ),
+    trafficFactor: 1,
+    workload: readsAndWrites(6000, 0.9),
+  };
+
+  it("is out of reach where it sheds and each copy takes each write", () => {
+    expect(solveOf(writeHeavy).solution.nodes.db?.loadStatus).toBe("shedding");
+    expect(reasonForStore(writeHeavy)).toBe("beyondCapacity");
+  });
+});
+
+describe("a fix that sets a count proves itself", () => {
+  const FIXED_FLEET = "scale.fixed-fleet-saturated";
+  const remainingFor = (ruleId: string, loaded: Loaded) => {
+    try {
+      resolveOn(ruleId, loaded);
+    } catch (error) {
+      if (error instanceof FixUnreachable) return { reason: error.reason, ...error.remaining };
+      throw error;
+    }
+    throw new Error("fixture: expected no fix within reach");
+  };
+
+  it("offers no replicas for a fleet that waits on a full store, and names the store", () => {
+    const loaded: Loaded = {
+      design: designOf(
+        [node("api", "app-server", { replicas: 8 }), node("db", "sql-store", { replicas: 2 })],
+        [edge("client", "api"), edge("api", "db", { timeoutMs: 500 })],
+      ),
+      trafficFactor: 4,
+      workload: { ...buildDefaultWorkload("client"), rps: 9000 },
+    };
+
+    expect(remainingFor(FIXED_FLEET, loaded)).toMatchObject({
+      reason: "stillFails",
+      subject: { kind: "node", id: "db" },
+      of: "requests",
+    });
+  });
+
+  it("keeps a fix that clears the requests and delivers more messages, and names where more are lost", () => {
+    const scenario = buildScenarioRegistry().get("timeline.fan-out");
+    if (!scenario) throw new Error("the corpus should carry `timeline.fan-out`");
+    const design = buildScenarioStarterDesign(scenario);
+    const input: SolveInput = {
+      design,
+      workload: scenario.workload,
+      registryVersion: "test",
+      trafficFactor: 4,
+    };
+    const solution = solve(input, { components: COMPONENTS });
+    const context = buildRuleContext(design, solution, COMPONENTS, scenario.workload, 4);
+    // The issue as the panel lists it, which names the fleet that takes the requests.
+    const finding = collectFindings(RULES, context).find((each) => each.ruleId === FIXED_FLEET);
+    if (!finding) throw new Error(`fixture: expected ${FIXED_FLEET} to fire`);
+
+    const { command, after } = resolveFixForFinding(
+      ruleFor(FIXED_FLEET),
+      finding,
+      design,
+      COMPONENTS,
+      solution,
+      input,
+    );
+    const { design: candidate } = applyCommand(design, command);
+
+    // 28.8% of the requests fail before and 0.1% after. 16.7% of the messages are lost before
+    // and 26.3% after, of more messages: 57k delivered a second before and 71k after.
+    expect(after.system.errorRate).toBeLessThan(0.01);
+    const loss = findMessageLoss({ design, solution }, { design: candidate, solution: after });
+    expect(loss?.nodeId).toBe("delivery");
+    expect(loss?.beforeShare).toBeCloseTo(0.167, 2);
+    expect(loss?.share).toBeCloseTo(0.263, 2);
+  });
+
+  it("names the call that times out where that is where the requests fail", () => {
+    const loaded: Loaded = {
+      design: designOf(
+        [node("api", "app-server", { replicas: 6 }), node("db", "sql-store", { replicas: 2 })],
+        [
+          edge("client", "api", { timeoutMs: 3000 }),
+          edge("api", "db", { timeoutMs: 12, circuitBreaker: { openMs: 5000 } }),
+        ],
+      ),
+      trafficFactor: 1,
+      workload: { ...buildDefaultWorkload("client"), rps: 7000 },
+    };
+
+    expect(remainingFor(RULE, loaded)).toMatchObject({
+      reason: "stillFails",
+      subject: { kind: "edge", id: "api-db" },
+    });
+  });
+
+  it("keeps a size that halves the failures", () => {
+    const loaded: Loaded = {
+      design: designOf(
+        [node("api", "app-server", { replicas: 2 })],
+        [edge("client", "api", { timeoutMs: 2000 })],
+      ),
+      trafficFactor: 1,
+      workload: { ...buildDefaultWorkload("client"), rps: 8000 },
+    };
+    const { finding, input, solution } = findingOf(FIXED_FLEET, loaded);
+    if (!finding) throw new Error(`fixture: expected ${FIXED_FLEET} to fire`);
+
+    const { command, after } = resolveFixForFinding(
+      ruleFor(FIXED_FLEET),
+      finding,
+      loaded.design,
+      COMPONENTS,
+      solution,
+      input,
+    );
+
+    expect(command).toMatchObject({ op: "setReplicas", nodeId: "api" });
+    expect(after.system.errorRate).toBeLessThan(solution.system.errorRate / 2);
+  });
+
+  it("keeps the headroom of a node that was not failing, where the design fails elsewhere", () => {
+    const scenario = buildScenarioRegistry().get("region.split");
+    if (!scenario) throw new Error("the corpus should carry `region.split`");
+    const loaded: Loaded = {
+      design: buildScenarioStarterDesign(scenario),
+      trafficFactor: 8,
+      workload: scenario.workload,
+    };
+
+    expect(resolveOn("scale.little-capacity-left", loaded)).toMatchObject({ op: "setReplicas" });
   });
 });

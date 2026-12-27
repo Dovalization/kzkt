@@ -35,7 +35,7 @@ const PLACE = (
 
 export const WithAFix: Story = {
   args: {
-    severity: "error",
+    severity: "warn",
     title: "Retries with no timeout",
     message:
       "This edge retries and has no timeout, so each attempt can wait as long as the slowest response takes.",
@@ -62,8 +62,8 @@ export const WithAFix: Story = {
 export const WarningWithNoFix: Story = {
   args: {
     severity: "warn",
-    title: "Thread pool full, utilisation low",
-    message: "Every thread waits on a call, so it refuses requests while it still has capacity.",
+    title: "Thread pool full",
+    message: "Every thread is busy or waits on a call, so the node refuses new requests.",
     place: <span className="underline decoration-dotted underline-offset-4">Checkout API</span>,
     meaning: "Its utilisation looks low, so it does not look like the node to fix.",
     howToFix: "Read the node it waits on. Give that node room first, then add threads here.",

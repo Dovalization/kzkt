@@ -7,8 +7,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { useIsCut } from "@/components/ui/use-is-cut";
 
 import { useDesign } from "./design-provider";
+import { findShownFocus } from "./find-shown-focus";
 import { LegendPopover } from "./legend-popover";
-import { TitleAndLocationDialog, useOpenOnFirstLoad } from "./title-and-location-dialog";
+import { TitleAndLocationDialog } from "./title-and-location-dialog";
 
 import type { ReactNode } from "react";
 
@@ -127,10 +128,11 @@ const useClearOfControls = (band: RefObject<HTMLDivElement | null>): TitleBand =
  */
 function DocumentTitle({ title }: { title: string }) {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const openerRef = useRef<HTMLElement | null>(null);
   const openDialog = useCallback(() => {
+    openerRef.current = findShownFocus();
     setIsDialogOpen(true);
   }, []);
-  useOpenOnFirstLoad(openDialog);
   const band = useRef<HTMLDivElement>(null);
   const [titleRef, isTitleCut] = useIsCut<HTMLSpanElement>(title);
   const { inset, hasRoom } = useClearOfControls(band);
@@ -182,7 +184,12 @@ function DocumentTitle({ title }: { title: string }) {
           </TooltipContent>
         </Tooltip>
       </h1>
-      <TitleAndLocationDialog title={title} isOpen={isDialogOpen} onOpenChange={setIsDialogOpen} />
+      <TitleAndLocationDialog
+        title={title}
+        isOpen={isDialogOpen}
+        onOpenChange={setIsDialogOpen}
+        openerRef={openerRef}
+      />
     </div>
   );
 }

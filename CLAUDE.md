@@ -15,9 +15,10 @@ read like a tool for a team that runs something, not a study aid.
 
 **It sizes to the accuracy of the numbers it is given.** On registry defaults it reasons —
 ratios, orderings, what gives way first. Supply measured figures and the same arithmetic
-sizes, at single-digit percent error. `provenance` on a node's params says which figures rest
-on measured data, so the claim is per figure. `docs/reference/MODEL.md` §10.4 says which
-figures the single-digit error holds for today, and which it does not (ADR-006).
+sizes. For some figures the error is a single-digit percent. For others it is much larger, in
+both directions: `docs/reference/MODEL.md` §10.2 gives the largest known error of each figure,
+and §10.4 says where the single digit holds (ADR-006). `provenance` on a node's params says
+which figures rest on measured data, so the claim is per figure.
 
 Congestion is Kingman on Erlang-C, and `docs/reference/MODEL.md` §2 is canonical for it. At a
 utilisation from 0.5 to 0.95, the old M/M/1 factor gave a p99 100% to 1,900% high, and this one

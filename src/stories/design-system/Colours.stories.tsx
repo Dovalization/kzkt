@@ -113,11 +113,14 @@ const BADGE_LEVELS: readonly BadgeLevel[] = ["down", "lost", "refused", "waiting
 const STATUS_MEANING: Record<keyof typeof STATUS_COLOUR, string> = {
   idle: "nothing arriving",
   healthy: "keeping up",
-  queueing: "pool full, requests refused",
+  queueing: "thread pool full, requests refused",
   limited: "at its rate limit, requests refused",
   shedding: "requests refused",
   saturated: "requests lost",
   down: "not a worse busy",
+  failing: "requests lost below it",
+  unconverged: "no end value",
+  "retry-storm": "retries hold it full",
 };
 
 export const Tokens: Story = {
@@ -169,7 +172,7 @@ export const Tokens: Story = {
 
       <Section
         title="Severity, and it is a subset"
-        hint="A finding's level takes three rungs off the status ramp rather than a palette of its own — so an amber node and an amber finding are one colour. The glyph separates them, not the hue."
+        hint="An issue's level takes three rungs off the status ramp rather than a palette of its own — so an amber node and an amber finding are one colour. The glyph separates them, not the hue."
       >
         {SEVERITIES.map((severity) => (
           <ToneSwatch key={severity} tone={SEVERITY_COLOUR[severity]} name={severity} />

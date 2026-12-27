@@ -4,31 +4,39 @@ severity: error
 title: Retry storm
 
 message: >-
-  Retries pile load onto a node that is already saturated, so it fails
-  more and draws more retries.
+  Retries pile load onto a node that is full, so it refuses more calls and
+  draws more retries.
 
 meaning: >-
-  A refused call comes back as one more call to the same full node. This edge
-  already sends more than 1.5 calls for each one that it needs.
+  The usual changes in traffic are enough to start this, and it can last, so
+  the figures show that state.
 
 howToFix: >-
-  Add replicas to the target, so that it stops refusing calls. Set a Retry
-  budget too, because it limits the load that retries can add. A tight timeout
-  makes a storm worse, because more calls fail.
+  Add replicas to the target, so that it stops refusing calls. Or let fewer
+  calls be tried again, with a Retry budget. A timeout shorter than the slow
+  responses makes the storm worse, because more calls fail.
 
-# Amplification is attempted over base, so anything above 1 is retry traffic.
-# 1.5 sits past "a little" while still catching real multiplication well before
-# it reaches the attempt budget's ceiling. Living here rather than in the solver
-# is the point: it is a judgement about what counts as a storm, and judgements
-# belong where they can be argued with.
+# Two ways to be in a storm. The first is a storm the figures already show:
+# amplification is attempted over base, so anything above 1 is retry traffic,
+# and 1.5 sits past "a little" while still catching real multiplication well
+# before it reaches the attempt budget's ceiling. The second is a storm that
+# the calm figures do not show, which the solve finds from both starts. With 2
+# attempts, amplification passes 1.5 only when more than half of the tries
+# fail, so the first misses some of the second.
 match:
-  kind: edge
-  where:
-    edge:
-      amplification: { gt: 1.5 }
-      to:
-        node:
-          status: saturated
+  kind: any
+  of:
+    - kind: edge
+      where:
+        edge:
+          amplification: { gt: 1.5 }
+          to:
+            node:
+              status: saturated
+    - kind: edge
+      where:
+        edge:
+          retryStorm: storm
 
 supersededBy:
   - solve.did-not-converge
@@ -40,3 +48,4 @@ fix:
   kind: change
   field: to.replicas
   valueFrom: { kind: scaleOutSearch }
+  retryBudgetFirst: true

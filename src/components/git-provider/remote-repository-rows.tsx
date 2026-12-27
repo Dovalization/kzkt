@@ -5,14 +5,11 @@ import { useEffect, useState } from "react";
 import { sceneHref } from "@/app/scenes";
 import { GitProviderMark } from "@/components/ui/git-provider-mark";
 import { List, ListRow, RowMeta, RowTitle } from "@/components/ui/list-row";
-import { showFailure } from "@/components/workspace/show-failure";
+import { useRepositoryRemoval } from "@/components/workspace/use-repository-removal";
 import { RepositoryRow } from "@/components/workspace/workspace-list";
 import { getRepositoryName, getRepositoryOwner } from "@/git-provider/repository";
-import { AppFailure } from "@/shared/errors/app-failure";
-import { readCaughtError } from "@/shared/errors/to-app-error";
 import { toRepositoryId } from "@/workspace/repository";
-import { removeRecentDesigns } from "@/workspace/storage/recent";
-import { readRepositories, removeRepository } from "@/workspace/storage/workspace";
+import { readRepositories } from "@/workspace/storage/workspace";
 
 import type { ProviderRepository } from "@/git-provider/port";
 import type { LocalStore } from "@/workspace/local-store";
@@ -49,16 +46,11 @@ export function RemoteRepositoryRows({ store, repositories }: RemoteRepositoryRo
     };
   }, [workspaceId]);
 
+  const { removingIds, remove } = useRepositoryRemoval(workspaceId, (id) => {
+    setHeld((current) => new Map([...current].filter(([, each]) => each.repository.id !== id)));
+  });
   const forget = (id: string) => {
-    void removeRepository(workspaceId, id)
-      .then((isGone) => {
-        if (!isGone) throw new AppFailure("storage-failed");
-        removeRecentDesigns(workspaceId, id);
-        setHeld((current) => new Map([...current].filter(([, each]) => each.repository.id !== id)));
-      })
-      .catch((error: unknown) => {
-        showFailure({ title: "Could not remove the repository", error: readCaughtError(error) });
-      });
+    remove(id, "Could not remove the repository");
   };
 
   return (
@@ -70,12 +62,14 @@ export function RemoteRepositoryRows({ store, repositories }: RemoteRepositoryRo
         // Held: the same row the workspace list renders, so the branch, the
         // unpushed count and the designs read identically in both places.
         if (local) {
+          const isRemoving = removingIds.has(local.repository.id);
           return (
             <RepositoryRow
               key={summary.repository.projectPath}
               repository={local}
               store={store}
               onForget={forget}
+              isRemoving={isRemoving}
               href={href}
             />
           );

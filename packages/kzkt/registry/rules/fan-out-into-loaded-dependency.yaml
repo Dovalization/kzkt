@@ -1,7 +1,7 @@
 schema: kzkt/rule@1
 id: fan-out.into-loaded-dependency
 severity: warn
-title: Fan-out into a loaded dependency
+title: Many calls into a nearly full node
 
 message: >-
   Each request on this edge becomes several calls, and its target is close to

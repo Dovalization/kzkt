@@ -1,7 +1,7 @@
 schema: kzkt/rule@1
 id: async.silent-loss
 severity: error
-title: Fire-and-forget into a full target
+title: Messages lost with no error
 
 message: >-
   This edge sends without waiting, and its target refuses work. Those
@@ -34,5 +34,9 @@ supersededBy:
   - solve.still-converging
   - solve.sync-cycle-latency-unbounded
 
-# No `fix`: capacity on the target is one repair of three, and the other two are trades. A button
-# that silently picked one of them would be choosing for the user.
+# Capacity on the target is one repair of three, and the only one that a size can prove. The text
+# names the other two, which are trades: an awaited call, or a loss that the system can afford.
+fix:
+  kind: change
+  field: to.replicas
+  valueFrom: { kind: replicasThatRefuseNothing }

@@ -1,23 +1,26 @@
+import {
+  formatErrorRate,
+  formatErrorRateOf,
+  formatLatencyOf,
+  formatMeterPastBreakRps,
+  formatRps,
+  formatRpsOf,
+} from "kzkt/simulation/figure-format";
+import { FAILING_ERROR_SHARE } from "kzkt/simulation/node-status";
+import { toMeterFigure } from "kzkt/simulation/past-the-break";
 import { getRefusedShare } from "kzkt/simulation/refused-share";
 import { resolveCapacity } from "kzkt/simulation/solver/node";
+import { STATUS_LABEL } from "kzkt/simulation/status-label";
 
-import {
-  ERROR_FLOOR,
-  formatCount,
-  formatErrorRate,
-  formatLatency,
-  formatRps,
-  formatUtilisation,
-  isFailing,
-} from "@/shared/lib/format";
+import { formatCount, formatUtilisation } from "@/shared/lib/format";
 
 import { buildMiddleCut } from "./node-label-fit";
 
-import type { Unsettled } from "@/board/unsettled-nodes";
 import type { NodeInstance } from "kzkt/design/design";
 import type { NodeStatus } from "kzkt/primitives";
 import type { Archetype, ComponentDefinition } from "kzkt/registry/component";
 import type { NodeState } from "kzkt/simulation/output";
+import type { Unsettled } from "kzkt/simulation/unsettled-nodes";
 
 /**
  * WHAT a node card says — which figures, in which order, and when to stay quiet.
@@ -45,7 +48,7 @@ export const getNominalRps = (
 /**
  * The text on a card's meter: the rate that the node works on, against the rate it can take at
  * today's mix of requests. The first over the second is the utilisation, which is the fill, so the
- * two figures and the bar never disagree. The capacity comes from that quotient, because skew and the
+ * two figures and the bar never disagree, past the break too. The capacity comes from that quotient, because skew and the
  * charge of a write both already sit in the utilisation: a skewed store takes less than
  * `replicas × rate`, and a store that charges its writes takes less again.
  *
@@ -56,13 +59,25 @@ export const getNominalRps = (
  */
 export const getMeterReading = (state: NodeState, nominalRps: number): string => {
   const workedOnRps = state.rateLimit?.conformingRps ?? state.offeredRps;
-  if (nominalRps <= 0) return `${formatRps(workedOnRps)} rps`;
+  if (nominalRps <= 0) return `${formatRpsOf(state, workedOnRps)} rps`;
 
   const capacityAtThisMix =
     state.utilisation > 0 && workedOnRps > 0
       ? workedOnRps / state.utilisation
       : nominalRps / (state.skewPenalty ?? 1);
-  return `${formatRps(workedOnRps)} / ${formatRps(capacityAtThisMix)} rps`;
+  const workedOnText = formatMeterRps(state, workedOnRps, capacityAtThisMix);
+  return `${workedOnText} / ${formatRps(capacityAtThisMix)} rps`;
+};
+
+/**
+ * The rate a meter works on. Past the break it has two digits, and it stays exact where even two
+ * digits would move the quotient more than three points off the utilisation beside it.
+ */
+const formatMeterRps = (state: NodeState, workedOnRps: number, capacityRps: number): string => {
+  if (!state.isRatePastBreak) return formatRps(workedOnRps);
+
+  const quotientGap = Math.abs((toMeterFigure(workedOnRps) - workedOnRps) / capacityRps);
+  return quotientGap <= 0.03 ? formatMeterPastBreakRps(workedOnRps) : formatRps(workedOnRps);
 };
 
 interface Figure {
@@ -80,7 +95,7 @@ interface Figure {
  * A figure, or nothing when it has nothing to say.
  *
  * Each brings its own floor rather than sharing one, because a rate and a count are
- * not comparable. `ERROR_FLOOR` for the rates specifically: it is the threshold
+ * not comparable. `FAILING_ERROR_SHARE` for the rates specifically: it is the threshold
  * `isFailing` already uses, so a card cannot read `errors 0.4%` beside a status of
  * `healthy` — two surfaces disagreeing about one number.
  */
@@ -102,7 +117,7 @@ const UTILISATION: Figure = {
     state.utilisation > 0 ? formatUtilisation(state.utilisation, shedAbove) : undefined,
 };
 
-const P99: Figure = { label: "p99", read: (state) => formatLatency(state.latencyP99Ms) };
+const P99: Figure = { label: "p99", read: (state) => formatLatencyOf(state, state.latencyP99Ms) };
 
 /**
  * Whether the latency of a node is the life of a connection, and so says nothing to show.
@@ -130,7 +145,7 @@ export const hasNoAnswers = (state: NodeState): boolean =>
 /** A client does no work, so with nothing below it there is no wait to state. */
 const CLIENT_P99: Figure = {
   label: "p99",
-  read: (state) => (state.latencyP99Ms > 0 ? formatLatency(state.latencyP99Ms) : "—"),
+  read: (state) => (state.latencyP99Ms > 0 ? formatLatencyOf(state, state.latencyP99Ms) : "—"),
 };
 
 /**
@@ -165,7 +180,7 @@ const REFUSED: Figure = {
   read: (state) =>
     formatIfAbove(
       getRefusedShare(state),
-      ERROR_FLOOR,
+      FAILING_ERROR_SHARE,
       (share) => `${formatErrorRate(share)} (429)`,
     ),
 };
@@ -183,7 +198,10 @@ const REFUSED: Figure = {
  */
 const CALL_WAIT: Figure = {
   label: "call wait",
-  read: (state) => formatIfAbove(state.latencyP99BreakdownMs?.callWaitMs ?? 0, 0.05, formatLatency),
+  read: (state) =>
+    formatIfAbove(state.latencyP99BreakdownMs?.callWaitMs ?? 0, 0.05, (ms) =>
+      formatLatencyOf(state, ms),
+    ),
 };
 
 /** The figures of the requests a node serves, which a node that answers nothing shows as "—". */
@@ -224,7 +242,7 @@ export const formatWaitedOnLabel = (label: string): string =>
  * Silent about the split when there is nothing to say about it — a node with no
  * meaningful inherited share reads the same generic line it always did, so a
  * design with no downstream calls at all is not made to sound like one. Past
- * `ERROR_FLOOR`, the breakdown IS the actionable fact: an own rate near zero
+ * `FAILING_ERROR_SHARE`, the breakdown IS the actionable fact: an own rate near zero
  * beside a real inherited one says the fix is not on this node.
  *
  * Names fan-out unconditionally once the split is shown: `getFanoutErrorRate`
@@ -234,17 +252,20 @@ export const formatWaitedOnLabel = (label: string): string =>
  */
 const describeErrors = (state: NodeState): string => {
   const breakdown = state.errorBreakdown;
-  if (!breakdown || breakdown.inheritedErrorRate < ERROR_FLOOR) {
-    return "Requests that did not get an answer — failures from this node plus whatever it inherited from what it calls.";
+  if (!breakdown || breakdown.inheritedErrorRate < FAILING_ERROR_SHARE) {
+    return "Requests that did not get a response — failures from this node plus whatever it inherited from what it calls.";
   }
 
-  return `Requests that did not get an answer — ${formatErrorRate(breakdown.nodeErrorRate)} from this node, ${formatErrorRate(breakdown.inheritedErrorRate)} inherited from what it calls, amplified by fan-out.`;
+  return `Requests that did not get a response — ${formatErrorRate(breakdown.nodeErrorRate)} from this node, ${formatErrorRate(breakdown.inheritedErrorRate)} inherited from what it calls, amplified by fan-out.`;
 };
 
 export const FAULT_BADGES: readonly (Figure & { description: (state: NodeState) => string })[] = [
   {
     label: "errors",
-    read: (state) => formatIfAbove(state.errorRate, ERROR_FLOOR, formatErrorRate),
+    read: (state) =>
+      formatIfAbove(state.errorRate, FAILING_ERROR_SHARE, (errorRate) =>
+        formatErrorRateOf(state, errorRate),
+      ),
     description: describeErrors,
   },
 ];
@@ -344,10 +365,7 @@ export interface CardRow {
    * are one decision rather than three predicates that have to agree.
    */
   status?: NodeStatus;
-  /**
-   * Whether the row says the node is failing, which `status` cannot say: a node can be
-   * `healthy` and failing at once, when a dependency rejects everything.
-   */
+  /** Whether the row says the node fails, `failing` or `unconverged`, which draws the failure's mark. */
   isFailing?: boolean;
 }
 
@@ -361,11 +379,10 @@ export const ROWS = 4;
  *
  * A status takes the label of the row whose figure shows it, and the figure stays:
  * `saturated 105%` and `shedding 93%` are the usage. A loud status that no figure shows —
- * `failing`, `pool exhausted`, `down` — takes the label of the replicas row instead, as the
+ * `failing`, `thread pool full`, `down` — takes the label of the replicas row instead, as the
  * word alone, so no figure gives way for it (`buildReplicasRow`).
  *
- * Total over `NodeStatus`, so a seventh status has to say which row it takes before it
- * compiles.
+ * Total over `NodeStatus`, so a new status has to say which row it takes before it compiles.
  */
 const STATUS_ROWS: Record<NodeStatus, string | undefined> = {
   saturated: "utilisation",
@@ -375,6 +392,9 @@ const STATUS_ROWS: Record<NodeStatus, string | undefined> = {
   down: undefined,
   idle: undefined,
   healthy: undefined,
+  failing: undefined,
+  unconverged: undefined,
+  "retry-storm": "utilisation",
 };
 
 /** The statuses the body writes. `idle` and `healthy` stay quiet: a word on every working node marks nothing. */
@@ -384,23 +404,14 @@ const LOUD_STATUSES: ReadonlySet<NodeStatus> = new Set([
   "queueing",
   "limited",
   "down",
+  "failing",
+  "unconverged",
 ]);
 
-/**
- * What a status is called on the card, which is not always what `status` is called.
- *
- * A node can be `healthy` and failing at once — `status` comes from capacity and in-flight
- * work, and neither moves when a dependency rejects everything. The failure wins, because
- * it is the more urgent fact and because the card must not contradict itself.
- */
-export const formatStatusWord = (state: NodeState): string =>
-  isFailingBehindItsStatus(state) ? "failing" : STATUS_WORD[state.status];
+const FAILURE_STATUSES: ReadonlySet<NodeStatus> = new Set(["failing", "unconverged"]);
 
-/** Failing while its status says it is fine, which `status` cannot say. */
-export const isFailingBehindItsStatus = (state: NodeState): boolean => {
-  const isStatusQuiet = state.status === "idle" || state.status === "healthy";
-  return isStatusQuiet && isFailing(state);
-};
+export const formatStatusWord = (state: NodeState): string =>
+  STATUS_LABEL[state.status].toLowerCase();
 
 /**
  * Where the state of a row that sits beside a load figure starts (A79): `≥100%`, `>90%`. The
@@ -416,30 +427,18 @@ const findStatusLimit = (state: NodeState, shedAbove: number | undefined): strin
   return undefined;
 };
 
-/** A node on a loop whose load never settles, in the red of a failing node. */
-const NEVER_SETTLES_ROW: CardRow = { label: "never settles", isFailing: true };
-
-const STATUS_WORD: Record<NodeStatus, string> = {
-  idle: "no traffic",
-  healthy: "healthy",
-  queueing: "pool exhausted",
-  limited: "rate limited",
-  shedding: "shedding",
-  saturated: "saturated",
-  down: "down",
-};
-
 /**
  * The replicas row, which takes the status word when no figure on the card shows the status.
  * The pill keeps the count, so the row still says how many.
  */
 const buildReplicasRow = (state: NodeState): CardRow => {
-  if (isFailingBehindItsStatus(state)) {
-    return { label: "failing", status: state.status, isFailing: true };
-  }
-  return LOUD_STATUSES.has(state.status)
-    ? { label: formatStatusWord(state), status: state.status }
-    : { label: "replicas" };
+  if (!LOUD_STATUSES.has(state.status)) return { label: "replicas" };
+
+  return {
+    label: formatStatusWord(state),
+    status: state.status,
+    ...(FAILURE_STATUSES.has(state.status) ? { isFailing: true } : {}),
+  };
 };
 
 /**
@@ -507,8 +506,7 @@ export const buildBodyRows = (
   });
 
   const isStatusWritten = figures.some((row) => row.status !== undefined);
-  const lead =
-    unsettled === "loop" ? NEVER_SETTLES_ROW : isStatusWritten ? replicas : buildReplicasRow(state);
+  const lead = isStatusWritten ? replicas : buildReplicasRow(state);
   const leadRows = lead.label === "replicas" ? replicaRows : [lead];
   return [...leadRows, ...figures].slice(0, ROWS);
 };

@@ -41,6 +41,10 @@ const withNode = (id: string, label = "Extra") =>
 
 const commandLines = (text: string) => text.split("\n").filter((line) => /^\s*::/.test(line));
 
+/** The lines with a pipe that are not a row of three cells, where text of a file made a cell. */
+const strayPipeLines = (text: string) =>
+  text.split("\n").filter((line) => line.includes("|") && !/^(?:\|[^|]*){3}\|$/.test(line));
+
 beforeEach(() => {
   sandbox.repo = mkdtempSync(join(tmpdir(), "kzkt-print-"));
   sandbox.cwd = process.cwd();
@@ -86,9 +90,9 @@ describe("text of a file, as it goes out", () => {
     expect(commandLines(text)).toEqual([]);
   });
 
-  it("is no workflow command from a node id in the comment of `diff`", () => {
+  it("is no workflow command from the name of a node in the comment of `diff`", () => {
     plant("base/kzkt/shop.design.yaml", STARTER);
-    plant("head/kzkt/shop.design.yaml", withNode(`x\n${COMMAND}`));
+    plant("head/kzkt/shop.design.yaml", withNode("x", `x\n${COMMAND}`));
     process.chdir("head");
 
     const text = kzkt(["diff", "../base", "--format=markdown"]);
@@ -99,15 +103,16 @@ describe("text of a file, as it goes out", () => {
 
   it("opens no tag and no comment in the Markdown of `diff`", () => {
     plant("base/kzkt/shop.design.yaml", STARTER);
-    plant("head/kzkt/shop.design.yaml", withNode("x <!-- | y"));
+    plant("head/kzkt/shop.design.yaml", withNode("x", "x <!-- | y"));
     plant("head/kzkt/<details>.design.yaml", STARTER);
     process.chdir("head");
 
     const text = kzkt(["diff", "../base", "--format=markdown"]);
 
-    expect(text).toContain("added x &lt;!-- &#124; y");
+    expect(text).toContain("Added: x &lt;!-- &#124; y.");
     expect(text).toContain("kzkt/&lt;details&gt;.design.yaml");
-    expect(text).not.toMatch(/<!--|<details|[|]/);
+    expect(text).not.toMatch(/<!--|<details/);
+    expect(strayPipeLines(text)).toEqual([]);
   });
 
   it("opens no tag in the Markdown of a line that nothing reads", () => {
@@ -120,7 +125,8 @@ describe("text of a file, as it goes out", () => {
     const report = kzkt(["diff", "../base", "--format=markdown"]);
 
     expect(report).toContain("`&lt;!-- x &#124; y` has no effect.");
-    expect(report).not.toMatch(/<!--|[|]/);
+    expect(report).not.toMatch(/<!--/);
+    expect(strayPipeLines(report)).toEqual([]);
   });
 
   it("shows a control sequence as an escape, and keeps the colours of a terminal", () => {

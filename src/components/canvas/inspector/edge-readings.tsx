@@ -1,4 +1,13 @@
+import {
+  formatErrorRateOf,
+  formatLatency,
+  formatLatencyOf,
+  formatPastBreakErrorRate,
+  formatRpsOf,
+} from "kzkt/simulation/figure-format";
+import { FAILING_ERROR_SHARE } from "kzkt/simulation/node-status";
 import { getRequestClassValueOr, toTimeoutMs } from "kzkt/simulation/solver/by-request-class";
+import { STATUS_LABEL } from "kzkt/simulation/status-label";
 import { Gauge, RotateCw, X } from "lucide-react";
 
 import {
@@ -9,14 +18,7 @@ import {
 } from "@/board/edge-cause";
 import { hasNoAnswers } from "@/board/node-figures";
 import { STATUS_COLOUR, TEXT_TONE, TRACK_COLOUR } from "@/shared/lib/colours";
-import {
-  capitaliseLabel,
-  ERROR_FLOOR,
-  formatCount,
-  formatErrorRate,
-  formatLatency,
-  formatRps,
-} from "@/shared/lib/format";
+import { capitaliseLabel, formatCount, toSpokenFigure } from "@/shared/lib/format";
 
 import { useSolution, useSolvedDesign } from "../solution-provider";
 import { SubjectLink } from "../subject-link";
@@ -31,7 +33,7 @@ import {
   SMALLEST_SHOWN_SHARE,
   SourcePanel,
 } from "./source-panel";
-import { EDGE_STATUS_LABEL, STATUS_LABEL } from "./status";
+import { EDGE_STATUS_LABEL } from "./status";
 
 import type { HealthCellWords } from "./health-card";
 import type { HeaderReading } from "./node-readings";
@@ -61,6 +63,8 @@ interface EdgeSourcesInput extends EdgeReadingsInput {
   status: EdgeStatus;
   target: NodeState | undefined;
   timeoutMs: number | undefined;
+  /** The share of requests that fail in the storm that a burst can start. */
+  stormErrorRate: number | undefined;
 }
 
 const formatAmplification = (state: EdgeState): string => `${state.amplification.toFixed(2)}×`;
@@ -86,11 +90,54 @@ const toFailureWords = (
   return { words: "from", nodeId: edge.to.nodeId };
 };
 
+/** The figure, its caption and the cause of a call with something wrong. */
+const describeCallTrouble = ({
+  edge,
+  state,
+  status,
+  timeoutMs,
+  stormErrorRate,
+}: Pick<EdgeSourcesInput, "edge" | "state" | "status" | "timeoutMs" | "stormErrorRate">): {
+  figureText: string;
+  caption: string;
+  cause: CauseWords;
+} => {
+  const targetId = edge.to.nodeId;
+  switch (status) {
+    case "retry-storm":
+      return {
+        figureText: formatErrorRateOf(state, state.errorRate),
+        caption: "errors",
+        cause: { words: "retries pile onto", nodeId: targetId },
+      };
+    case "failing":
+      return {
+        figureText: formatErrorRateOf(state, state.errorRate),
+        caption: "errors",
+        cause: toFailureWords(findCallFailure(state), edge, timeoutMs),
+      };
+    case "storm-can-start":
+      return {
+        figureText: formatPastBreakErrorRate(stormErrorRate ?? 0),
+        caption: "errors in a storm",
+        cause: { words: "a burst can fill", nodeId: targetId },
+      };
+    case "retrying":
+    case "healthy":
+      return {
+        figureText: formatAmplification(state),
+        caption: "amplification",
+        cause: { words: `${formatAmplification(state)} calls to`, nodeId: targetId },
+      };
+  }
+};
+
 /** The status of an edge, as its status section gives it: the word, and the cause under it. */
 const buildStatusCell = (
-  { edge, state, status, timeoutMs }: EdgeSourcesInput,
+  input: EdgeSourcesInput,
   design: Pick<Design, "nodes">,
 ): HealthCellWords => {
+  const { state, status } = input;
   if (status === "healthy" && state.baseRps === 0) {
     const label = STATUS_LABEL.idle;
     return {
@@ -116,14 +163,11 @@ const buildStatusCell = (
     };
   }
 
-  const isFailing = status === "failing";
-  const figureText = isFailing ? formatErrorRate(state.errorRate) : formatAmplification(state);
-  const caption = isFailing ? "errors" : "amplification";
+  const isFailing = status === "failing" || status === "retry-storm";
+  const { figureText, caption, cause } = describeCallTrouble(input);
   const captionLabel = capitaliseLabel(caption);
-  const cause: CauseWords = isFailing
-    ? toFailureWords(findCallFailure(state), edge, timeoutMs)
-    : { words: `${formatAmplification(state)} calls to`, nodeId: edge.to.nodeId };
   const figure = <span className={TEXT_TONE[tone]}>{figureText}</span>;
+  const spokenFigureText = toSpokenFigure(figureText);
 
   return {
     ...base,
@@ -132,7 +176,7 @@ const buildStatusCell = (
     figure,
     caption,
     cause: <CauseLine {...cause} />,
-    name: `${label}, ${figureText} ${caption}, ${formatCause(cause, design)}`,
+    name: `${label}, ${spokenFigureText} ${caption}, ${formatCause(cause, design)}`,
     detail: (
       <>
         <PanelRow label={captionLabel} value={figure} />
@@ -156,16 +200,17 @@ const buildStatusCell = (
  */
 const describeLateAnswers = (timeoutMs: number | undefined): string =>
   timeoutMs === undefined
-    ? "Answers after the timeout"
-    : `Answers later than ${formatLatency(timeoutMs)}`;
+    ? "Responses after the timeout"
+    : `Responses later than ${formatLatency(timeoutMs)}`;
 
 const buildCarriesPanel = ({ state, status, timeoutMs }: EdgeSourcesInput): ReactNode => {
   const { baseRps, attemptedRps, timeoutRate } = state;
-  const isRetrying = status === "retrying" || attemptedRps - baseRps >= baseRps * ERROR_FLOOR;
-  const isTimingOut = timeoutRate >= ERROR_FLOOR;
+  const isRetrying =
+    status === "retrying" || attemptedRps - baseRps >= baseRps * FAILING_ERROR_SHARE;
+  const isTimingOut = timeoutRate >= FAILING_ERROR_SHARE;
   if (!isRetrying && !isTimingOut) return undefined;
 
-  const carriesText = `${formatRps(baseRps)} rps`;
+  const carriesText = `${formatRpsOf(state, baseRps)} rps`;
   const amplificationText = formatAmplification(state);
   const lateAnswersLabel = describeLateAnswers(timeoutMs);
   return (
@@ -228,15 +273,14 @@ const buildWaitPanel = (input: EdgeSourcesInput, waitP99Ms: number): ReactNode =
   const hasCause = isWaitedOnLongest || isTargetAtALimit || isCutOff || status === "retrying";
   if (!hasCause) return undefined;
 
-  const waitText = formatLatency(waitP99Ms);
+  const waitText = formatLatencyOf(state, waitP99Ms);
   const timeoutText = timeoutMs === undefined ? "None" : formatLatency(timeoutMs);
   const attemptCount = getSharedValue<RetryPolicy>(edge.retry)?.attempts ?? 1;
   const attemptsText = String(attemptCount);
   const networkMs = edge.networkMs ?? 0;
   return (
     <SourcePanel
-      reading="Caller wait p99"
-      label="Wait p99"
+      reading="Wait p99"
       value={waitText}
       icon={<Gauge aria-hidden />}
       footer={
@@ -266,7 +310,7 @@ const buildErrorsPanel = ({ edge, state, status, timeoutMs }: EdgeSourcesInput):
   if (status !== "failing") return undefined;
 
   const { targetFailedRate, timedOutRate, breakerRejectedRate } = state.errorBreakdown;
-  const errorsText = formatErrorRate(state.errorRate);
+  const errorsText = formatErrorRateOf(state, state.errorRate);
   const timeoutsText =
     timeoutMs === undefined ? "Timed out" : `Timed out at ${formatLatency(timeoutMs)}`;
   return (
@@ -328,16 +372,18 @@ export const useEdgeReadings = ({
   waitedOnForClasses,
 }: EdgeReadingsInput): EdgeReadings | undefined => {
   const design = useSolvedDesign();
-  const target = useSolution().nodes[edge.to.nodeId];
+  const solution = useSolution();
+  const target = solution.nodes[edge.to.nodeId];
   if (!state) return undefined;
 
   const timeoutMs = toTimeoutMs(getSharedValue<number>(edge.timeoutMs));
   const status = getEdgeStatus(state);
-  const input = { edge, state, status, target, timeoutMs, waitedOnForClasses };
+  const stormErrorRate = solution.retryStorm?.otherState?.errorRate;
+  const input = { edge, state, status, target, timeoutMs, waitedOnForClasses, stormErrorRate };
   const { callerWaitMs } = state;
   const carries = {
     label: "Carries",
-    value: `${formatRps(state.baseRps)} rps`,
+    value: `${formatRpsOf(state, state.baseRps)} rps`,
     source: buildCarriesPanel(input),
   };
   const waitWords = getWaitWords(edge, target);
@@ -346,18 +392,18 @@ export const useEdgeReadings = ({
   const waitFigures = waitWords === undefined ? callerWaitMs : undefined;
   const waitP50 = waitFigures && {
     label: "Wait p50",
-    value: formatLatency(waitFigures.p50),
+    value: formatLatencyOf(state, waitFigures.p50),
   };
   const waitP99 = waitFigures && {
     label: "Wait p99",
-    value: formatLatency(waitFigures.p99),
+    value: formatLatencyOf(state, waitFigures.p99),
     source: buildWaitPanel(input, waitFigures.p99),
   };
   const errors: HeaderReading = {
     label: "Errors",
-    value: formatErrorRate(state.errorRate),
+    value: formatErrorRateOf(state, state.errorRate),
     source: buildErrorsPanel(input),
-    ...(state.errorRate >= ERROR_FLOOR && { tone: STATUS_COLOUR.saturated }),
+    ...(state.errorRate >= FAILING_ERROR_SHARE && { tone: STATUS_COLOUR.saturated }),
   };
 
   return {

@@ -27,7 +27,7 @@ describe("a new design that cannot be created", () => {
     createDesignWithoutRemoteFrom
       .mockRejectedValueOnce(new DOMException("No space for it.", "QuotaExceededError"))
       .mockResolvedValue({ repositoryId: "local-a", design: "snowy-windmill" });
-    render(<StartDesign starterId={undefined} store={STORE} author={AUTHOR} />);
+    render(<StartDesign starterId="checkout.fan-out" store={STORE} author={AUTHOR} />);
 
     expect(
       await screen.findByRole("heading", { name: "Could not create the design" }),

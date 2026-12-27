@@ -14,7 +14,7 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /** A fix that clears its finding and fills the next node says so, and does not call it fixed. */
 
-const RULE_ID = "sync.without-timeout-into-saturated";
+const RULE_ID = "scale.fixed-fleet-saturated";
 
 const inARow = (storeReplicas: number): Design => ({
   title: "In a row",
@@ -72,7 +72,7 @@ describe("a fix that moves the limit", () => {
 
     expect(dialog).toHaveTextContent(/Checkout API.*Replicas 1 to \d+/);
     expect(dialog).toHaveTextContent(/Orders is full next/);
-    expect(dialog).toHaveTextContent(/It then refuses \d+% of its requests\./);
+    expect(dialog).toHaveTextContent(/It then refuses ≈\d+% of its requests\./);
     expect(screen.getByRole("button", { name: "Apply anyway" })).toBeInTheDocument();
   });
 

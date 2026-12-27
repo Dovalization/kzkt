@@ -1,7 +1,8 @@
 "use client";
 
+import { formatRps } from "kzkt/simulation/figure-format";
+
 import { Noted } from "@/components/ui/noted";
-import { formatRps } from "@/shared/lib/format";
 
 import { sumEntryRps } from "./entry-rps";
 import { useInteraction } from "./interaction-provider";

@@ -5,13 +5,13 @@ import { useEffect, useMemo, useState } from "react";
 import { diffDesigns } from "kzkt/design/diff";
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { tryParseDesignText } from "kzkt/design/format/text";
+import { formatErrorRate, formatLatency } from "kzkt/simulation/figure-format";
 
 import { ArrowTo, TextWithArrows } from "@/components/ui/arrow-to";
 import { Noted } from "@/components/ui/noted";
 import { showFailure } from "@/components/workspace/show-failure";
 import { readCaughtError } from "@/shared/errors/to-app-error";
 import { describeChangedAt, formatChangedAt } from "@/shared/lib/dates";
-import { formatErrorRate, formatLatency } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 import { createSolveCache } from "@/simulation/cache";
 import { type Commit, readLog } from "@/workspace/storage/history";

@@ -4,7 +4,7 @@ import { toWriteRequestClassIds } from "./workload";
 
 import type { SolveInput, SolveResult } from "./output";
 import type { Design } from "kzkt/design/design";
-import type { NodeStatus } from "kzkt/primitives";
+import type { LoadStatus } from "kzkt/primitives";
 
 /** The share of a node's requests that fail because of its calls to one other node. */
 export interface CallErrors {
@@ -140,7 +140,7 @@ export interface WaitSources {
   isCallASource: boolean;
 }
 
-const QUIET_STATUSES: readonly NodeStatus[] = ["idle", "healthy"];
+const QUIET_STATUSES: readonly LoadStatus[] = ["idle", "healthy"];
 
 /**
  * What makes the p99 of a node long, when something does.
@@ -168,7 +168,7 @@ export const findWaitSources = (
   if (!state || !split) return { slowestCall, isQueueASource: false, isCallASource: false };
 
   const isCounted = (ms: number) => ms > 0 && ms >= state.latencyP99Ms * COUNTED_SOURCE_SHARE;
-  const slowestStatus = slowestCall && nodes[slowestCall.nodeId]?.status;
+  const slowestStatus = slowestCall && nodes[slowestCall.nodeId]?.loadStatus;
   const isTargetAtALimit = slowestStatus !== undefined && !QUIET_STATUSES.includes(slowestStatus);
 
   return {

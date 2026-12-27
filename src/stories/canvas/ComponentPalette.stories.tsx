@@ -732,7 +732,7 @@ export const ChangesANode: Story = {
     const current = within(dialog).getByRole("option", { name: "App server, now" });
     await expect(current).toBeVisible();
     await waitFor(() => expect(current).toHaveAttribute("aria-selected", "true"));
-    await expect(within(dialog).getByText(/^Keeps its name and connections\./)).toBeVisible();
+    await expect(within(dialog).getByText(/^Keeps its name and edges\./)).toBeVisible();
 
     await userEvent.click(within(dialog).getByRole("option", { name: "Worker" }));
 

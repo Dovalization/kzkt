@@ -16,3 +16,27 @@ export const toIdOrder = (design: Design): Design => ({
   nodes: [...design.nodes].sort(compareIds),
   edges: [...design.edges].sort(compareIds),
 });
+
+/** Where each id stands in the file, for a result that lists things the way its reader wrote them. */
+export const toFilePositions = (items: readonly { id: string }[]): ReadonlyMap<string, number> =>
+  new Map(items.map(({ id }, index) => [id, index]));
+
+export const toFileOrder = (
+  ids: readonly string[],
+  positions: ReadonlyMap<string, number>,
+): string[] =>
+  [...ids].sort((left, right) => (positions.get(left) ?? 0) - (positions.get(right) ?? 0));
+
+/** The same record, with its keys in the order of the file. */
+export const toRecordInFileOrder = <T>(
+  record: Readonly<Record<string, T>>,
+  positions: ReadonlyMap<string, number>,
+): Record<string, T> => {
+  const entries = new Map(Object.entries(record));
+  return Object.fromEntries(
+    toFileOrder([...entries.keys()], positions).flatMap((id) => {
+      const value = entries.get(id);
+      return value === undefined ? [] : [[id, value]];
+    }),
+  );
+};

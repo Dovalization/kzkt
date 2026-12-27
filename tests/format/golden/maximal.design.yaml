@@ -1,4 +1,4 @@
-schema: kzkt/design@1
+schema: kzkt/design@2
 meta:
   title: Maximal
   description: "Every field at once, as a starter would state it"
@@ -9,6 +9,10 @@ meta:
     - a
 title: Every field at once
 scenarioId: checkout.fan-out
+ignore:
+  - cache.is-the-store
+  - rule: call.without-timeout
+    at: e1
 nodes:
   alpha:
     componentId: client

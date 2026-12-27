@@ -3,6 +3,11 @@
 **Canonical for what the solver models, and why.** It defers to `docs/reference/SCHEMA.md` for what a
 design can say, and to `docs/reference/GLOSSARY.md` for the name of each domain term.
 
+**How accurate is it?** No real system was available to measure against. Each error in this
+document is the difference from an exact formula or from an event simulation of our own. §9 and
+§10 describe the one in the repository. Where a figure comes from a second one, the text says so.
+The table of §10.2 gives the known error of each figure. §8 lists the known defects.
+
 Every choice below names its reason and where the evidence lives, so that a number on the board can
 be traced to a decision rather than to a line that happened to compile. Where a choice is known to be wrong, it says so and points at
 `docs/evidence/scope-simulation-audit.md`, which is the record of the audit that found it.
@@ -30,13 +35,13 @@ registry lookup of its own (invariant 1). In order:
    fraction is held between 0 and 1. A param that sets threads is held at or below the widest
    concurrency slider of any component, 500,000 today. The pool model takes one step for each
    thread, so the bound is for the time of a solve. A wider value is not wrong, and a measured one
-   above the bound gets the finding. `EDGE_BOUNDS` in `design/edge-bounds.ts` is the table the
+   above the bound gets the issue. `EDGE_BOUNDS` in `design/edge-bounds.ts` is the table the
    inspector also clamps to.
-   Each value that the solve reads differently gives the finding `solve.value-out-of-range`, with
+   Each value that the solve reads differently gives the issue `solve.value-out-of-range`, with
    the value given and the value used. A design with no such value is not changed.
    `tests/simulation/out-of-range-values.test.ts` sets each numeric value to NaN, Infinity, −1, 0 and 1e18,
    alone and on the nodes of a starter, and every value at once. Each solve gives finite figures
-   or a finding that names the value.
+   or an issue that names the value.
 1. **Index the design** — `design-index.ts`. Read the nodes and the edges in the order of their
    ids (`id-order.ts`, _2026-12-25_), so the order in the file changes no figure. Resolve every
    node's capacity against the registry and its own sparse params; index edges by source; mark which edges a caller waits
@@ -50,7 +55,7 @@ registry lookup of its own (invariant 1). In order:
 4. **Settle every node** — `solve.ts`, `node-state.ts`. Utilisation, status, occupancy,
    queue depth, latency, failure and a derivation per node.
 5. **The headline** — throughput, three latency quantiles, error rate, availability, cost.
-6. **Findings the solve itself can make** — did it converge, is a cycle's latency bounded.
+6. **Issues the solve itself can make** — did it converge, is a cycle's latency bounded.
 
 Rules run afterwards, against the design and this output, and are not part of the model.
 
@@ -194,12 +199,57 @@ more than it can see a hot partition. With no limit, that rate is all the offere
 | Status      | Condition                                          | Word on the legend |
 | ----------- | -------------------------------------------------- | ------------------ |
 | `down`      | has a ceiling and runs zero replicas               | Down               |
-| `idle`      | offered nothing                                    | Idle               |
+| `idle`      | offered nothing                                    | No traffic         |
 | `healthy`   | no ceiling at all (a source), or none of the below | Healthy            |
 | `saturated` | ρ ≥ 1                                              | Saturated          |
 | `shedding`  | ρ > `shedAbove`                                    | Shedding           |
 | `limited`   | its stated rate limit refuses load (§1.8)          | Rate limited       |
-| `queueing`  | the thread pool is at its limit (§1.7)             | Pool exhausted     |
+| `queueing`  | the thread pool is at its limit (§1.7)             | Thread pool full   |
+
+These seven values are the load status, `loadStatus`. The rules read it. The node status,
+`status`, adds three values and is the one word that the board and the command line show:
+
+| Status        | Condition                                         | Word on the legend |
+| ------------- | ------------------------------------------------- | ------------------ |
+| `failing`     | error rate ≥ 1% (`FAILING_ERROR_SHARE`)           | Failing            |
+| `unconverged` | on the loop of the issue `solve.did-not-converge` | Never settles      |
+| `retry-storm` | the target of a call in a retry storm (§4)        | Retry storm        |
+
+The node status is the first value that applies, in this order: `down`, `unconverged`,
+`retry-storm`, `saturated`, `shedding`, `limited`, `queueing`, `failing`, `idle`, `healthy`
+(`packages/kzkt/src/simulation/node-status.ts`). A limit at the node itself comes before errors
+from below. Headroom does not stop at `failing`, because a failing node takes its errors from
+what it calls, and the limit is that node's.
+
+**Past the break.** Past the point where a node refuses calls, the model gives an estimate and not
+a measurement. `solve()` marks those figures in one place (`packages/kzkt/src/simulation/past-the-break.ts`),
+and each surface rounds and marks them with ≈:
+
+- `isPastBreak` on a node: its latency and errors. The node is `saturated`, `shedding` or `limited`,
+  or its status is `failing` or `unconverged`. A node that waits through a sync call on a node past
+  the break is past it too. A node that only queues (`queueing`) stays exact. Its error is known (§8).
+- `isRatePastBreak` on a node: the requests per second that reach it. A node that refuses feeds
+  them, or retries that add 1% of calls or more to a node past the break. Retries into a node with
+  room stay exact, because the model gives that rate well.
+- `isPastBreak` and `isRatePastBreak` on an edge, with the same meaning, and `isPastBreak` on the
+  system where a node where traffic enters is past the break.
+- A solve with no final value (`solve.oscillates`, `solve.did-not-converge`) marks every figure.
+- In a retry storm (§4), `isPastBreak` is on the system, so each figure of the system has ≈.
+- Traffic, replicas, capacity, utilisation, cost and the headroom factor stay exact.
+
+A latency or a rate rounds in steps that add at most 12.5% to its error. From 1 to 1.9, the step is 1
+in the second digit. From 2 to 4.9, the step is 5 in the second digit. From 5 to 9, the figure keeps
+one digit. An error share rounds the same way, on its smaller side: the share that fails or the share
+that the node answers. So 792 ms is ≈800 ms, 246 ms is ≈250 ms, 1.4 s stays ≈1.4 s, and 95% stays
+≈95%.
+
+The rate on a meter keeps two digits, because the meter sets it over the capacity and beside the
+utilisation. Where two digits move that quotient more than three points, the rate stays exact. A flag
+is present only where it is true.
+
+A comparison of two solves compares the rounded figures when either side is past the break. Two
+figures that round to one value are "about the same", and the surface does not call one better.
+A screen reader says "about 800 ms" and does not read the sign.
 
 The legend uses the words of the inspector, `STATUS_LABEL`. A full pool refuses the requests
 that do not fit, so `queueing` paints orange, as `shedding` does, and its badge shows the share
@@ -224,7 +274,7 @@ Spare capacity is a fullness fact, and the gauge already draws it positionally w
 component's own `shedAbove` ticked on the track. The badge's own copy had never described the
 branch either; it says "throughput still has room", which is the opposite of what it fired on.
 
-Measured before it went: four node-rungs in the corpus changed, no rule finding moved, and two
+Measured before it went: four node-rungs in the corpus changed, no rule issue moved, and two
 breaking points disappeared naming nodes that never shed at any rung on the ladder.
 
 **What it costs, stated rather than buried.** Between 70% and its own shed threshold a node reads
@@ -302,6 +352,8 @@ limit too. That wait is the pool wait.
 | `ceiling = threads / (ownWork + callWait + poolWait)`, `threads = concurrency × replicas`                                                                                                                                                                                                                                                                                                                                                                                             | Little's law on the pool: a thread serves one request for the time that it holds it                                                                                                                                                                  | `node-state.ts` `derivePoolCeiling`                              |
 | `ownWork` and `callWait` split the mean holding time. Each part gets the share that its own mean has, and each mean comes from the two quantiles of that part                                                                                                                                                                                                                                                                                                                         | the mean of a sum is not the sum of the two means. So each term is a share of the holding time, not a mean, and neither term is negative                                                                                                             | `walk.ts` `getHoldingTimeSplit`                                  |
 | The mean holding time comes from the p50 and the p99 of each path through the node                                                                                                                                                                                                                                                                                                                                                                                                    | the walk carries two quantiles and no mean. §8 item 21 gives the cost                                                                                                                                                                                | `walk.ts` `getHoldingTimeMeanMs`                                 |
+| Where a share of the requests makes a call, the mean holding time is a mix over the sets of calls that a request can make. A set has its probability, and its two quantiles are the own work plus the longest wait of the set. The calls are independent                                                                                                                                                                                                                              | a request that does not make a call holds no thread for it. One pair for each request gave a step at a share of 50% (§8 item 21)                                                                                                                     | `walk.ts` `toMixedMean`                                          |
+| A node that answers a share of the requests itself, such as a cache, keeps one pair for each request                                                                                                                                                                                                                                                                                                                                                                                  | its hits and its misses are two paths too, but that mix has no check yet (§8 item 21)                                                                                                                                                                | `walk.ts` `walkDownstream`                                       |
 | A call with one attempt counts the share that its target refuses at the wait of the other calls of the request                                                                                                                                                                                                                                                                                                                                                                        | a refused call returns at once, so it holds no thread for the wait of the target (§8 item 26)                                                                                                                                                        | `walk.ts` `buildHoldingTimes`                                    |
 | The search reads the effective holding time: `threads ÷` the most that the closed network of one replica serves                                                                                                                                                                                                                                                                                                                                                                       | the wait for a server is inside the threads, so a pool with few threads above its servers fills below `threads ÷ holdingTimeMean` (§8 item 24)                                                                                                       | `closed-network.ts` `getClosedNetworkRps`                        |
 | The limit of a pool is the larger of the limit for exponential work and a limit from Kingman's wait at `(Ca² + Cs²) / 2`, and never above `threads ÷ holdingTimeMean` or the rate of the servers. `Cs²` is the spread of the own work, and `Ca²` the largest spread of a call. Each counts as 1 unless it is measured, the floor of §2.1. A call counts as 1 where some requests do not make it, where a request can make it more than once, or where the callee waits on such a call | the limit for exponential work is exact for that work and low for work that varies less. Kingman's wait is right as the work becomes constant and too long in a closed loop where the work varies. Each is low where the other is right (§8 item 35) | `closed-network.ts` `getClosedNetworkRps`, `pool-variability.ts` |
@@ -327,6 +379,12 @@ the step of a full store waits more with each replica, because its pool wait is 
 item 39). With enough replicas the store refuses calls at once, so the hold falls, and later the
 pool is free. The event simulation falls the same way, but one replica later than the board
 (`pool-on-a-full-store-10` to `-12` in §9.2, §8 item 40).
+
+**The mean hold counts a call by the share of the requests that make it** _(2026-12-27)_. Before, a
+call that fewer than half of the requests make held no thread at the p50. A call that more than
+half of them make held a thread in each request. So the ceiling of the caller had a step at a
+share of 50%. Now each set of calls that a request can make is one path, with its probability.
+§8 item 21 has the figures.
 
 The step rule changed on 2026-12-07. On `checkout.fan-out` at 16×, the root of orders sat on a
 jump in its hold. The precision of the search then decided its step. It closed on the history
@@ -650,7 +708,7 @@ on a bracket of seconds, and at most the upper end of the current bracket over 2
 above the wait does not make the stop coarser than the wait. The mixture is a sum of `normalCdf` evaluations whose own error is
 7.5 × 10⁻⁸, and latency is read at a tenth of a millisecond, so a finer answer is precision the
 model never had. The search ends only where the level is within 10⁻³ of the wanted one too, because on
-a narrow component a step can be small where the level is far _(2026-12-25)_. A Newton step is taken wherever it lands inside the bracket and at least halves the
+a narrow component a step can be small where the level is far _(2026-12-27)_. A Newton step is taken wherever it lands inside the bracket and at least halves the
 previous step, and the bracket is bisected otherwise — so on a staircase, where every component is
 a point mass and the density is zero, the search IS the bisection, and it reads `F ≥ q` as the high
 side so that it lands on `inf{x : F(x) ≥ q}`, the left edge of the tread, which is the quantile
@@ -665,7 +723,7 @@ declined — a shade faster when the mixture is unimodal, and in a storm it land
 lobes, the same failure the estimator recorded when it tried one log-normal for the lot.
 Two consequences are deliberate rather than defects: sibling edges whose waits differ by less than
 the tolerance can tie or untie, and a tie marks both as setting the caller's wait; and a solve that
-never settles reports a last pass that any change to the trajectory rewrites, which the finding
+never settles reports a last pass that any change to the trajectory rewrites, which the issue
 beside it already says. `docs/evidence/scope-solver-performance.md`
 
 Two more, stated here because they are stated nowhere else. The reach gate is a **step**: a `trafficShare`
@@ -741,19 +799,20 @@ its own terms, to rounding, and `tests/simulation/derivation-arithmetic.test.ts`
 
 ## 4. Propagation and the fixed point
 
-| Choice                                                                                                                  | Reason                                                                                                                                                                                                                                   | Where                                     |
-| ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| The iterated state is offered load alone; everything else is derived per round                                          | keeps the fixed point well-defined and determinism trivial                                                                                                                                                                               | `graph.ts`, `docs/roadmaps/02-retries.md` |
-| Iterate rather than sweep topologically                                                                                 | nothing stops a user drawing a cycle; a design that does not settle is a finding, not an error                                                                                                                                           | `graph.ts`                                |
-| `served = offered × min(1, effectiveRps × shedAbove / offered)`, proportional across request classes                    | a shedder refuses before saturation; choosing which request class to drop is a feature nobody has built                                                                                                                                  | `design-index.ts` `getThroughputShare`    |
-| `queueCapacity` is absent from loss                                                                                     | M/M/1/K: below saturation a queue blocks nothing at any depth, above it the blocked fraction is `1 − 1/ρ` at any depth — loss belongs to the ceiling, wait to the queue                                                                  | `design-index.ts`                         |
-| Each node has its own α. It is off (α = 1) until a sign flip in a request class of the node; then 0.5, halving to 0.125 | the map is not monotone (the text below this table), so a request class can flip between rounds; the damped eigenvalue `1 + α(λ − 1)` maps period-2 to zero at α = 0.5. A flip at one end of a large design does not slow the rest of it | `graph.ts`, `docs/roadmaps/02-retries.md` |
-| Convergence: relative ε = 1e-4 per node per request class, floor 0.001 rps, on the undamped residual                    | crosses the old flat 0.5 rps at exactly 5,000 rps; the residual keeps ε meaning the same damped or not                                                                                                                                   | `graph.ts` `hasConverged`                 |
-| `MAX_ITERATIONS = 64`                                                                                                   | depth plus a geometric tail                                                                                                                                                                                                              | `graph.ts`                                |
-| A cycle's latency iterates: a re-entry reads last round's downstream terms                                              | seeding zero under-reported latency, therefore timeouts, therefore retries, in exactly the topology most likely to storm                                                                                                                 | `walk.ts` `CycleSeed`                     |
-| Latency has its own settle test, only on cycle nodes                                                                    | elsewhere latency is a pure function of load; asking everywhere changes iteration counts on every shipped design                                                                                                                         | `graph.ts` `hasLatencyConverged`          |
-| Not settled at the cap: a flip in any round → oscillating; Δ/total > 1% → diverging; else unfinished                    | damping eases after a calm round, so α at the cap does not say whether the solve flipped                                                                                                                                                 | `graph.ts`                                |
-| An unsettled cycle's final walk is seeded with nothing, and so is one whose wait is above 64 laps                       | seeds at the cap are a multiple of the cap, not an answer                                                                                                                                                                                | `graph.ts`                                |
+| Choice                                                                                                                             | Reason                                                                                                                                                                                                                                   | Where                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
+| The iterated state is offered load alone; everything else is derived per round                                                     | keeps the fixed point well-defined and determinism trivial                                                                                                                                                                               | `graph.ts`, `docs/roadmaps/02-retries.md` |
+| Iterate rather than sweep topologically                                                                                            | nothing stops a user drawing a cycle; a design that does not settle is an issue, not an error                                                                                                                                            | `graph.ts`                                |
+| `served = offered × min(1, effectiveRps × shedAbove / offered)`, proportional across request classes                               | a shedder refuses before saturation; choosing which request class to drop is a feature nobody has built                                                                                                                                  | `design-index.ts` `getThroughputShare`    |
+| `queueCapacity` is absent from loss                                                                                                | M/M/1/K: below saturation a queue blocks nothing at any depth, above it the blocked fraction is `1 − 1/ρ` at any depth — loss belongs to the ceiling, wait to the queue                                                                  | `design-index.ts`                         |
+| Each node has its own α. It is off (α = 1) until a sign flip in a request class of the node; then 0.5, halving to 0.125            | the map is not monotone (the text below this table), so a request class can flip between rounds; the damped eigenvalue `1 + α(λ − 1)` maps period-2 to zero at α = 0.5. A flip at one end of a large design does not slow the rest of it | `graph.ts`, `docs/roadmaps/02-retries.md` |
+| Convergence: relative ε = 1e-4 per node per request class, floor 0.001 rps, on the undamped residual                               | crosses the old flat 0.5 rps at exactly 5,000 rps; the residual keeps ε meaning the same damped or not                                                                                                                                   | `graph.ts` `hasConverged`                 |
+| `MAX_ITERATIONS = 64`                                                                                                              | depth plus a geometric tail                                                                                                                                                                                                              | `graph.ts`                                |
+| A cycle's latency iterates: a re-entry reads last round's downstream terms                                                         | seeding zero under-reported latency, therefore timeouts, therefore retries, in exactly the topology most likely to storm                                                                                                                 | `walk.ts` `CycleSeed`                     |
+| Latency has its own settle test, only on cycle nodes                                                                               | elsewhere latency is a pure function of load; asking everywhere changes iteration counts on every shipped design                                                                                                                         | `graph.ts` `hasLatencyConverged`          |
+| Not settled at the cap: a flip in any round → oscillating; Δ/total > 1% → diverging; else unfinished                               | damping eases after a calm round, so α at the cap does not say whether the solve flipped                                                                                                                                                 | `graph.ts`                                |
+| At the cap with no load that grows, close only where each load, p50, p99 and error share moved by 1% or less in the last 16 rounds | a solve that flipped can be close, and a solve that did not flip can move by 30%. The status does not tell the two apart                                                                                                                 | `last-rounds.ts`                          |
+| An unsettled cycle's final walk is seeded with nothing, and so is one whose wait is above 64 laps                                  | seeds at the cap are a multiple of the cap, not an answer                                                                                                                                                                                | `graph.ts`                                |
 
 At ρ = 1 the shedder loses 5% of the load, and M/M/1/K loses 0.2%. This error is in the safe direction for the
 served rate. It is in the unsafe direction for a caller whose pool waits on the node. The refused
@@ -813,7 +872,9 @@ stays only if it settles. Item 32 of §8.
 **The recovery figure** _(Phase 56, step 6)_. Each rung below the first break gets a second
 solve, from a storm: each node starts at the load where each retried call spends each attempt that
 its budget allows. In a design with a wait cycle, it starts at 20 times its calm load. A rung
-recovers where both solves settle and the storm offers each node its calm load within 1%. At the
+recovers where the board shows no storm warning: the error rate of the storm solve is less than 0.2
+above that of the calm solve. Until 2026-12-26, a rung recovered where both solves settled and the
+storm offered each node its calm load within 1%. No example, starter or bench tree moved. At the
 first rung that does not recover, the ladder searches the steps of the slider below it, as for a
 break.
 
@@ -822,6 +883,32 @@ level. Where no level recovers, it says "Does not recover from a storm at any tr
 figure does not report a level above the first failure that recovers again. The solve offers each
 node its load whatever happens to the requests, so the figure assumes clients that do not wait for
 an answer. `traffic-sweep.ts` `readLadder`.
+
+**The board shows a retry storm** _(2026-12-26)_. A design with a retried call can have two steady
+states: the calm state and a storm that its own retries hold. `solveWithRetryStorm`
+(`solver/retry-storm.ts`) gives the figures that each surface shows. First it solves from the calm
+start and reads the onset share there. That is the share of the tries of the likeliest retried call
+that wait long enough for their retries to fill the target alone. Then it solves from a storm, and
+`readRetryStormState` reads the state:
+
+| State              | Condition                                                | What the result shows                                                |
+| ------------------ | -------------------------------------------------------- | -------------------------------------------------------------------- |
+| `calm`             | the storm solve fails less than 0.2 more of the requests | the calm figures                                                     |
+| `retry-storm`      | a gap of 0.2 or more, and a share of 10⁻⁴ or more        | the storm figures. The rule `retry.storm` fires                      |
+| `fails-in-a-burst` | a gap of 0.2 or more, and a share of less than 10⁻⁴      | the calm figures. The rule `retry.storm-can-start` warns on the call |
+
+In a storm, the target of the call has the status `retry-storm`, and each figure of the system is
+past the break. A target that keeps up in the calm state is `isHeldByStorm`. The rules about its
+capacity do not fire on it, and it is in the "Also failing" line of the storm. A target over its
+limit in the calm state has a cause of its own, so both issues stay. Where no call can leave the
+calm state, a caller that needs no burst check gets the calm solve alone, with the state
+`calm-or-burst`.
+
+The ladder reads the state with the same function. Where the board shows a storm that breaks a node
+below the first calm break, the break is there. The solver calls 234 designs a retry storm. In 20 of
+them, a second event simulation, which is not in the repository, showed less than 1% failed requests
+and no storm that lasts. The edge case is a timeout close to the time that the target needs to empty
+its queue. Item 66 of §8.
 
 **The cap classifies, and the message names a cause only where one exists** _(fixed)_. A
 70-node acyclic chain reached the cap and named a node at 17% as over-capacity, because the
@@ -949,7 +1036,7 @@ each keystroke.
 | Unawaited async adds queue depth, lag and consumer load off the caller's budget          | `toModelLimits`      |                                                              | Nothing. The event simulation has no consumer of a queue                                                                                                                                                |
 | Shedding is proportional across request classes; no priority                             |                      | `design-index.ts`                                            | Nothing. The event simulation has one request class                                                                                                                                                     |
 | Arrivals are Poisson (`Ca² = 1`), retries and fan-out included                           |                      | `node.ts`, scoping note §11                                  | `testbeds/bursty-arrivals.mjs`, for one node only (§2.1). A parallel fan-out of 10 into a target at 90% reads its p99 45% low (§8 item 50)                                                              |
-| Attempts are iid; a timing-out attempt is drawn from the served population               |                      | `retry-wait.ts`                                              | Nothing in §9 isolates it, because few attempts time out in `stall-with-budget`. A probe by hand reads the p99 14% to 22% low where the timeout fires. §8 item 46 has the size and the form of a repair |
+| Attempts are iid; a timing-out attempt is drawn from the served population               |                      | `retry-wait.ts`                                              | Nothing in §9 isolates it, because few attempts time out in `stall-with-budget`. A probe by hand reads the p99 14% to 20% low where the timeout fires. §8 item 46 has the size and the form of a repair |
 | A rejected-at-admission call is charged the served population's latency on every attempt |                      | this document                                                | §9, `rate-limit-retried`. The p50 is 15% high and the p99 54% high                                                                                                                                      |
 | The headline p99 is a maximum over request classes                                       |                      | `CLAUDE.md`, `solve.ts`                                      | Nothing in §9. With 0.1% of the traffic on a path of 2 s, the headline p50 is 2,012 ms, where 99.9% of the requests take 12 ms                                                                          |
 | A cache absorbs reads only; every edge off a cache carries misses only                   |                      | `edge.ts`; the second half, this document                    | Nothing. The cache of the event simulation also absorbs reads only                                                                                                                                      |
@@ -957,13 +1044,13 @@ each keystroke.
 | Range scans, replication lag, durability, eviction, consistency                          |                      | registry `caveats`                                           | Nothing                                                                                                                                                                                                 |
 | Writes do not slow each other: no lock, past the charge of a write to each copy          |                      | the Phase 56 record, decided 2026-12-07                      | Nothing. The event simulation has no lock                                                                                                                                                               |
 | Cost is a dimensionless weight; one user rate converts it                                |                      | `docs/roadmaps/05-fallbacks.md`                              | Nothing                                                                                                                                                                                                 |
-| `queueCapacity` is read as two different queues                                          |                      | this document                                                | §9, `over-rate`. The p50 is 14% low                                                                                                                                                                     |
+| `queueCapacity` is read as two different queues                                          |                      | this document                                                | §9, `over-rate`. The p50 and the p99 are 1% low there                                                                                                                                                   |
 | A rate limit has no burst: the board refuses each request above the rate                 |                      | this document (§1.8)                                         | §9, `rate-limit`. The board admits within 0.1%                                                                                                                                                          |
 | A chain adds the quantiles of its nodes: exact only when a slow request is slow at each  |                      | `scope-model-trust.md` T6, kept 2026-12-06                   | §9, `chain`, `chain-correlated`                                                                                                                                                                         |
 | Parallel calls to different targets wait for the slowest call, not the longest of them   |                      | this document (§3.4), found 2026-12-07                       | §9, `parallel-3`, `held-slots-parallel`                                                                                                                                                                 |
 | A fleet is N independent queues, never a pooled one                                      |                      | this document                                                | The event simulation pools a fleet. Against it, App Server × 16 at 95% reads 31% high, and 4-server replicas × 16 read 373% to 417% high. Safe. One set of runs, not reproduced                         |
 | The congestion factor is a mean ratio applied to two quantiles                           |                      | `walk.ts`, this document (§2.3)                              | §9, `control-1500`, `control-2400`, `control-2700`, and the table of §2.3                                                                                                                               |
-| Requests come from clients that do not wait for an answer                                |                      | this document (§4)                                           | §9.6, `held-slots`, `held-slots-parallel`, `back-pressure`, `over-rate`, `stall`. The answered rate agrees within 1%. The error share agrees only past what the entry holds                             |
+| Requests come from clients that do not wait for an answer                                |                      | this document (§4)                                           | §9.6, `held-slots`, `held-slots-parallel`, `back-pressure`, `over-rate`, `stall`. Clients that wait get the answered rate of open arrivals within 1%, but not in `stall`. Their error share is lower    |
 | A node's own time does not grow with its count of calls                                  |                      | `docs/evidence/scope-alibaba-traces.md` §9, found 2026-12-08 | `testbeds/alibaba/own-time.py`. In 92% of 66 production endpoints, a second call adds own time: a median of 0.5 ms on 2 ms                                                                              |
 | A `parallelServers` of 50,000 (`realtime-server`) costs a 50,000-step recursion per call |                      | this document — 105ms for twenty solves, against 1ms         | Nothing. It is a cost in time, and not an error                                                                                                                                                         |
 
@@ -978,10 +1065,10 @@ the event simulation. The product owner agreed this on 2026-12-06.
 The audit that produced this document found the defects below. Each is reproduced with numbers
 in `docs/evidence/scope-simulation-audit.md`, which also holds the options and the recommendation
 for each one that moves a solver number. The standing rule is that a solver number move is
-signed off before it lands. Of the 64 items, 29 have a repair, and the repair of item 12 was
-declined. The other 34 are open. A review of the solver on 2026-12-21 added items 42 to 64, and
-sized items 16, 21, 26 and 33 again. Items 26, 33, 41 and 43 each have a repair for one of their
-forms.
+signed off before it lands. Of the 66 items, 30 have a repair, and the repair of item 12 was
+declined. The other 35 are open. A review of the solver on 2026-12-21 added items 42 to 64, and
+sized items 16, 21, 26 and 33 again. Items 21, 26, 33, 41 and 43 each have a repair for one of
+their forms.
 
 1. ~~Write cost reaches status only.~~ **Fixed** — §1.4.
 2. ~~The drain plateau fires at the shed threshold.~~ **Fixed** — §2.4.
@@ -1017,6 +1104,9 @@ forms.
     69% high at 51%. Its p50 is low at each share below 50%: the direction that is not safe.
     Sized on 2026-12-21.
 
+    The mean hold of a thread pool had the same step at 50%, and the repair of 2026-12-27 removed
+    it (item 21). The two quantiles of the latency stay as they are.
+
 17. Calls in sequence are read as parallel — §3.4. The slowest call sets the wait, and no edge can
     say that calls run in sequence. For three calls in sequence the p50 is 48% low, and for ten
     calls 74% low: the direction that is not safe. Phase 56, number pass.
@@ -1040,23 +1130,39 @@ forms.
     the ledger refuses half of its calls. There the hold of orders changes by 18% within 0.02% of
     its rate. Found on 2026-12-07, and open: the repair needs a mean in the walk.
 
-    The same mean is wrong where a share of the requests makes a call (item 16). Take a caller
-    with 64 threads, which calls a target that always takes 1 s, at 1,500 rps:
+    ~~The same mean is wrong where a share of the requests makes a call.~~ **Fixed** — §1.7, on
+    2026-12-27. The mean hold is now the mean over the sets of calls that a request can make, each
+    set with its probability. Take a caller with 64 threads, which calls a target that always
+    takes 1 s, at 1,500 rps:
 
-    | Share that calls | Board serves | Limit of the threads | Board ÷ limit |
-    | ---------------: | -----------: | -------------------: | ------------: |
-    |               2% |          812 |                1,500 |          0.54 |
-    |              10% |          812 |                  553 |          1.47 |
-    |              30% |          812 |                  201 |          4.05 |
-    |              50% |          812 |                  123 |          6.62 |
-    |              51% |           63 |                  120 |          0.53 |
-    |             100% |           63 |                   62 |          1.02 |
+    | Share that calls | Served before | Served now | Limit of the threads | Now over the limit |
+    | ---------------: | ------------: | ---------: | -------------------: | -----------------: |
+    |               2% |           844 |      1,500 |                1,500 |               1.00 |
+    |              10% |           844 |        562 |                  553 |               1.02 |
+    |              30% |           844 |        204 |                  201 |               1.02 |
+    |              50% |           844 |        125 |                  123 |               1.01 |
+    |              51% |            63 |        122 |                  120 |               1.02 |
+    |             100% |            63 |         63 |                   62 |               1.02 |
 
-    The served rate is flat on each side of 50%, and it steps there. The true mean hold is the
-    own mean plus the share times the mean of the callee, so it changes smoothly. From 10% to 50%
-    the pool serves 1.5 to 6.6 times what its threads let through: the direction that is not
-    safe.
-    Sized on 2026-12-21, with a probe by hand.
+    Before the repair the served rate was flat on each side of 50%, and it stepped there. From
+    10% to 50% the pool served 1.5 to 6.9 times what its threads let through: the direction
+    that is not safe.
+
+    A second event simulation, which is not in the repository, checked the repair. A design
+    holds where fewer than 1% of its requests fail, and it breaks where more than 5% fail. The
+    last 3 rows are designs that no repair saw.
+
+    | Designs                                                |  Cases | Board holds, simulation breaks | Board breaks, simulation holds |
+    | ------------------------------------------------------ | -----: | -----------------------------: | -----------------------------: |
+    | Random trees                                           |  9,000 |                     141 to 115 |                      108 to 87 |
+    | One caller and one target, 7 kinds of target           | 10,080 |                       28 to 28 |                     216 to 212 |
+    | One caller and one target, 5 kinds of call             |  5,040 |                       35 to 32 |                     107 to 137 |
+    | Random trees, not seen                                 |  3,000 |                       46 to 36 |                       40 to 32 |
+    | One caller and one target, 7 kinds of target, not seen |  3,360 |                         8 to 8 |                       83 to 81 |
+    | One caller and one target, 5 kinds of call, not seen   |  1,680 |                        15 to 2 |                       21 to 31 |
+
+    A design with no call for a share gives the same figures as before: 0 of 20,053 such cases
+    moved.
 
 22. The shared wait counts each call of a caller to the shared node, as if the calls run in
     sequence. Calls in parallel wait together, so for them the hold is too long and the ceiling
@@ -1124,7 +1230,7 @@ forms.
 28. ~~A thread pool adds no wait below its ceiling.~~ **Fixed** — §1.7, on 2026-12-09. The p50
     of `pool-wait` in §9.2 agrees with the event simulation, where it was 25% low. The p99 near
     the limit of a pool has the error of item 35.
-29. The CLI and the board differ in the last bits — §10. `Math.exp` and `Math.log` round
+29. ~~The CLI and the board differ in the last bits.~~ **Fixed** — §10, on 2026-12-08. `Math.exp` and `Math.log` round
     differently in each engine. Node and Chromium differ too, although both run V8. `pow` and
     `sqrt` agree. The fixed point makes a difference of one bit as large as 2 × 10⁻⁹, relative.
     No status and no value that is not a number differs. The check has 75 inputs: each scenario
@@ -1144,7 +1250,7 @@ forms.
     bit off. So the correctly rounded `pow` moves 0.1% of `pow` results in each engine. That is the known
     cost of one rule for all three functions. The repair moves each figure in its last
     bits. **It landed on 2026-12-08**, and `pnpm check:engines` finds no difference.
-30. A step of a scaler can leave a design with no steady state — §4. Take an App Server that calls an SQL store. The App Server scales from 2 to 16 replicas, and the store from 1 to 8. Each call has a timeout of 40 ms and 3 attempts. At 2,700 rps, a load above 2,800 rps on the store adds a second replica. Below
+30. ~~A step of a scaler can leave a design with no steady state.~~ **Fixed** — §4, on 2026-12-08. Take an App Server that calls an SQL store. The App Server scales from 2 to 16 replicas, and the store from 1 to 8. Each call has a timeout of 40 ms and 3 attempts. At 2,700 rps, a load above 2,800 rps on the store adds a second replica. Below
     that load, timeouts add retries, so the next round offers the store more than its load.
     Above it, the second replica stops most of the retries, so the next round offers less. No
     load is then a fixed point. From about 2,670 to 2,750 rps the solve ran to its cap of 64 rounds and reported `oscillating`. It showed the figures of the round where it stopped. A scaler with no
@@ -1244,10 +1350,9 @@ forms.
     such call is a candidate, so a full pool with a call always names one. Take one App Server with
     16 threads and a call across a 1 ms hop to a store with room. Its own work is 12 ms at the
     median and the call wait is 7 ms. With no call, the pool is full at the same rates. With the
-    call, the card's "Waits on" row names the store, and `service.thread-pool-full-utilisation-low` or
-    `service.thread-pool-full-near-capacity` fires and blames the call. The row and the two rules
-    read one definition, so they agree. Both rules give the repairs that add threads first, and
-    those are right here. Found on 2026-12-12, with a hand-made probe. **Decided on 2026-12-12:**
+    call, the card's "Waits on" row names the store, and `service.thread-pool-full` fires and
+    blames the call. The row and the rule read one definition, so they agree. The rule gives the
+    repairs that add threads first, and those are right here. Found on 2026-12-12, with a hand-made probe. **Decided on 2026-12-12:**
     a known limit. Open.
 38. A fan-out into a rate limit misreads the load and the refusals — §1.8. The board reads a
     fan-out as N parallel calls. Each call is load on the target, and the refusals of the calls
@@ -1418,8 +1523,8 @@ probes and the prototypes are kept outside the repository.
     nodes and the edges in the order of their ids, as the solve key does. So each order of the file
     gives one answer, and the cache agrees with `solve()`. A change of an id can still change which
     caller pays. In 24,000 solves of 4,000 random designs, 453 depended on the order of the nodes,
-    and none does now. The repair moved 143 of them. No figure of a starter moved, except in its
-    last bits.
+    and none does now. The repair moved 143 of them: 4 of those stopped settling, and 5 started. No
+    figure of a starter moved, except in its last bits.
 
 44. ~~A full pool can serve up to 5.3% more than its limit.~~ **Fixed** — §1.7, on 2026-12-21.
     An App Server at a rate of 800, with a service time of 10 ms and 12 threads, called a service
@@ -1435,14 +1540,15 @@ probes and the prototypes are kept outside the repository.
     was the smaller of the wait and the timeout, so the call was free. Take an app server that calls
     one with 2 replicas, which serve 1,600 rps, with a timeout of 0. At 1,700 rps the p50 of the
     caller read 12 ms and its status was `healthy`. It now reads 1,596 ms and `queueing`, the
-    figures with no timeout, to the bit. In 24,000 solves of 4,000 random designs, 869 change. 284 of
-    them had a wait below 0, and none has now.
+    figures with no timeout, to the bit. In 24,000 solves of 4,000 random designs, 863 change. 260 of
+    them had a wait below 0, and none has now. One design stopped settling, at each of its six
+    levels of traffic.
 
     The rules read such a timeout as a timeout until the same day. They now agree with the solver, so
     `retry.without-timeout` fires on it. The Timeout field of the inspector starts at 1, and an empty
     field is no timeout.
 
-46. A retried call whose timeout fires reads its p99 14% to 22% low — §3.4. The wait of k attempts
+46. A retried call whose timeout fires reads its p99 14% to 20% low — §3.4. The wait of k attempts
     comes from k draws of one attempt (`retry-wait.ts`). In truth each of the k − 1 attempts that
     fail costs the timeout, and only the last attempt is a draw below the timeout. So the mean is
     right and the shape is not. Against a simulation of the calls:
@@ -1476,13 +1582,13 @@ probes and the prototypes are kept outside the repository.
     timeout. The system figures of that design now read 10.998 ms and 60.997 ms at 10⁸ and
     10⁹ ms. Before, they read 1.0 ms, the front end's own time. No starter figure moved.
 
-49. ~~A cycle with no timeout can show Infinity and NaN, under the wrong finding.~~ **Fixed** — §4,
+49. ~~A cycle with no timeout can show Infinity and NaN, under the wrong issue.~~ **Fixed** — §4,
     on 2026-12-25. Where the calls of a cycle multiply, each round multiplies its wait too. After 64
-    rounds the system p99 was not finite, or it was millions of years. The only finding was about
+    rounds the system p99 was not finite, or it was millions of years. The only issue was about
     the load, because the solve looked for an endless wait only where the load settled. Now a cycle
     whose load did not settle gets a test of its own. A lap in each round adds at most one lap to the
     wait. So a wait above 64 laps grew faster, and nothing limits it. The solve then gives the wait
-    of one lap and the finding "Synchronous cycle with no timeout". In 24,000 solves of 4,000 random
+    of one lap and the issue "Synchronous cycle with no timeout". In 24,000 solves of 4,000 random
     designs, 108 change, and none of them settles before or after. 10 had a figure that was not
     finite, and none has now.
 
@@ -1579,27 +1685,28 @@ probes and the prototypes are kept outside the repository.
     both. Found on 2026-12-21, with one probe of the kernel. Not reproduced. Open.
 
 59. ~~The search for the wait of a retried call can stop at the wrong place.~~ **Fixed** — §3.4, on
-    2026-12-25. The search accepted a small Newton step. On a narrow component of the mixture a step
-    can be small where the level is still far, so the search stopped before it. Now the level must
-    be within 10⁻³ of the wanted one too. Of 60,000 waits of random calls against an exact search,
-    1,890 were off by more than 1%, and none is now. The largest error is now 0.006%. Most of the
-    1,890 have a p99 of at most 1.0001 times the p50. 78 have a wider pair, and those were off by up
-    to 75%. The error went both ways.
+    2026-12-27. The search accepted a small Newton step. On a narrow component of the mixture a
+    step can be small where the level is still far, so the search stopped before it. Now the level
+    must be within 10⁻³ of the wanted one too. Of 60,000 waits of random calls against an exact
+    search, 1,890 were off by more than 1%, and none is now. The largest error is now 0.006%. Most
+    of the 1,890 have a p99 of at most 1.0001 times the p50. 78 have a wider pair, and those were
+    off by up to 75%. The error went both ways.
 
-    In 24,000 solves of 4,000 random designs, 735 change, and most of them by very little. 276
-    settled solves were more than 1% off the exact search, and 70 are now. 206 came closer, and none
-    went further away.
+    In 24,000 solves of 4,000 random designs, 662 settled solves change. 622 come closer to a solve
+    with an exact search, 28 stay as far, and 12 go further away, by at most 0.04 percentage points.
+    386 were more than 1% off, and 83 are now. No solve stops settling, and 6 of one design start to.
+    The cause of the 83 is not known.
 
 60. A client's backlog depends on the replicas of the client — §1.6. A client with 1 replica shows a
     backlog of 214.79, and the same client with 0 replicas shows 0. The bound is the queue times
     the replicas (`node-state.ts`). The figure is for display only. Found on 2026-12-21, with a
     probe by hand. Open.
 
-61. ~~The finding for a solve that does not settle can name a node that is still.~~ **Fixed** — §4, on
+61. ~~The issue for a solve that does not settle can name a node that is still.~~ **Fixed** — §4, on
     2026-12-25. It named the client, whose load moved 0% in each round, where the store behind it was
     at 358% of its rate. `getDivergence` (`graph.ts`) looks for the node that is the furthest above
     its rate, and it left out the write charge of §1.4. It now reads the utilisation that the node
-    shows, so the finding names the store and gives "3.6× its capacity". In 24,000 solves of 4,000
+    shows, so the issue names the store and gives "3.6× its capacity". In 24,000 solves of 4,000
     random designs, 22 name another node. No figure moves.
 
 62. The log-normal shape reads the timeouts of a narrow target low, and the floor on `Cs²` hides it
@@ -1628,6 +1735,14 @@ probes and the prototypes are kept outside the repository.
     figure is 52.7% or 26.7% low. At 8 and 16 times the traffic the solve gives the same rates.
     The headroom panel reads the storm solve, so it can show a worse state than the system holds.
     The direction is safe. Found on 2026-12-21, against the event simulation. Open.
+
+66. At the edge, the board shows a retry storm where a simulation does not always fail — §4. A small
+    server runs at 95%, and its queue empties in about the time of the timeout of the call into it.
+    The board shows "Retry storm", and 100% of the requests fail. The solver calls 234 designs a
+    retry storm. In 20 of them, a second event simulation, which is not in the repository, showed
+    less than 1% failed requests and no storm that lasts. That simulation is written separately from
+    the one of §9, with its own code, and it can make a surge in the traffic. The item, found on
+    2026-12-26, is open, and its direction is safe.
 
 ---
 
@@ -1663,8 +1778,8 @@ The event simulation has five assumptions:
    queue has `queueCapacity` places for each replica, as the board has.
 5. A service has no shed threshold. It serves up to its full rate, and it refuses a request only
    when its thread pool and its queue are full. The board refuses above `shedAbove` (§2.4). So
-   above its rate, the board answers 5% to 10% less than the event simulation, and `over-rate`
-   shows it.
+   above its rate, the board answers up to 10% less than the event simulation. `over-rate` shows
+   4%, and the `shared-store` rows at the rate of their store show 9% to 10%.
 
    It also moves the switch of a caller's pool. Past its rate, a store of the board admits less,
    so the hold of a caller is short. The pool then passes the store one replica early (§8 item
@@ -1770,9 +1885,11 @@ is independent. When a slow request is slow at each service, the error is 0%. At
 0.5 it is 18%.
 
 The error also increases with each level of parallel calls. On a tree where each service calls
-three services, the ceiling of the root is 17% too high with 40 services. With 121 services it is
-45% too high. With one call for each service, it is 5% too low with 5 services.
-`pnpm exec tsx docs/evidence/testbeds/concurrency-ceiling/parallel-wait.ts` prints these figures.
+three services, the ceiling of the root is 19% too high with 40 services. With 121 services it is
+45% too high, and with 364 services 68%. With one call for each service, it is 4% too low with
+5 services. The p99 of a chain errs more than in `chain` too: with five services it is 73% high,
+and with six 81% high. `docs/evidence/testbeds/concurrency-ceiling/parallel-wait.ts` prints these
+figures: `pool 0 0.5 1` for the correlations, and `tree "3 4"` for 121 services.
 
 Six rows show items 24, 25 and 28 of §8, which the second pass of Phase 56 repaired on
 2026-12-09. The service in each has few servers or few threads. The board reads its pool as a
@@ -1820,9 +1937,10 @@ board finds that wait, and each caller serves its threads over its own hold and 
   of the rate of the store, and the event simulation refuses nothing.
 - The rate that the board serves at each caller, before the store refuses, is 0.07% below the
   exact answer in §9.4. That is the margin that a ceiling keeps below a step.
-- The p50 of each caller is within 4% of the event simulation, except `b` in
-  `shared-store-narrow`, at −9%. The board adds the wait, which is a mean, to both quantiles of a
-  caller that it does not hold back. The wait in the event simulation has a spread.
+- The p50 of each caller is within 4% of the event simulation, except for `b` in
+  `shared-store-narrow`, at −9%, and for the two rows of `shared-store-quiet`, at −8%. The
+  board adds the wait, which is a mean, to both quantiles of a caller that it does not
+  hold back. The wait in the event simulation has a spread.
 - The p99 of `shared-store-quiet` is 32% high because the board adds the quantiles of a chain
   (T6), as `chain` shows. That also adds to the p99 of `b` in `narrow` and in `even`.
 - `shared-store-unequal` was the case of item 26 of §8. The store refuses half of the calls, and a
@@ -1951,39 +2069,46 @@ runs the rows that are in overload, at the seed of the error table. Each figure 
 |                     | open arrivals         |     498 |      121 |  75.7% |  5.2 s |
 |                     | 1,002 clients, Z 1 s  |     362 |      122 |  66.3% |  5.2 s |
 |                     | 552 clients, Z 100 ms |     121 |      121 |   0.2% |  4.4 s |
-| held-slots-parallel | open arrivals         |     497 |       96 |  80.7% |  6.6 s |
+| held-slots-parallel | the board             |     500 |      121 |  75.9% |        |
+|                     | open arrivals         |     497 |       96 |  80.7% |  6.6 s |
 |                     | 1,141 clients, Z 1 s  |     502 |       96 |  80.9% |  6.6 s |
 |                     | 691 clients, Z 100 ms |     514 |       96 |  81.3% |  6.6 s |
-| back-pressure       | the board             |   2,400 |    1,998 |  25.1% |        |
+| back-pressure       | the board             |   2,400 |    1,799 |  25.1% |        |
 |                     | open arrivals         |   2,399 |    1,981 |  17.4% | 317 ms |
 |                     | 2,471 clients, Z 1 s  |   1,993 |    1,991 |   0.1% | 237 ms |
 |                     | 311 clients, Z 100 ms |   1,988 |    1,986 |   0.1% |  53 ms |
-| over-rate           | the board             |   3,600 |    2,850 |  20.9% |        |
+| over-rate           | the board             |   3,600 |    2,849 |  20.9% |        |
 |                     | open arrivals         |   3,599 |    2,975 |  17.3% | 212 ms |
 |                     | 3,643 clients, Z 1 s  |   3,032 |    2,982 |   1.7% | 204 ms |
 |                     | 403 clients, Z 100 ms |   2,977 |    2,976 |   0.1% |  34 ms |
-| stall               | open arrivals         |   1,992 |        0 | 100.0% |        |
+| stall               | the board             |   2,000 |    1,999 |   0.1% |        |
+|                     | open arrivals         |   1,992 |        0 | 100.0% |        |
 |                     | 2,039 clients, Z 1 s  |   1,853 |        0 | 100.0% |        |
 |                     | 239 clients, Z 100 ms |   1,965 |    1,963 |   0.1% |  20 ms |
 
-**The answered rate agrees within 1% on each row.** The entry serves what its capacity lets it
-serve, whatever kind of client sends the work.
+**Clients that wait get the answered rate of open arrivals, within 1%.** The entry serves what its
+capacity lets it serve, whatever kind of client sends the work. In `stall` this is not so: the
+smaller population there recovers. The board itself errs on these rows as §9.2 says: the same rate
+on `held-slots`, 26% high on `held-slots-parallel`, 9% low on `back-pressure` and 4% low on
+`over-rate`. On `stall` it answers each request, and open arrivals get no answer.
 
 **The error share depends on what the entry holds.** Each entry here holds 640 requests: 128 slots
 and a queue of 512. The clients that are not thinking are N − X·Z, where X is the answered rate.
 When they fit in the entry, the overload is a wait and not an error. On `held-slots` at 100 ms,
 540 clients are in the entry and 0.2% fail. At 1 s, 880 are in the entry, and 66% fail. On
-`over-rate` at 1 s, 661 are in the entry, and 1.7% fail. So the error share of the board is right
-for open arrivals, and for a population that is more than the entry holds. Below that, the same
-overload shows as a wait of up to 4.4 s at the median, and the error share is near zero.
+`over-rate` at 1 s, 661 are in the entry, and 1.7% fail. So the error share of the board is a
+figure for open arrivals, and for a population that is more than the entry holds. It has the error
+of §9.2 there. Below that, the same overload shows as a wait of up to 4.4 s at the median, and the
+error share is near zero.
 
 **A closed loop limits a storm.** Its clients cannot offer more than N / Z, whatever the retries do.
 On `stall`, 239 clients at 100 ms recover from the stall on five seeds of five. 600 clients at
 250 ms and 2,039 at 1 s do not recover on any of the five, and nor do open arrivals.
 
 **So the error share and the recovery figure of the board are on the safe side for clients that
-wait.** They are not figures for such clients. A design that serves waiting clients reads a high
-error share as a long wait, until its clients are more than it holds.
+wait, but not on `held-slots-parallel`.** There the board reads 75.9% of errors, and each kind of
+client gets about 81%. They are not figures for such clients. A design that serves waiting clients
+reads a high error share as a long wait, until its clients are more than it holds.
 
 ## 10. How each figure is checked
 
@@ -2010,14 +2135,14 @@ checks is not exact. A relation that holds says nothing about the size of the fi
 
 | Figure                                              | Strongest check today                                                                      | Known error                                                                                                                                                             | Where                  |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| The served rate at a full thread pool               | Exact, for two full pools that share one store                                             | −0.07%                                                                                                                                                                  | §9.4                   |
-| The answered rate, elsewhere                        | The event simulation                                                                       | −10% at a node at its rate, from the shed threshold (assumption 5 of §9.1)                                                                                              | §9.2                   |
-| The error share                                     | The event simulation                                                                       | Up to 10 points high at a node at its rate: the shed threshold of assumption 5                                                                                          | §9.2                   |
+| The served rate at a full thread pool               | Exact, for two full pools that share one store                                             | −0.07% there. With parallel calls it is too high: +26% with three calls, and +68% on a tree of 364 services (§8 item 20)                                                | §9.4, §9.2             |
+| The answered rate, elsewhere                        | The event simulation                                                                       | −10% at a node at its rate: the shed threshold (§9.1). −100% for a rare call that fails, as a fan-out (T1). In `stall` it answers all, and the simulation 0             | §9.2                   |
+| The error share                                     | The event simulation                                                                       | 10 points high at a node at its rate. 5 points low at a full pool with parallel calls. 100 points low in `stall`, and 90 high for a rare call that fails (T1)           | §9.2                   |
 | The congestion of one node                          | Exact, for exponential service: M/M/c                                                      | With the true count of servers: p99 up to 26% high, p50 up to 14% low, at ρ ≥ 0.9. The board's figures are within 3 points of the formula's at 16 and 64 servers (§9.5) | §2.3, §9.5             |
-| The congestion of one node, with log-normal service | The event simulation                                                                       | p99 7% high at ρ = 0.9                                                                                                                                                  | §9.2, the control rows |
-| The p50 and the p99 of a path                       | The event simulation                                                                       | Up to +51% on the p99 of a chain (T6), and −48% on the p50 of calls in sequence (T5)                                                                                    | §9.2                   |
+| The congestion of one node, with log-normal service | The event simulation                                                                       | p99 7% high at ρ = 0.9 with many servers. With few servers or few threads: p50 up to 56% high, p99 from 11% low to 53% high                                             | §9.2, the control rows |
+| The p50 and the p99 of a path                       | The event simulation                                                                       | p99 from −66% (a pool one replica early) to +265% (a rare call that fails). p50 from −74% (ten calls in sequence) to +333% (that rare call, as a fan-out)               | §9.2                   |
 | The break point of the headroom panel               | None of its own. It reads the answered rate and the error share, so it has their error     | —                                                                                                                                                                       | §4                     |
-| The recovery figure                                 | The event simulation, on one design                                                        | It assumes clients that do not wait for an answer. A small population of such clients recovers where it says "does not" (§9.6)                                          | §4, §9.2 `stall`       |
+| The recovery figure                                 | The event simulation, on one design                                                        | It assumes clients that do not wait for an answer. A small population of clients that wait recovers where it says "does not" (§9.6)                                     | §4, §9.2 `stall`       |
 | Utilisation and status                              | Arithmetic on the stated rate. Its error is the error of that rate                         | —                                                                                                                                                                       | §1.4, §1.5             |
 | `costUnits`                                         | Arithmetic. Three weights are a published price, and nothing compares a figure with a bill | —                                                                                                                                                                       | §5.1                   |
 
@@ -2096,12 +2221,14 @@ The two tests of item 24 were expected failures until the repair. They pass now.
 
 ### 10.4 What the claim of a single-digit error rests on
 
-`CLAUDE.md` says that with measured figures the arithmetic runs at a single-digit error in
-percent. The table above shows where that holds today, and where it does not.
+`CLAUDE.md` says that with measured figures the error is a single-digit percent for some figures,
+and much larger for others. The table above shows where the single digit holds today, and where it
+does not.
 
-- **It holds** for the served rate at a full thread pool. It also holds for the congestion of one
-  node with 64 servers, up to ρ = 0.9.
-- **It does not hold** for three kinds of figure:
+- **It holds** for the served rate at a full thread pool that makes no parallel calls. It also
+  holds for the congestion of one node with 64 servers, up to ρ = 0.9.
+- **It does not hold** for four kinds of figure:
+  - the served rate at a full thread pool with parallel calls. With three calls it is 26% high
   - the p99 of a node with few servers. With 16 servers it is 7.6% high at ρ = 0.8, and 22.5%
     high at ρ = 0.9 (§9.5)
   - the quantiles of a path

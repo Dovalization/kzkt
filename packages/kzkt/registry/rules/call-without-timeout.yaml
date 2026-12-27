@@ -1,0 +1,41 @@
+schema: kzkt/rule@1
+id: call.without-timeout
+severity: warn
+introducedIn: "0.4.0"
+title: Call with no timeout
+
+message: >-
+  This call has no timeout, so it can wait as long as the slowest response
+  takes.
+
+meaning: >-
+  When the target gets slow or stops, each call stays open. The caller fills
+  with calls that wait, and then its own callers wait too.
+
+howToFix: >-
+  Set a timeout. The suggested one cuts off almost no call that would succeed,
+  up to 8 times this traffic. A tighter one gives up sooner, but fails more
+  calls.
+
+# With retries the sharper rule speaks for the same call.
+supersededBy: [retry.without-timeout]
+
+# A client has no thread that a wait can hold.
+match:
+  kind: edge
+  where:
+    edge:
+      awaited: true
+      hasTimeout: false
+      from:
+        node:
+          archetype: [proxy, service, datastore, cache, queue, stream]
+
+fix:
+  kind: change
+  field: timeoutMs
+  valueFrom:
+    kind: callerWait
+    trafficFactor: 8
+    percentile: p99
+    marginFactor: 4

@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 
+import { buildGitProviderOffers } from "@/app/designs/git-provider-offers";
 import { requireAccountStore } from "@/app/designs/session-store";
 import { sceneHref } from "@/app/scenes";
 import { AccountPanel } from "@/components/auth/account-panel";
@@ -13,11 +14,8 @@ import { RepositoryListSkeleton } from "@/components/ui/skeletons";
 import { DesignsTable } from "@/components/workspace/designs-table";
 import { EncryptLocalDesigns } from "@/components/workspace/encrypt-local-designs";
 import { NewDesign } from "@/components/workspace/new-design";
-import { findClientHost, findConnectableGitProviders } from "@/git-provider/config";
-import { buildConnectionKey, DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
-import { buildInstallUrl } from "@/git-provider/install";
+import { DEFAULT_GIT_PROVIDER_HOST } from "@/git-provider/identity";
 import { readCurrentConnections } from "@/git-provider/storage/connections";
-import { env } from "@/shared/infra/env";
 import { hasOwnAddress, SHARED_STORE } from "@/workspace/local-store";
 
 import type { Metadata } from "next";
@@ -39,15 +37,7 @@ export default async function DesignsPage() {
   const connectionsByKey = await readCurrentConnections();
   const connections = Object.values(connectionsByKey);
   const isAddressed = hasOwnAddress(store);
-  const gitProviders = findConnectableGitProviders(env).map((gitProvider) => {
-    const host = findClientHost(env, gitProvider);
-    return {
-      gitProvider,
-      isConnected: buildConnectionKey(gitProvider, host) in connectionsByKey,
-      repositoryChoiceUrl:
-        gitProvider === "github" ? buildInstallUrl(env, host) : `https://${host}/projects/new`,
-    };
-  });
+  const gitProviders = buildGitProviderOffers(connectionsByKey);
   const newDesign = isAddressed ? (
     <NewDesign store={store} author={author} gitProviders={gitProviders} />
   ) : undefined;

@@ -4,7 +4,7 @@ import { fromDesignDocument, toDesignDocument, toWorkload } from "kzkt/design/fo
 import { FormatError } from "kzkt/design/format/errors";
 import { parseDesignText, toDesignText, tryParseDesignText } from "kzkt/design/format/text";
 import { COMPONENT_REGISTRY, REGISTRY_VERSION, RULES, RULES_VERSION } from "kzkt/registry/loader";
-import { RENAMED_RULE_IDS } from "kzkt/registry/renamed-rule-ids";
+import { RENAMED_RULE_IDS, RETIRED_RULE_IDS } from "kzkt/registry/renamed-rule-ids";
 import { SOLVE_FINDING_CATALOGUE } from "kzkt/simulation/solver";
 import {
   existsSync,
@@ -15,14 +15,21 @@ import {
   writeFileSync,
 } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import { parse as parseYaml } from "yaml";
 
 import { checkDesign, ConfiguredProfileMissing, solveSource } from "./check";
-import { CliConfig, CONFIG_FILE, type FailOn } from "./config";
+import {
+  type CliConfig,
+  CONFIG_FILE,
+  ConfigError,
+  type FailOn,
+  parseConfig,
+  readIgnoredRules,
+} from "./config";
 import { diffDesigns } from "./diff";
 import { type DiffFormat, formatDiff } from "./diff-report";
 import { explainText } from "./explain";
-import { formatRenameNotice, resolveIgnoredRules } from "./ignored-rules";
+import { FILE_ISSUES } from "./file-issues";
+import { formatRenameNotice, formatRetiredNotice } from "./ignored-rules";
 import {
   withoutWorkflowCommands,
   withVisibleControls,
@@ -62,7 +69,7 @@ const USAGE = `kzkt ${VERSION}
   kzkt check [paths…]      Solve every design found and report what the rules say
   kzkt diff <base> [paths…] Say what changed, against the same paths under <base>
   kzkt solve [paths…]      Solve every design found and print its figures
-  kzkt explain [id]        Say what a finding means; with no id, list them
+  kzkt explain [id]        Say what an issue means; with no id, list them
   kzkt fmt [paths…]        Rewrite designs in canonical form
   kzkt version             Print the engine, registry and rules versions
 
@@ -231,37 +238,9 @@ const readDiffSources = (root: string, paths: readonly string[]): DesignSource[]
   return presentPaths.length === 0 ? [] : readDesignSources(root, presentPaths);
 };
 
-/** Every key this build reads, so a refusal can name the alternatives. */
-const formatConfigKeys = (): string => Object.keys(CliConfig.shape).sort().join("`, `");
-
 const loadConfig = (root: string): CliConfig => {
   const text = readIfPresent(join(root, CONFIG_FILE));
-  if (text === undefined) return {};
-
-  const parsed = CliConfig.safeParse(parseYaml(text) ?? {});
-  if (parsed.success) return parsed.data;
-
-  /*
-   * Named, not dumped. A `ZodError`'s own message is a JSON array of issues,
-   * and this one is read by somebody whose build just failed on a file they
-   * hand-wrote — the same audience `checkDesign` formats for, in the same shape.
-   */
-  const unknown = parsed.error.issues.flatMap((issue) =>
-    issue.code === "unrecognized_keys" ? issue.keys : [],
-  );
-
-  if (unknown.length > 0) {
-    throw new UsageError(
-      `${CONFIG_FILE} sets \`${unknown.join("`, `")}\`, which this build does not read. ` +
-        `It reads \`${formatConfigKeys()}\` — an unknown key is a typo, or one that needs a newer kzkt.`,
-    );
-  }
-
-  throw new UsageError(
-    `${CONFIG_FILE}: ${parsed.error.issues
-      .map((issue) => `\`${issue.path.join(".")}\`: ${issue.message}`)
-      .join("; ")}`,
-  );
+  return text === undefined ? {} : parseConfig(text);
 };
 
 // ── commands ──
@@ -303,23 +282,9 @@ const runCheck = (
   }
   const failOn: FailOn = askedFailOn ?? config.failOn ?? "error";
 
-  // A typo'd suppression that appears to work is how a gate stops gating.
-  const {
-    ruleIds: ignored,
-    unknownIds,
-    renameNotices,
-  } = resolveIgnoredRules(
-    config.ignore ?? [],
-    new Set(RULES.map((rule) => rule.id)),
-    RENAMED_RULE_IDS,
-  );
-  if (unknownIds.length > 0) {
-    throw new UsageError(
-      `${CONFIG_FILE} ignores ${unknownIds.map((id) => `\`${id}\``).join(", ")}, which no rule declares`,
-    );
-  }
+  const { ruleIds: ignored, notices } = readIgnoredRules(config);
   // On stderr, so stdout stays a report that a program can parse in every format.
-  for (const notice of renameNotices) writeError(`kzkt: ${CONFIG_FILE}: ${notice}\n`);
+  for (const notice of notices) writeError(`kzkt: ${CONFIG_FILE}: ${notice}\n`);
 
   const sources = readDesignSources(root, args.paths);
   if (sources.length === 0) {
@@ -338,6 +303,7 @@ const runCheck = (
       components: COMPONENT_REGISTRY,
       rules: RULES,
       gateProfiles: config.gateProfiles,
+      ignoredRules: ignored,
     });
   });
 
@@ -363,6 +329,7 @@ const runCheck = (
     report.annotations.some(
       (each) =>
         blocking.has(each.severity) &&
+        !each.isIgnored &&
         !ignored.has(each.ruleId) &&
         !reportOnly.includes(each.ruleId),
     );
@@ -500,11 +467,23 @@ const withFileStamp = (document: DesignDocument, file: DesignDocument): DesignDo
   };
 };
 
-/** The path, the line it came from, and one line for each value the reading wrote. */
-const describeRewrite = (designPath: string, parsed: ParsedDocument<DesignDocument>): string => {
+/** The path, the line it came from, and each entry of `ignore` that the rewrite takes out. */
+const describeRewrite = (
+  designPath: string,
+  parsed: ParsedDocument<DesignDocument>,
+  /** "is removed", or what a check says of a file that it does not write. */
+  fate: string,
+): string => {
   const origin =
     parsed.migratedFromSchemaLine === undefined ? "" : ` (from ${parsed.migratedFromSchemaLine})`;
-  return `  ${designPath}${origin}`;
+  const removed = parsed.slips
+    .filter(({ kind }) => kind === "refused-entry")
+    .map(({ keyPath, written }) => {
+      const line = parsed.positions?.get(`ignore[${keyPath[1] ?? ""}]`)?.line;
+      const where = line === undefined ? "" : `line ${line.toString()}: `;
+      return `\n    ${where}an entry of \`ignore\` with \`${written}\`, which switches nothing off, ${fate}`;
+    });
+  return `  ${designPath}${origin}${removed.join("")}`;
 };
 
 const LINK_LEADS_OUTSIDE =
@@ -541,7 +520,8 @@ const runFmt = (root: string, args: Args, write: (text: string) => void): number
       refused.push(`  ${source.design.designPath}: ${LINK_LEADS_OUTSIDE}`);
       return;
     }
-    changed.push(describeRewrite(source.design.designPath, read));
+    const fate = isCheckOnly ? "would be removed" : "is removed";
+    changed.push(describeRewrite(source.design.designPath, read, fate));
     if (!isCheckOnly) writeFileSync(path, formatted, "utf8");
   });
 
@@ -596,15 +576,19 @@ export function run(
     if (args.command === "solve") return runSolve(root, args, writeSafe, paint);
     if (args.command === "explain") {
       const [askedId] = args.paths;
+      if (askedId !== undefined && RETIRED_RULE_IDS.has(askedId)) {
+        write(`${formatRetiredNotice(askedId)}\n`);
+        return OK;
+      }
       const renamedTo = askedId === undefined ? undefined : RENAMED_RULE_IDS[askedId];
       if (askedId !== undefined && renamedTo !== undefined) {
         writeSafeError(`kzkt: ${formatRenameNotice(askedId, renamedTo)}\n`);
       }
       const id = renamedTo ?? askedId;
-      const text = explainText(id, RULES, SOLVE_FINDING_CATALOGUE, paint);
+      const text = explainText(id, RULES, [...SOLVE_FINDING_CATALOGUE, ...FILE_ISSUES], paint);
       if (text === undefined) {
         throw new UsageError(
-          `no rule or finding is called \`${String(id)}\`. \`kzkt explain\` lists them.`,
+          `no rule or issue is called \`${String(id)}\`. \`kzkt explain\` lists them.`,
         );
       }
       write(text);
@@ -622,7 +606,8 @@ export function run(
     writeSafeError(`kzkt: unknown command \`${args.command}\`\n\n${USAGE}`);
     return TOOL_ERROR;
   } catch (error) {
-    if (error instanceof UsageError || error instanceof ConfiguredProfileMissing) {
+    const isRefusal = error instanceof UsageError || error instanceof ConfigError;
+    if (isRefusal || error instanceof ConfiguredProfileMissing) {
       writeSafeError(`kzkt: ${error.message}\n`);
       return TOOL_ERROR;
     }

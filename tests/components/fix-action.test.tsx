@@ -111,6 +111,40 @@ function NeverSettles() {
   );
 }
 
+const AT_MAX = "scale.autoscaler-at-max-replicas";
+const WORKLOAD_AT_MAX = { ...buildDefaultWorkload("client"), rps: 20_000 };
+
+const atMax: Design = {
+  title: "A fleet at its maximum",
+  nodes: [
+    { id: "client", componentId: "client", replicas: 1 },
+    { id: "api", componentId: "app-server", replicas: 2, autoscale: { maxReplicas: 2 } },
+  ],
+  edges: [
+    {
+      id: "client-api",
+      from: { nodeId: "client" },
+      to: { nodeId: "api" },
+      mode: "sync",
+      fanout: 1,
+      timeoutMs: 2000,
+    },
+  ],
+};
+
+function AtMax() {
+  const finding = useFindings().find((each) => each.ruleId === AT_MAX);
+  const selected = useInteraction((state) => [...state.selection.nodes].join(" "));
+  const nodes = useDesign((state) => JSON.stringify(state.design.nodes));
+  return (
+    <>
+      <output aria-label="selected">{selected}</output>
+      <output aria-label="nodes">{nodes}</output>
+      {finding && <FixAction finding={finding} rule={ruleFor(AT_MAX)} />}
+    </>
+  );
+}
+
 describe("the board's help with a finding", () => {
   it("leads to the first edge with no network time, and changes nothing", async () => {
     render(
@@ -157,6 +191,25 @@ describe("the board's help with a finding", () => {
     expect(screen.getByLabelText("nodes").textContent).toBe(nodesBefore);
   });
 
+  it("leads to the max replicas of a fleet that cannot grow, and changes nothing", async () => {
+    render(
+      <CanvasProviders
+        scene={{
+          name: "design",
+          design: { id: "design-id", design: atMax, workload: { ...WORKLOAD_AT_MAX } },
+        }}
+      >
+        <AtMax />
+      </CanvasProviders>,
+    );
+    const nodesBefore = screen.getByLabelText("nodes").textContent;
+
+    await userEvent.click(await screen.findByRole("button", { name: "Show max replicas" }));
+
+    expect(screen.getByLabelText("selected")).toHaveTextContent(/^api$/);
+    expect(screen.getByLabelText("nodes").textContent).toBe(nodesBefore);
+  });
+
   it("has words for each rule with help, and none for a rule or a solver finding without", () => {
     const findingOf = (ruleId: string): Finding => ({
       ruleId,
@@ -170,6 +223,10 @@ describe("the board's help with a finding", () => {
 
     expect(getFixLabel(ruleFor(CROSSING), findingOf(CROSSING))).toBe("Set network time");
     expect(getFixLabel(ruleFor("retry.storm"), findingOf("retry.storm"))).toBe("Preview fix");
+    const insideTheHop = "network.timeout-inside-the-round-trip";
+    expect(getFixLabel(ruleFor(insideTheHop), findingOf(insideTheHop))).toBe("Show timeout");
+    const intoLimit = "retry.into-rate-limit";
+    expect(getFixLabel(ruleFor(intoLimit), findingOf(intoLimit))).toBe("Show retry budget");
     expect(
       getFixLabel(ruleFor("queue.no-consumer"), findingOf("queue.no-consumer")),
     ).toBeUndefined();

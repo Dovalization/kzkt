@@ -1,9 +1,27 @@
+import { APPROXIMATE_SIGN, formatPastBreakErrorRate } from "kzkt/simulation/figure-format";
+import { toPastBreakFigure } from "kzkt/simulation/past-the-break";
+import { splitFinding } from "kzkt/simulation/rules/findings-pipeline";
+import { STATUS_LABEL } from "kzkt/simulation/status-label";
+import { findUnsettledNodes } from "kzkt/simulation/unsettled-nodes";
+
 import { getNodeDisplayName } from "../design/display-name";
-import { type Paint, plain, SEVERITY_TONE, STATUS_TONE, type Tone, WIDTH, wrap } from "./terminal";
+import { resolveDesignIgnores } from "./design-ignores";
+import {
+  type Paint,
+  plain,
+  SEVERITY_TONE,
+  SEVERITY_WORD,
+  STATUS_TONE,
+  type Tone,
+  WIDTH,
+  wrap,
+} from "./terminal";
 
 import type { Design, NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
+import type { PastBreakMarks } from "kzkt/simulation/figure-format";
 import type { Finding, NodeState, SolveResult } from "kzkt/simulation/output";
+import type { Unsettled } from "kzkt/simulation/unsettled-nodes";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /**
@@ -32,6 +50,27 @@ const formatDuration = (milliseconds: number): string => {
 
 const formatPct = (fraction: number, digits: number): string =>
   `${(fraction * 100).toFixed(digits)}%`;
+
+/** A duration of a node or the system, rounded and marked where it is past the break. */
+const formatDurationOf = (marks: PastBreakMarks, milliseconds: number): string =>
+  marks.isPastBreak
+    ? `${APPROXIMATE_SIGN}${formatDuration(toPastBreakFigure(milliseconds))}`
+    : formatDuration(milliseconds);
+
+/** An error share of a node or the system. No errors and only errors print exactly. */
+const formatErrorsOf = (marks: PastBreakMarks, errorRate: number): string => {
+  const isEstimate = marks.isPastBreak === true && errorRate > 0 && errorRate < 1;
+  return isEstimate ? formatPastBreakErrorRate(errorRate) : formatPct(errorRate, 2);
+};
+
+/** A rate of a node, rounded and marked where retries or refusals feed it. */
+const formatRateOf = (marks: PastBreakMarks, rps: number): string =>
+  marks.isRatePastBreak
+    ? `${APPROXIMATE_SIGN}${formatRate(toPastBreakFigure(rps))}`
+    : formatRate(rps);
+
+const PAST_BREAK_NOTE =
+  "≈ marks a figure past the break. Refusals and retries feed it, so it is rounded.";
 
 const BAR_CELLS = 6;
 const PARTIAL_BLOCKS = ["", "▏", "▎", "▍", "▌", "▋", "▊", "▉"];
@@ -165,7 +204,7 @@ const buildNodeRow = (
   { name, shortId }: RowNames,
   state: NodeState | undefined,
   component: ComponentDefinition | undefined,
-  isConverged: boolean,
+  unsettled: Unsettled | undefined,
 ): NodeRow => {
   const counts =
     component === undefined ? new Map<InputSource, number>() : countInputs(node, component);
@@ -187,25 +226,29 @@ const buildNodeRow = (
     };
   }
 
-  const served = formatRate(state.throughputRps);
-  const offered = formatRate(state.offeredRps);
+  const served = formatRateOf(state, state.throughputRps);
+  const offered = formatRateOf(state, state.offeredRps);
+  // The board blanks the same figures on the same nodes: on a loop that never settles, or waiting on one.
+  const hasEndValues = unsettled === undefined;
   return {
     id: node.id,
     name,
     shortId,
-    // A solve that did not converge says only where the load grows, which is what throughput shows.
-    // Its status, utilisation, p99 and errors would read as figures, and they are not.
-    status: isConverged ? state.status : "—",
-    utilisation: component?.archetype === "client" || !isConverged ? undefined : state.utilisation,
+    status: STATUS_LABEL[state.status],
+    utilisation: component?.archetype === "client" || !hasEndValues ? undefined : state.utilisation,
     // Only a node that turned traffic away says how much it was offered.
     served: served === offered ? served : `${served} of ${offered}`,
-    p99: isConverged ? formatDuration(state.latencyP99Ms) : "—",
-    errors: isConverged ? formatPct(state.errorRate, 2) : "—",
+    p99: hasEndValues ? formatDurationOf(state, state.latencyP99Ms) : "—",
+    errors: formatErrorsOf(state, state.errorRate),
     inputs,
     defaultInputs,
-    tone: isConverged ? STATUS_TONE[state.status] : undefined,
+    tone: STATUS_TONE[state.status],
   };
 };
+
+const hasPastBreak = (solution: SolveResult): boolean =>
+  solution.system.isPastBreak === true ||
+  Object.values(solution.nodes).some((state) => state.isPastBreak || state.isRatePastBreak);
 
 export interface SolvedDesign {
   path: string;
@@ -219,6 +262,7 @@ export const buildNodeRows = (
   components: ReadonlyMap<string, ComponentDefinition>,
 ): NodeRow[] => {
   const shortIds = buildShortIds(solved.design.nodes.map((node) => node.id));
+  const unsettledNodes = findUnsettledNodes(solved.design.edges, solved.solution.findings);
   return listInFlowOrder(solved.design, solved.workload).map((node) =>
     buildNodeRow(
       node,
@@ -228,9 +272,38 @@ export const buildNodeRows = (
       },
       solved.solution.nodes[node.id],
       components.get(node.componentId),
-      solved.solution.status === "converged",
+      unsettledNodes.get(node.id),
     ),
   );
+};
+
+type NamedRow = Pick<NodeRow, "id" | "name" | "shortId">;
+
+/** A node by its name, and by its short id too where another node has the same name. */
+const formatNodeName = (row: NamedRow, rows: readonly NamedRow[], detail?: string): string => {
+  const isNameShared = rows.some((other) => other.id !== row.id && other.name === row.name);
+  const details = [
+    ...(isNameShared ? [row.shortId] : []),
+    ...(detail === undefined ? [] : [detail]),
+  ];
+  return details.length === 0 ? row.name : `${row.name} (${details.join(", ")})`;
+};
+
+/**
+ * Each node by the name that the board gives it, and by its short id too where another node has
+ * the same name.
+ */
+export const buildNodeNames = (
+  design: Design,
+  components: ReadonlyMap<string, ComponentDefinition>,
+): ReadonlyMap<string, string> => {
+  const shortIds = buildShortIds(design.nodes.map((node) => node.id));
+  const rows = design.nodes.map((node) => ({
+    id: node.id,
+    name: getNodeDisplayName(node.id, design, components),
+    shortId: shortIds.get(node.id) ?? node.id,
+  }));
+  return new Map(rows.map((row) => [row.id, formatNodeName(row, rows)]));
 };
 
 // ── the table ──
@@ -333,9 +406,9 @@ const UNSETTLED_FINDINGS = new Set([
 const formatFindingLines = (findings: readonly Finding[], paint: Paint): string[] =>
   findings.map((finding) =>
     wrap(
-      `${paint(finding.severity, SEVERITY_TONE[finding.severity])}  ${finding.message} ${paint(`(${finding.ruleId})`, "dim")}`,
+      `${paint(SEVERITY_WORD[finding.severity], SEVERITY_TONE[finding.severity])}  ${finding.message} ${paint(`(${finding.ruleId})`, "dim")}`,
       "  ",
-      " ".repeat(2 + finding.severity.length + 2),
+      " ".repeat(2 + SEVERITY_WORD[finding.severity].length + 2),
     ),
   );
 
@@ -361,16 +434,6 @@ const formatList = (items: readonly string[]): string =>
   items.length <= 1
     ? (items[0] ?? "")
     : `${items.slice(0, -1).join(", ")} and ${items.at(-1) ?? ""}`;
-
-/** A node by its name, and by its short id too where another node has the same name. */
-const formatNodeName = (row: NodeRow, rows: readonly NodeRow[], detail?: string): string => {
-  const isNameShared = rows.some((other) => other.id !== row.id && other.name === row.name);
-  const details = [
-    ...(isNameShared ? [row.shortId] : []),
-    ...(detail === undefined ? [] : [detail]),
-  ];
-  return details.length === 0 ? row.name : `${row.name} (${details.join(", ")})`;
-};
 
 /**
  * What the figures rest on, once per design: the nodes with a setting that is
@@ -412,7 +475,10 @@ export const formatSolvedDesign = (
 ): string => {
   const { design, workload, solution } = solved;
   const isConverged = solution.status === "converged";
-  const solverFindings = solution.findings.filter((finding) => finding.ruleId.startsWith("solve."));
+  const { entries } = resolveDesignIgnores(design.ignore);
+  const solverFindings = solution.findings
+    .filter((finding) => finding.ruleId.startsWith("solve."))
+    .flatMap((finding) => splitFinding(finding, entries).counted ?? []);
   const unsettled = solverFindings.filter((finding) => UNSETTLED_FINDINGS.has(finding.ruleId));
   const others = solverFindings.filter((finding) => !UNSETTLED_FINDINGS.has(finding.ruleId));
   const rows = buildNodeRows(solved, components);
@@ -423,13 +489,13 @@ export const formatSolvedDesign = (
     paint(solved.path, "dim"),
     paint(design.title, "bold"),
     "",
-    // Before any figure: what follows is the last iteration, not an answer.
+    // Before any figure: some of what follows has no end value.
     ...(isConverged
       ? []
       : [
           paint(
             wrap(
-              `NOT CONVERGED (${solution.status} after ${formatIterations(solution)}). The figures below are from the last iteration and are not an answer.`,
+              `NOT CONVERGED (${solution.status} after ${formatIterations(solution)}). A node on the loop, or waiting on it, shows — where a figure has no end value.`,
               "",
             ),
             "red",
@@ -440,9 +506,9 @@ export const formatSolvedDesign = (
     formatFigure("Traffic in", formatTrafficIn(workload)),
     // Traffic in is an input, so it holds whether or not the solve converged. These do not.
     formatFigure("Throughput", isConverged ? `${formatRate(system.totalRps)} rps` : "—"),
-    formatFigure("p50", isConverged ? formatDuration(system.p50) : "—"),
-    formatFigure("p99", isConverged ? formatDuration(system.p99) : "—"),
-    formatFigure("Errors", isConverged ? formatPct(system.errorRate, 2) : "—"),
+    formatFigure("p50", isConverged ? formatDurationOf(system, system.p50) : "—"),
+    formatFigure("p99", isConverged ? formatDurationOf(system, system.p99) : "—"),
+    formatFigure("Errors", isConverged ? formatErrorsOf(system, system.errorRate) : "—"),
     formatFigure("Cost", isConverged ? `${system.costUnits.toFixed(1)} units` : "—"),
     isConverged
       ? formatFigure("Converged", `after ${formatIterations(solution)}`)
@@ -460,6 +526,7 @@ export const formatSolvedDesign = (
           "",
           wrap("Throughput is the last iteration's load. It shows where the load grows.", "  "),
         ]),
+    ...(isConverged && hasPastBreak(solution) ? ["", wrap(PAST_BREAK_NOTE, "  ")] : []),
     "",
     paint(wrap(formatInputsLine(rows), "  "), "dim"),
     ...(others.length === 0

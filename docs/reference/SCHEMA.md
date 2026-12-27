@@ -111,8 +111,10 @@ stop moving. MODEL.md has each equation. Three results come from this shape:
 The solver stops after 64 iterations (`simulation/solver/graph.ts`). A solve that reaches the cap
 has a status other than `converged`.
 
-A rule that reads a solved figure lists the findings of an unsettled solve in `supersededBy`, because
-an unsettled solve stops at figures that prove nothing.
+A rule that reads a solved figure lists the issues of an unsettled solve in `supersededBy`, because
+an unsettled solve stops at figures that prove nothing. Those hide the rule in the whole design. A
+rule in the list hides it only on the nodes and edges that the other rule is about. An issue on an
+edge is also about the node that it calls.
 
 ## Decisions on the shape
 
@@ -150,8 +152,14 @@ the answer sets `awaited`.
 **The two rules for a refused write read the ends of an edge differently.** `async.silent-loss` fires
 when the target is `shedding` or `saturated`, because a refused publish is gone. It has no bound on the
 archetype of the target: a producer that does not wait loses a write to a saturated service as to a
-broker. `queue.consumer-cannot-keep-up` fires on `saturated` only, because a consumer that sheds is
-protecting itself, and a buffer holds its work as backlog.
+broker. `queue.consumer-cannot-keep-up` fires for a saturated consumer, and for a consumer that the
+node clause `refusesCalls` matches. That clause is true where a node refuses 1% or more of what it is
+offered, the share at which a node is failing (`FAILING_ERROR_SHARE`). It compares the offered and
+the served rate and does not read the status. So the rule fires for a full thread pool, a rate limit
+and a consumer with no replicas. Below 1% the consumer keeps up, and a short queue drops a burst.
+The rule does not fire where a consumer fails by its own error rate, or fails because a call that it
+makes fails. It does not say that the messages are lost: most brokers keep a message that the
+consumer does not take.
 
 **A rule predicate asks about one node or one edge.** Four predicates ask about a relationship:
 
@@ -164,6 +172,14 @@ protecting itself, and a buffer holds its work as backlog.
 `autoscales` asks only if a node declares `Node.autoscale`, because a rule cannot know if `maxReplicas`
 suits the platform of the user. The edge predicate `awaited` reads the solver's `isAwaited`, so the
 rules and the solver agree on which edges a caller waits on.
+
+Two clauses read what `solveWithRetryStorm` finds, and a plain solve sets neither:
+
+- The edge clause `retryStorm` is `storm` where the usual changes in traffic start a retry storm on
+  the call, and `burst` where it takes a burst.
+- The node clause `heldByStorm` is true where a retry storm alone fills a node that keeps up in the
+  calm state. The rules about the capacity of a node say `heldByStorm: false`, so that the storm is
+  the one issue there.
 
 Six clauses ask about request classes: `carries`, `carriesKind`, `fanout`, `hasRetry`,
 `hasTimeout` and `timeoutHeadroomMs`. They read only the classes that reach the edge, and one class
@@ -204,8 +220,8 @@ capacity the drain plateau, not the congestion curve, sets the latency of the no
 node, so an empty design cannot carry a workload.
 
 **A scenario attempt and a design read the same `Design`.** An attempt takes its workload and its
-SLOs from the scenario, and it holds the findings until the user submits it
-(`scenario/findings-gate.ts`). A design shows its findings at once. The difference is in the
+SLOs from the scenario, and it holds the issues until the user submits it
+(`scenario/findings-gate.ts`). A design shows its issues at once. The difference is in the
 session, and not in the document.
 
 Every objective of a scenario design that sends no request class out of an entry node grades as not
@@ -248,7 +264,7 @@ schema has no place for one.
 
 The loader checks that each starter edge names a starter node and each starter node names a
 component, because the schema has no registry. Each `supersededBy` entry must name a rule or a solver
-finding, because an unknown name suppresses nothing and hides the typo.
+issue, because an unknown name suppresses nothing and hides the typo.
 
 ## Open questions
 

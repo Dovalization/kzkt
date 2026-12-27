@@ -4,19 +4,21 @@ import { cloneElement } from "react";
 
 import { getNodeDisplayName } from "kzkt/design/display-name";
 import { hasChangeFix } from "kzkt/registry/rule";
+import { NEVER_SETTLES_RULE_ID } from "kzkt/simulation/unsettled-nodes";
 
 import { toLinkedSubject } from "@/board/subject-links";
-import { NEVER_SETTLES_RULE_ID } from "@/board/unsettled-nodes";
 import { Button } from "@/components/ui/button";
 
 import { FixPreview } from "./fix-preview";
-import { NETWORK_FIELD } from "./inspector/edge-fields";
+import { NETWORK_FIELD, RETRY_BUDGET_FIELD, TIMEOUT_FIELD } from "./inspector/edge-fields";
+import { MAX_REPLICAS_FIELD } from "./inspector/node-field-marks";
+import { RATE_LIMIT_FIELD } from "./inspector/rate-limit-field";
 import { components } from "./registry";
 import { useSolution, useSolveInput } from "./solution-provider";
 import { useShowInInspector } from "./use-show-in-inspector";
 
 import type { AskFix, Rule } from "kzkt/registry/rule";
-import type { Finding } from "kzkt/simulation/output";
+import type { Finding, FindingSubject } from "kzkt/simulation/output";
 import type { ReactElement } from "react";
 
 interface FixActionProps {
@@ -35,13 +37,18 @@ interface AskActionProps {
   trigger: NonNullable<FixActionProps["trigger"]> | undefined;
 }
 
-/** What the button for each figure says, and the field of the inspector that it leads to. */
-const ASK_FIELDS: Record<AskFix["field"], { label: string; selector: string }> = {
-  networkMs: { label: "Set network time", selector: NETWORK_FIELD },
+/** What the button for each figure says, the field that it leads to, and what holds the field. */
+const ASK_FIELDS: Record<
+  AskFix["field"],
+  { label: string; selector: string; subjectKind: FindingSubject["kind"] }
+> = {
+  networkMs: { label: "Set network time", selector: NETWORK_FIELD, subjectKind: "edge" },
+  timeoutMs: { label: "Show timeout", selector: TIMEOUT_FIELD, subjectKind: "edge" },
+  maxReplicas: { label: "Show max replicas", selector: MAX_REPLICAS_FIELD, subjectKind: "node" },
+  retryBudget: { label: "Show retry budget", selector: RETRY_BUDGET_FIELD, subjectKind: "edge" },
 };
 
-/** The field of the inspector that a loop whose load never settles leads to. */
-const RATE_LIMIT_FIELD = "[data-node-field=rateLimitRps]";
+/** The button where the load of a loop never settles. */
 const SET_RATE_LIMIT_LABEL = "Set a rate limit";
 
 /** The words of the board's help with a finding. Undefined where it offers none. */
@@ -73,16 +80,16 @@ export function FixAction({ finding, rule, trigger, findFocusAfterApply }: FixAc
 }
 
 /**
- * Leads to the figure on the first edge of the finding, and changes nothing. An edge with the
- * figure leaves the finding, so the next press leads to the next edge.
+ * Leads to the figure on the first subject of the finding that holds it, and changes nothing. A
+ * subject with the figure leaves the finding, so the next press leads to the next subject.
  */
 function AskAction({ finding, field, trigger }: AskActionProps) {
   const showInInspector = useShowInInspector();
-  const { label, selector } = ASK_FIELDS[field];
+  const { label, selector, subjectKind } = ASK_FIELDS[field];
 
   const showField = (): void => {
-    const edge = finding.subjects.find((subject) => subject.kind === "edge");
-    if (edge) showInInspector(toLinkedSubject("edge", edge.id), selector);
+    const holder = finding.subjects.find((subject) => subject.kind === subjectKind);
+    if (holder) showInInspector(toLinkedSubject(holder.kind, holder.id), selector);
   };
 
   return trigger ? (

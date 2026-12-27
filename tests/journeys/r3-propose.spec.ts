@@ -1,6 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 import { selectNode } from "./board";
+import { test } from "./journey-test";
 import {
   DESIGN_FILES,
   emptyWorkspace,

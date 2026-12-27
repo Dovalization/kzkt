@@ -24,3 +24,7 @@ match:
   where:
     edge:
       timeoutHeadroomMs: { lte: 0 }
+
+fix:
+  kind: ask
+  field: timeoutMs

@@ -1,3 +1,5 @@
+import { formatErrorRate, formatLatency, formatRps } from "kzkt/simulation/figure-format";
+
 import { InfoPopover } from "@/components/ui/info-hint";
 import {
   PanelCard,
@@ -7,7 +9,6 @@ import {
   PanelCardHeader,
   PanelCardTitle,
 } from "@/components/ui/panel";
-import { formatErrorRate, formatLatency, formatRps } from "@/shared/lib/format";
 
 import { SubjectLink } from "../subject-link";
 import { placeBesideTheInspector } from "./beside-the-inspector";

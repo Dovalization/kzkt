@@ -8,8 +8,9 @@ import { getWorkspaceFilesystem } from "@/workspace/storage/filesystem";
 import { readLog } from "@/workspace/storage/history";
 import { readRemoteTrackingOid } from "@/workspace/storage/refs";
 import { isPreMigration, readOrigin, writeOrigin } from "@/workspace/storage/remote";
+import { runInRepositoryTurn } from "@/workspace/storage/repository-turn";
 import { initRepository, readFile, writeFile } from "@/workspace/storage/working-tree";
-import { ensureClone } from "@/workspace/storage/workspace";
+import { ensureClone, ensureNoOldCopy } from "@/workspace/storage/workspace";
 
 import { asCloned, ORIGIN } from "./as-cloned";
 
@@ -171,6 +172,51 @@ describe("a working copy from before the clone", () => {
     });
 
     expect(await isPreMigration(workspace, "designs")).toBe(true);
+  });
+
+  it("is replaced once where two tabs find it, and an edit made after that stays", async () => {
+    const workspace = freshWorkspace();
+    const value = await asCloned(workspace, "designs", BRANCH, [{ path: "old.yaml", text: "old" }]);
+    const at = { fs: getWorkspaceFilesystem(workspace), dir: toRepositoryRoot("designs") };
+    await writeRef({ ...at, ref: "refs/kzkt/remote/main", value });
+    cloneRepository.mockReset();
+    cloneRepository.mockImplementation(async (workspaceId: string) => {
+      await asCloned(workspaceId, "designs", BRANCH, [{ path: DESIGN, text: TEXT }]);
+    });
+
+    const first = ensureNoOldCopy(workspace, "designs", ORIGIN, BRANCH).then(async () => {
+      await writeFile(workspace, "designs", DESIGN, `${TEXT}# edited\n`);
+    });
+    const second = ensureNoOldCopy(workspace, "designs", ORIGIN, BRANCH);
+    await Promise.all([first, second]);
+
+    expect(cloneRepository).toHaveBeenCalledTimes(1);
+    expect(await readFile(workspace, "designs", "old.yaml")).toBeUndefined();
+    expect(await readFile(workspace, "designs", DESIGN)).toBe(`${TEXT}# edited\n`);
+  });
+
+  it("is not removed in the middle of a step of git of another tab", async () => {
+    const workspace = freshWorkspace();
+    const value = await asCloned(workspace, "designs", BRANCH, [{ path: "old.yaml", text: "old" }]);
+    const at = { fs: getWorkspaceFilesystem(workspace), dir: toRepositoryRoot("designs") };
+    await writeRef({ ...at, ref: "refs/kzkt/remote/main", value });
+    cloneRepository.mockReset();
+    const step = { finish: () => {} };
+    const theirs = runInRepositoryTurn(
+      workspace,
+      "designs",
+      () =>
+        new Promise<void>((resolve) => {
+          step.finish = resolve;
+        }),
+    );
+
+    const replacing = ensureNoOldCopy(workspace, "designs", ORIGIN, BRANCH);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(await readFile(workspace, "designs", "old.yaml")).toBe("old");
+    step.finish();
+    await Promise.all([theirs, replacing]);
+    expect(await readFile(workspace, "designs", "old.yaml")).toBeUndefined();
   });
 });
 

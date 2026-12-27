@@ -1,6 +1,6 @@
 schema: kzkt/rule@1
 id: retry.without-timeout
-severity: error
+severity: warn
 title: Retries with no timeout
 
 message: >-

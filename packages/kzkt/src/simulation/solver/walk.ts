@@ -22,6 +22,7 @@ import {
   getEdgeRetryBudgetShare,
   getEdgeWaitMsByQuantile,
   getFanoutErrorRate,
+  getForwardedShare,
   getResidualErrorRate,
 } from "./edge";
 import {
@@ -98,10 +99,20 @@ interface WalkedChild {
   edgeErrorRate: number;
 }
 
+/** An awaited call of a node: the share of the requests that make it, and its wait at each track. */
+export interface HoldCall {
+  edge: Edge;
+  requestShare: number;
+  waitP50Ms: number;
+  waitP99Ms: number;
+}
+
 export interface Downstream {
   children: readonly WalkedChild[];
   callWaitP99Ms: number;
   callWaitP50Ms: number;
+  /** Present where fewer than all of the requests make one of the calls: MODEL §1.7. */
+  holdCalls?: readonly HoldCall[];
   /** The call that sets the p99 wait, and the two waits with that call left out. */
   slowest?: { edge: Edge; othersMs: number; othersP50Ms: number };
   enteredCycle: boolean;
@@ -170,14 +181,14 @@ function walkDownstream(
   });
 
   // Fitted once per child and read at both tracks — the mixture a retried call
-  // inverts depends on the edge and its target, not on the level. Only for the
-  // children the p99 can see: a child under that gate is under the p50's too.
-  const waits = children
-    .filter(({ reach }) => reach > 1 - TRACKS.p99)
-    .map(({ edge, reach, result, edgeErrorRate }) => ({
-      edge,
-      reach,
-      waitMs: getEdgeWaitMsByQuantile(
+  // inverts depends on the edge and its target, not on the level.
+  const isWrite = designIndex.writeRequestClassIds.has(requestClassId);
+  const isForwardingEachRequest =
+    getForwardedShare(entry?.component, entry?.resolved, isWrite) === 1;
+  const fitted = children
+    .filter(({ reach }) => reach > (isForwardingEachRequest ? 0 : 1 - TRACKS.p99))
+    .map(({ edge, reach, result, edgeErrorRate }) => {
+      const waitMs = getEdgeWaitMsByQuantile(
         edge,
         requestClassId,
         {
@@ -186,15 +197,25 @@ function walkDownstream(
           parallelCalls: getRequestClassValueOr<number>(edge.fanout, requestClassId, 1),
         },
         designIndex,
-      ),
-    }));
+      );
+      const waitP99Ms = waitMs(TRACKS.p99);
+      return { edge, reach, waitP50Ms: waitMs(TRACKS.p50), waitP99Ms };
+    });
 
-  const buildEdgeWaitsAt = (q: number): EdgeWait[] =>
-    waits
-      .filter(({ reach }) => reach > 1 - q)
-      .map(({ edge, waitMs }) => ({ edge, waitMs: waitMs(q) }));
-  const p99Waits = buildEdgeWaitsAt(TRACKS.p99);
-  const p50Waits = buildEdgeWaitsAt(TRACKS.p50);
+  const p99Waits: EdgeWait[] = fitted
+    .filter(({ reach }) => reach > 1 - TRACKS.p99)
+    .map(({ edge, waitP99Ms }) => ({ edge, waitMs: waitP99Ms }));
+  const p50Waits: EdgeWait[] = fitted
+    .filter(({ reach }) => reach > 1 - TRACKS.p50)
+    .map(({ edge, waitP50Ms }) => ({ edge, waitMs: waitP50Ms }));
+  const holdCalls: HoldCall[] = isForwardingEachRequest
+    ? fitted.map(({ edge, reach, waitP50Ms, waitP99Ms }) => ({
+        edge,
+        requestShare: reach,
+        waitP50Ms,
+        waitP99Ms,
+      }))
+    : [];
   const getLongestWaitMs = (
     track: readonly { edge: Edge; waitMs: number }[],
     without?: Edge,
@@ -209,6 +230,7 @@ function walkDownstream(
     children,
     callWaitP99Ms: getLongestWaitMs(p99Waits),
     callWaitP50Ms: getLongestWaitMs(p50Waits),
+    ...(holdCalls.some(({ requestShare }) => requestShare < 1) && { holdCalls }),
     ...(slowestEdge && {
       slowest: {
         edge: slowestEdge,
@@ -251,8 +273,53 @@ interface RequestClassHold {
   callWaitP50Ms: number;
   callWaitP99Ms: number;
   /** The share of the requests that the slowest call refuses, and the wait of the other calls. */
-  refused: { share: number; othersP50Ms: number; othersP99Ms: number } | undefined;
+  refused: { share: number; edge: Edge; othersP50Ms: number; othersP99Ms: number } | undefined;
+  /** The calls of a node where fewer than all of the requests make one of them: MODEL §1.7. */
+  mixedCalls: readonly HoldCall[] | undefined;
 }
+
+interface HoldPart {
+  waitP50Ms: number;
+  waitP99Ms: number;
+  requestShare: number;
+}
+
+/** Each set of `parts` without `call`, and with it. Sets with the same two waits join. */
+const withCall = (parts: readonly HoldPart[], call: HoldCall): HoldPart[] => {
+  const callShare = Math.min(1, call.requestShare);
+  const next: HoldPart[] = [];
+  const add = (waitP50Ms: number, waitP99Ms: number, requestShare: number): void => {
+    const same = next.find((part) => part.waitP50Ms === waitP50Ms && part.waitP99Ms === waitP99Ms);
+    if (same) same.requestShare += requestShare;
+    else next.push({ waitP50Ms, waitP99Ms, requestShare });
+  };
+  for (const part of parts) {
+    if (callShare < 1) {
+      add(part.waitP50Ms, part.waitP99Ms, part.requestShare * (1 - callShare));
+    }
+    add(
+      Math.max(part.waitP50Ms, call.waitP50Ms),
+      Math.max(part.waitP99Ms, call.waitP99Ms),
+      part.requestShare * callShare,
+    );
+  }
+  return next;
+};
+
+/**
+ * The mean of `toPartMean` over the sets of calls that a request can make, each set by the share
+ * of the requests that make it. The calls are independent. The wait of a set is its longest call
+ * at each track.
+ */
+export const toMixedMean = (
+  calls: readonly HoldCall[],
+  without: Edge | undefined,
+  toPartMean: (waitP50Ms: number, waitP99Ms: number) => number,
+): number =>
+  calls
+    .filter((call) => call.edge !== without)
+    .reduce<HoldPart[]>(withCall, [{ waitP50Ms: 0, waitP99Ms: 0, requestShare: 1 }])
+    .reduce((sum, part) => sum + part.requestShare * toPartMean(part.waitP50Ms, part.waitP99Ms), 0);
 
 const listRequestClassHolds = (
   iteration: IterationWalk,
@@ -270,7 +337,7 @@ const listRequestClassHolds = (
 
   return servedHere.map(([requestClassId, rate]) => {
     const serviceTime = getServiceTimeMs(designIndex, terms.entry, requestClassId);
-    const { callWaitP99Ms, callWaitP50Ms, slowest } = walkDownstream(
+    const { callWaitP99Ms, callWaitP50Ms, slowest, holdCalls } = walkDownstream(
       iteration,
       nodeId,
       requestClassId,
@@ -293,8 +360,14 @@ const listRequestClassHolds = (
       callWaitP99Ms,
       refused:
         slowest && refusedShare > 0
-          ? { share: refusedShare, othersP50Ms: slowest.othersP50Ms, othersP99Ms: slowest.othersMs }
+          ? {
+              share: refusedShare,
+              edge: slowest.edge,
+              othersP50Ms: slowest.othersP50Ms,
+              othersP99Ms: slowest.othersMs,
+            }
           : undefined,
+      mixedCalls: holdCalls,
     };
   });
 };
@@ -305,26 +378,47 @@ const toHoldingTimeMeanMs = (
   ownP50Ms: number,
   ownP99Ms: number,
 ): number => {
-  const admittedMs = getCachedMean(
-    means,
-    ownP50Ms + hold.callWaitP50Ms,
-    ownP99Ms + hold.callWaitP99Ms,
-  );
-  if (hold.refused === undefined) return admittedMs;
-  const { share, othersP50Ms, othersP99Ms } = hold.refused;
-  const refusedMs = getCachedMean(means, ownP50Ms + othersP50Ms, ownP99Ms + othersP99Ms);
-  return (1 - share) * admittedMs + share * refusedMs;
+  const { mixedCalls, refused } = hold;
+  if (mixedCalls === undefined) {
+    const admittedMs = getCachedMean(
+      means,
+      ownP50Ms + hold.callWaitP50Ms,
+      ownP99Ms + hold.callWaitP99Ms,
+    );
+    if (refused === undefined) return admittedMs;
+    const refusedMs = getCachedMean(
+      means,
+      ownP50Ms + refused.othersP50Ms,
+      ownP99Ms + refused.othersP99Ms,
+    );
+    return (1 - refused.share) * admittedMs + refused.share * refusedMs;
+  }
+  const toPartMeanMs = (waitP50Ms: number, waitP99Ms: number): number =>
+    getCachedMean(means, ownP50Ms + waitP50Ms, ownP99Ms + waitP99Ms);
+  const admittedMs = toMixedMean(mixedCalls, undefined, toPartMeanMs);
+  if (refused === undefined) return admittedMs;
+  const refusedMs = toMixedMean(mixedCalls, refused.edge, toPartMeanMs);
+  return (1 - refused.share) * admittedMs + refused.share * refusedMs;
 };
 
 /** The own work of a request class, as a share of its holding time (MODEL §1.7). */
 const getOwnWorkShare = (hold: RequestClassHold): number => {
   const ownWorkMeanMs = toMean(hold.ownWorkP50Ms, hold.ownWorkP99Ms);
-  const admittedWaitMs = toMean(hold.callWaitP50Ms, hold.callWaitP99Ms);
+  const { mixedCalls, refused } = hold;
+  const admittedWaitMs =
+    mixedCalls === undefined
+      ? toMean(hold.callWaitP50Ms, hold.callWaitP99Ms)
+      : toMixedMean(mixedCalls, undefined, toMean);
+  const refusedWaitMs =
+    refused === undefined
+      ? 0
+      : mixedCalls === undefined
+        ? toMean(refused.othersP50Ms, refused.othersP99Ms)
+        : toMixedMean(mixedCalls, refused.edge, toMean);
   const callWaitMeanMs =
-    hold.refused === undefined
+    refused === undefined
       ? admittedWaitMs
-      : (1 - hold.refused.share) * admittedWaitMs +
-        hold.refused.share * toMean(hold.refused.othersP50Ms, hold.refused.othersP99Ms);
+      : (1 - refused.share) * admittedWaitMs + refused.share * refusedWaitMs;
   const meanTotalMs = ownWorkMeanMs + callWaitMeanMs;
   return meanTotalMs > 0 ? ownWorkMeanMs / meanTotalMs : 1;
 };

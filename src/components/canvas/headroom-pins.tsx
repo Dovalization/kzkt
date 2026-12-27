@@ -359,15 +359,17 @@ function PinBody({ group, onSelect }: { group: readonly BreakingPoint[]; onSelec
   if (first === undefined) return null;
 
   if (group.length === 1) {
-    const { firstLimit, utilisationText, note } = readBreakingPoint(first);
+    const { cause, utilisationText, note } = readBreakingPoint(first);
     const factorText = formatFactor(first.atTrafficFactor);
     return (
       <>
         <PanelCardRows>
-          <PanelCardRow label="Bottleneck">
-            <SubjectLink subject={{ kind: "node", nodeId: first.nodeId }} onSelect={onSelect} />
+          <PanelCardRow label={first.status === "down" ? "" : "Bottleneck"}>
+            <span className="flex flex-col items-end">
+              <SubjectLink subject={{ kind: "node", nodeId: first.nodeId }} onSelect={onSelect} />
+              <span className="text-xs text-muted-foreground">{cause}</span>
+            </span>
           </PanelCardRow>
-          <PanelCardRow label="First limit">{firstLimit}</PanelCardRow>
           <PanelCardRow label={`Utilisation at ${factorText}`}>
             <PanelFigure>{utilisationText}</PanelFigure>
           </PanelCardRow>

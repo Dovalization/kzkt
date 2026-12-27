@@ -1560,6 +1560,7 @@ Do not imply a rule is automated when it is only a review preference.
 | Server-only modules marked as such          | Test/script-enforced | `BD002`                            |
 | The allow-lists name files that exist       | Test/script-enforced | `BD003`                            |
 | Only the env module reads `process.env`     | Test/script-enforced | `BD004`                            |
+| Only the ladder calls the plain `solve`     | Test/script-enforced | `BD005`                            |
 | The engine has no clock, RNG or I/O         | Test/script-enforced | `PU001`                            |
 | Project rule catalog                        | Test/script-enforced | `pnpm check:style-rules`           |
 | Full gate                                   | Test/script-enforced | `pnpm check`                       |

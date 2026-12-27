@@ -1,4 +1,5 @@
 import { getEdge, getNode } from "kzkt/design/lookup";
+import { isAwaited } from "kzkt/simulation/solver/edge";
 
 import { toLinkedSubject } from "@/board/subject-links";
 
@@ -27,6 +28,9 @@ export const isTimeoutOnly = (command: Command): boolean =>
     (each) =>
       each.op === "patchEdge" && Object.keys(each.patch).every((key) => key === "timeoutMs"),
   );
+
+const isRetryBudget = (command: Command): boolean =>
+  listCommands(command).some((each) => each.op === "patchEdge" && each.patch.retry !== undefined);
 
 /** The nodes that a fix gives another size. */
 export const listSizedNodeIds = (command: Command): ReadonlySet<string> =>
@@ -60,7 +64,7 @@ const describeSecondReplica = (
   });
   return hasData
     ? "With a second replica, one can fail and the data is still there."
-    : "With a second replica, one can fail and the other still answers.";
+    : "With a second replica, one can fail and the other still responds.";
 };
 
 /** The nodes as links, with the commas and the "and" of a list in a sentence. */
@@ -93,6 +97,11 @@ export const writeFixReason = ({
   const sizedIds = [...listSizedNodeIds(command)];
   const names = listNodeLinks(sizedIds, onSelect);
   const isOne = sizedIds.length === 1;
+  const callsIn = design.edges.filter((edge) => sizedIds.includes(edge.to.nodeId));
+  const isSentOnlyMessages = callsIn.length > 0 && !callsIn.some(isAwaited);
+
+  // A budget takes the place of the change that the rule names, and of its reason.
+  if (isRetryBudget(command)) return "Past the budget, a failed call is not tried again.";
 
   switch (valueFrom?.kind) {
     case "callerWait": {
@@ -104,7 +113,7 @@ export const writeFixReason = ({
       return (
         <>
           {isOne ? "At this size" : "At these sizes"}, {names} no longer{" "}
-          {isOne ? "refuses" : "refuse"} requests.
+          {isOne ? "refuses" : "refuse"} {isSentOnlyMessages ? "messages" : "requests"}.
         </>
       );
     case "replicasForUtilisation":

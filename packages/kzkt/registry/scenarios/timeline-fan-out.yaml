@@ -43,8 +43,7 @@ starter:
       label: Timeline API
       componentId: app-server
       replicas: 8
-    # The materialised timelines every read is answered from. Two replicas
-    # because one draws `cache.single-instance` at rest, and a starter should
+    # The materialised timelines every read is answered from. A starter should
     # be quiet until somebody turns the traffic up.
     - id: timelines
       label: Materialised timelines
@@ -78,6 +77,7 @@ starter:
       from: { nodeId: api }
       to: { nodeId: timelines }
       mode: sync
+      timeoutMs: 25
       fanout: 1
       carries: [read]
     - id: api-tweets
@@ -85,6 +85,7 @@ starter:
       from: { nodeId: api }
       to: { nodeId: tweets }
       mode: sync
+      timeoutMs: 500
       fanout: 1
       carries: [post]
     # `fanout: 150` is the median follower count this system is written for.

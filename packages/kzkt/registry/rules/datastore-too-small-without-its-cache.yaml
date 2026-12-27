@@ -1,0 +1,35 @@
+schema: kzkt/rule@1
+id: datastore.too-small-without-its-cache
+introducedIn: "0.4.0"
+severity: warn
+title: Empty cache overloads the database
+
+message: >-
+  After a restart the cache is empty, and this database cannot take all the
+  reads.
+
+meaning: >-
+  Until the cache is warm again, the database gets every read. A flush of the
+  cache does the same as a restart.
+
+howToFix: >-
+  Give the database more capacity. Or warm the cache before it takes traffic.
+
+match:
+  kind: node
+  where:
+    node:
+      archetype: datastore
+      refusesWithoutCaches: true
+
+supersededBy:
+  - solve.did-not-converge
+  - solve.oscillates
+  - solve.still-converging
+  - solve.sync-cycle-latency-unbounded
+
+# More replicas, or shards, until the database refuses nothing with its cache empty.
+fix:
+  kind: change
+  field: replicas
+  valueFrom: { kind: replicasThatRefuseNothingWithoutCaches }

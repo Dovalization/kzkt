@@ -1,8 +1,13 @@
 import { findNearestGroup, getEffectiveOwners } from "kzkt/design/owners";
+import { findParamKeyFor } from "kzkt/registry/component";
 
+import { FAILING_ERROR_SHARE } from "../node-status";
 import { getEdgeRefusedShare } from "../refused-share";
 import { getRequestClassValue, getTimeoutMs } from "../solver/by-request-class";
+import { pow } from "../solver/correctly-rounded";
 import { isAwaited } from "../solver/edge";
+import { resolveCapacity, toCapacity, writeServiceRatio } from "../solver/node";
+import { REFUSING_STATUSES } from "./empty-caches";
 
 import type { RuleContext } from "./context";
 import type { Edge, Group, NodeInstance } from "kzkt/design/design";
@@ -120,6 +125,35 @@ const getDeclaredOutboundShare = (nodeId: string, context: RuleContext): number 
   );
 };
 
+/**
+ * `NodePredicate.sizeCanTakeWrites`. A replica of a store takes every write of its shard, so with
+ * any number of replicas the busiest one still carries the writes of the busiest shard. More shards
+ * divide them, where the component has that setting.
+ */
+const getSizeCanTakeWrites = (
+  node: NodeInstance,
+  component: ComponentDefinition | undefined,
+  context: RuleContext,
+): boolean | undefined => {
+  const state = context.solution.nodes[node.id];
+  if (!state || component?.archetype !== "datastore") return undefined;
+  if (findParamKeyFor(component, "shards") !== undefined) return true;
+
+  const resolved = resolveCapacity(node, component);
+  const writeRps = Object.entries(state.byRequestClass ?? {})
+    .filter(([requestClassId]) => context.requestClassKinds.get(requestClassId) === "write")
+    .reduce((sum, [, rates]) => sum + (rates.conformingRps ?? rates.offeredRps), 0);
+  const writeLoad =
+    writeRps * writeServiceRatio(resolved) * toCapacity(node.replicas, resolved).hottestShardShare;
+
+  return writeLoad <= resolved.replicaCapacityRps * resolved.shedAbove;
+};
+
+/** `refusesCalls` of `NodePredicate`. */
+const isRefusingCalls = (state: { offeredRps: number; throughputRps: number }): boolean =>
+  state.offeredRps > 0 &&
+  state.offeredRps - state.throughputRps >= state.offeredRps * FAILING_ERROR_SHARE;
+
 export const matchesNode = (
   node: NodeInstance,
   predicate: NodePredicate,
@@ -137,9 +171,19 @@ export const matchesNode = (
     isClauseMet(where.component, (want) => matchesAny(node.componentId, want)) &&
     isClauseMet(where.replicas, (want) => matchesPredicate(node.replicas, want)) &&
     isClauseMet(where.utilisation, (want) => matchesPredicate(state?.utilisation, want)) &&
-    isClauseMet(where.status, (want) => matchesAny(state?.status, want)) &&
+    isClauseMet(where.status, (want) => matchesAny(state?.loadStatus, want)) &&
+    isClauseMet(
+      where.refusesCalls,
+      (want) => state !== undefined && isRefusingCalls(state) === want,
+    ) &&
     isClauseMet(where.skewPenalty, (want) => matchesPredicate(state?.skewPenalty, want)) &&
     isClauseMet(where.hitRate, (want) => matchesPredicate(state?.hitRate, want)) &&
+    isClauseMet(
+      where.ownErrorRate,
+      (want) =>
+        component !== undefined &&
+        matchesPredicate(resolveCapacity(node, component).baseErrorRate, want),
+    ) &&
     isClauseMet(where.params, (want) => matchesParams(node, component, want)) &&
     isClauseMet(
       where.inGroup,
@@ -166,8 +210,21 @@ export const matchesNode = (
           state.replicas >= node.autoscale.maxReplicas) === want,
     ) &&
     isClauseMet(where.waitsOnCall, (want) => (state?.waitedOnEdgeId !== undefined) === want) &&
+    isClauseMet(where.heldByStorm, (want) => (state?.isHeldByStorm === true) === want) &&
     isClauseMet(where.declaredOutboundShare, (want) =>
       matchesPredicate(getDeclaredOutboundShare(node.id, context), want),
+    ) &&
+    isClauseMet(
+      where.sizeCanTakeWrites,
+      (want) => getSizeCanTakeWrites(node, component, context) === want,
+    ) &&
+    // Last, so the second solve runs only for a node that meets each other clause.
+    isClauseMet(
+      where.refusesWithoutCaches,
+      (want) =>
+        state !== undefined &&
+        (!REFUSING_STATUSES.has(state.loadStatus) &&
+          context.getRefusingWithoutCaches().has(node.id)) === want,
     )
   );
 };
@@ -234,6 +291,39 @@ const asksAboutTypes = (where: EdgePredicate["edge"]): boolean =>
     where.timeoutHeadroomMs,
   ].some((clause) => clause !== undefined);
 
+/** The share of calls that fail, from which the failures are the target's and not the fanout's. */
+const RARE_CALL_FAILURE = 0.01;
+
+/** `EdgePredicate.manyCallsFailureShare`, the largest over the request types that arrive. */
+const getManyCallsFailureShare = (
+  edge: Edge,
+  context: RuleContext,
+  requestClassIds: readonly string[],
+): number | undefined => {
+  const state = context.solution.edges[edge.id];
+  if (!state) return undefined;
+
+  const shares = requestClassIds.flatMap((requestClassId) => {
+    const fanout = getRequestClassValue<number>(edge.fanout, requestClassId) ?? 1;
+    const failing = state.byRequestClass?.[requestClassId]?.errorRate ?? state.errorRate;
+    const isRare = fanout > 1 && failing < RARE_CALL_FAILURE;
+    return isRare ? [1 - pow(1 - failing, fanout)] : [];
+  });
+  return shares.length === 0 ? undefined : Math.max(...shares);
+};
+
+/** The breaker threshold that a rule reads where the edge states none. ADR-058. */
+export const DEFAULT_BREAKER_THRESHOLD_SHARE = 0.2;
+
+/** The share of failed calls at which the edge's breaker opens, as a rule reads it. */
+export const getBreakerThresholdShare = (edge: Edge): number =>
+  edge.circuitBreaker?.errorRateThreshold ?? DEFAULT_BREAKER_THRESHOLD_SHARE;
+
+const isBreakerThresholdReached = (edge: Edge, timeoutRate: number | undefined): boolean =>
+  edge.circuitBreaker !== undefined &&
+  timeoutRate !== undefined &&
+  timeoutRate >= getBreakerThresholdShare(edge);
+
 export const matchesEdge = (
   edge: Edge,
   predicate: EdgePredicate,
@@ -256,9 +346,20 @@ export const matchesEdge = (
     // The solver's own predicate, not a second reading of the same two fields.
     isClauseMet(where.awaited, (want) => isAwaited(edge) === want) &&
     isClauseMet(where.hasCircuitBreaker, (want) => (edge.circuitBreaker !== undefined) === want) &&
+    isClauseMet(where.breakerOpenShare, (want) =>
+      matchesPredicate(edge.circuitBreaker?.openShare, want),
+    ) &&
+    isClauseMet(
+      where.breakerThresholdReached,
+      (want) => isBreakerThresholdReached(edge, state?.timeoutRate) === want,
+    ) &&
     isClauseMet(where.hasNetworkTime, (want) => (edge.networkMs !== undefined) === want) &&
     isClauseMet(where.amplification, (want) => matchesPredicate(state?.amplification, want)) &&
     isClauseMet(where.timeoutRate, (want) => matchesPredicate(state?.timeoutRate, want)) &&
+    isClauseMet(where.retryStorm, (want) => state?.retryStorm === want) &&
+    isClauseMet(where.manyCallsFailureShare, (want) =>
+      matchesPredicate(getManyCallsFailureShare(edge, context, reachingRequestClassIds), want),
+    ) &&
     isClauseMet(where.refusedShare, (want) => {
       const target = context.solution.nodes[edge.to.nodeId];
       return matchesPredicate(

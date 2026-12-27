@@ -3,9 +3,11 @@
 import { cloneElement, useMemo, useRef, useState } from "react";
 
 import { applyCommand } from "kzkt/design/commands";
+import { findMessageLoss, findWorstFailure, readLostMessageShares } from "kzkt/design/fix-proof";
+import { type FigureMove, listFigureMoves } from "kzkt/simulation/figure-moves";
+import { FAILING_ERROR_SHARE } from "kzkt/simulation/node-status";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings, compareFindings } from "kzkt/simulation/rules/findings-pipeline";
-import { solve } from "kzkt/simulation/solver";
 import { Check, Wrench } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -23,9 +25,9 @@ import { findLargeSizes } from "@/simulation/large-sizes";
 import { findMovedLimits } from "@/simulation/moved-limits";
 
 import { useDesignStore } from "./design-provider";
-import { useFindings } from "./findings-provider";
+import { findShownFocus } from "./find-shown-focus";
+import { useFindings, useIgnoredIssues } from "./findings-provider";
 import { describeApplied, listSubjectChanges, type SubjectChange } from "./fix-changes";
-import { type FigureMove, listFigureMoves } from "./fix-figures";
 import { FixLines } from "./fix-lines";
 import { findFixMessage, type FixEffects, FixMessageBox, readApplyTone } from "./fix-message";
 import { describeNoMove } from "./fix-no-move";
@@ -67,7 +69,8 @@ interface FixPreviewProps {
   trigger?: ReactElement<{ onClick?: () => void }>;
   /**
    * Where the focus goes after Apply, for a trigger that the fix takes off the screen. Without it,
-   * the trigger.
+   * the trigger. After a press on the trigger with the pointer it goes nowhere, and the board has
+   * its keys at once.
    */
   findFocusAfterApply?: (() => HTMLElement | null) | undefined;
 }
@@ -94,9 +97,13 @@ interface Preview {
  * not show.
  */
 export const describeFixMoves = (
-  preview: Pick<FixEffects, "currentSystem" | "resultingSystem">,
+  preview: Pick<FixEffects, "currentSystem" | "resultingSystem" | "lostMessages">,
 ): string | undefined => {
-  const moved = listFigureMoves(preview.currentSystem, preview.resultingSystem)
+  const moved = listFigureMoves(
+    preview.currentSystem,
+    preview.resultingSystem,
+    preview.lostMessages,
+  )
     .filter((move) => move.label !== "Cost")
     .map((move) => `${move.label.toLowerCase()} ${move.before} → ${move.after}`);
   return moved.length > 0 ? `${moved.join(", ")}.` : undefined;
@@ -114,6 +121,10 @@ interface PendingFix {
   ruleId: string;
   ask: FixAsk;
   currentFindings: Finding[];
+  /** The switched-off rules, but the one that the fix is for. */
+  ignoredRuleIds: ReadonlySet<string>;
+  /** The trigger was pressed with the keyboard. */
+  isFocusShown: boolean;
 }
 
 /** The preview of a resolved command: one solve at the slider, and the findings it leaves. */
@@ -125,20 +136,30 @@ const buildOutcome = (pending: PendingFix, work: FixWork): Outcome | undefined =
     return { kind: "unreachable", resolution: work.resolution };
   }
 
-  const { command } = work.resolution;
+  const { command, after } = work.resolution;
   const { design: candidate } = applyCommand(input.design, command);
-  const after = solve({ ...input, design: candidate }, { components: components });
   const candidateFindings = collectFindings(
     rules,
-    buildRuleContext(candidate, after, components, input.workload),
-  );
+    buildRuleContext(candidate, after, components, input.workload, input.trafficFactor),
+  ).filter((each) => !pending.ignoredRuleIds.has(each.ruleId));
   const sizedNodeIds = listSizedNodeIds(command);
+  const current = { design: input.design, solution };
+  const resulting = { design: candidate, solution: after };
+  const lostMessages = readLostMessageShares(current, resulting);
+  const moves = listFigureMoves(solution.system, after.system, lostMessages);
+  const isErrorsShown = moves.some((move) => move.label === "Errors");
+  const worstFailure = findWorstFailure(after);
+  const isFailureHidden = !isErrorsShown && after.system.errorRate >= FAILING_ERROR_SHARE;
+  const unmovedFailure =
+    isFailureHidden && worstFailure
+      ? { share: after.system.errorRate, subject: worstFailure }
+      : undefined;
   return {
     kind: "preview",
     preview: {
       command,
       changes: listSubjectChanges(command, input.design, components),
-      moves: listFigureMoves(solution.system, after.system),
+      moves,
       after,
       effects: {
         design: input.design,
@@ -149,6 +170,9 @@ const buildOutcome = (pending: PendingFix, work: FixWork): Outcome | undefined =
         sizedNodeIds,
         movedLimits: findMovedLimits(solution, after, sizedNodeIds),
         largeSizes: findLargeSizes(input.design, candidate, after, input.workload, components),
+        messageLoss: findMessageLoss(current, resulting),
+        lostMessages,
+        ...(unmovedFailure === undefined ? {} : { unmovedFailure }),
       },
       loadCheck: { current: input, candidate: { ...input, design: candidate } },
     },
@@ -157,9 +181,11 @@ const buildOutcome = (pending: PendingFix, work: FixWork): Outcome | undefined =
 
 export function FixPreview({ finding, rule, trigger, findFocusAfterApply }: FixPreviewProps) {
   const isAppliedRef = useRef(false);
+  const isFocusShownRef = useRef(false);
   const input = useSolveInput();
   const solution = useSolution();
-  const currentFindings = useFindings();
+  const shownFindings = useFindings();
+  const ignored = useIgnoredIssues();
   const designStore = useDesignStore();
   const showInInspector = useShowInInspector();
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -176,12 +202,18 @@ export function FixPreview({ finding, rule, trigger, findFocusAfterApply }: FixP
     setPending({
       ruleId: rule.id,
       ask: { kind: "fix", rule, subjects: finding.subjects, input, solution },
-      currentFindings,
+      // The issue that the fix is for stays in the comparison, also where its rule is switched off.
+      currentFindings: [
+        ...shownFindings,
+        ...ignored.findings.filter((each) => each.ruleId === rule.id),
+      ],
+      ignoredRuleIds: new Set([...ignored.ruleIds].filter((ruleId) => ruleId !== rule.id)),
+      isFocusShown: findShownFocus() !== null,
     });
   };
 
   const apply = () => {
-    if (outcome?.kind !== "preview") return;
+    if (!pending || outcome?.kind !== "preview") return;
     const { command, changes, effects } = outcome.preview;
     const description = describeFixMoves(effects);
     const message = {
@@ -189,6 +221,7 @@ export function FixPreview({ finding, rule, trigger, findFocusAfterApply }: FixP
       ...(description === undefined ? {} : { description }),
     };
     isAppliedRef.current = true;
+    isFocusShownRef.current = pending.isFocusShown;
     runWithUndoToast(
       designStore,
       () => {
@@ -205,8 +238,9 @@ export function FixPreview({ finding, rule, trigger, findFocusAfterApply }: FixP
 
   /** `true` is the dialog's own answer, which is the trigger. */
   const findFocusAfterClose = (): HTMLElement | boolean => {
-    const target = isAppliedRef.current ? findFocusAfterApply?.() : null;
-    return target ?? true;
+    if (!isAppliedRef.current) return true;
+    if (!isFocusShownRef.current) return false;
+    return findFocusAfterApply?.() ?? true;
   };
 
   // Any close — the X, the backdrop, Escape, or "Cancel"/"Close" — discards

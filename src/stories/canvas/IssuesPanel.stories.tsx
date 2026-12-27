@@ -1,18 +1,26 @@
-import { expect, screen, within } from "storybook/test";
+import { expect, screen, waitFor, within } from "storybook/test";
 
 import { IssuesPanel } from "@/components/canvas/issues-panel";
+import { writeFile } from "@/workspace/storage/working-tree";
 
-import { AFTER_THE_SOLVE, canvasHarness, designScene, scenarioScene } from "./harness";
+import { seededRepository } from "../as-cloned";
+import {
+  AFTER_THE_SOLVE,
+  canvasHarness,
+  designScene,
+  repositoryDesignScene,
+  scenarioScene,
+} from "./harness";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
 /**
- * What the rules noticed, filed under the thing they noticed it about.
+ * What the rules noticed, one line for each issue.
  *
- * It takes no props — every group and row below comes from a real `solve()`
+ * It takes no props — every row below comes from a real `solve()`
  * over the corpus scene, graded by the real rule corpus, so the interesting
  * axis is the SCENE and the traffic rather than an argument. The same component
- * renders one group, several, or a sentence saying there is nothing.
+ * renders one row, several, or a sentence saying there is nothing.
  *
  * The panel is as wide as the board, which is the whole reason Phase 18 exists:
  * a row is one line here and was three or four in the 384px popover this
@@ -29,17 +37,17 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * One finding, listed once under both subjects it names — `checkout.fan-out`
- * retries two calls with no timeout, so a freshly seeded board already has
- * something to say, and the heading names both calls.
+ * One issue on two calls, listed once — `checkout.fan-out` retries two calls with no timeout, so
+ * a freshly seeded board already has something to say. The row says "2 calls", and opens to name
+ * both.
  *
- * A heading of an edge wears the edge mark before its two ends.
+ * A link to an edge wears the edge mark before its two ends.
  */
 export const OneFindingTwoSubjects: Story = {
   decorators: [canvasHarness({ scene: designScene() })],
-  play: async ({ canvas, canvasElement }) => {
+  play: async ({ canvas, canvasElement, userEvent }) => {
     // Each link to an edge holds one arrow, the edge's mark, and no mark for its ends.
-    await canvas.findAllByText("Retries with no timeout");
+    await userEvent.click(await canvas.findByRole("button", { name: /^2 calls:/ }));
     const arrows = [...canvasElement.querySelectorAll("svg.lucide-arrow-right")];
 
     await expect(arrows).toHaveLength(2);
@@ -55,10 +63,9 @@ export const OneFindingTwoSubjects: Story = {
 /**
  * Turned up until the design gives way, so findings land on several subjects.
  *
- * This is where the grouping earns itself: a subject holding two findings is
- * one place to go and look, which a flat ranked list never said.
+ * The errors come first, and each issue names its node, or says how many it is on.
  */
-export const SeveralGroups: Story = {
+export const SeveralIssues: Story = {
   decorators: [canvasHarness({ scene: designScene(), trafficFactor: 12 })],
 };
 
@@ -105,7 +112,7 @@ export const Withheld: Story = {
 export const NothingToReport: Story = {
   decorators: [canvasHarness({ scene: designScene({ edges: [] }) })],
   play: async ({ canvas }) => {
-    await expect(await canvas.findByText(/nothing to report/i)).toBeVisible();
+    await expect(await canvas.findByText(/no issues at the current traffic/i)).toBeVisible();
     await expect(canvas.queryByText(/issues are hidden/i)).toBeNull();
   },
 };
@@ -150,20 +157,37 @@ export const Fixing: Story = {
     // By the finding that fires at 12x, so the click waits for the worker's answer at 12x.
     const [wrench] = await canvas.findAllByRole(
       "button",
-      { name: /^preview fix for waiting with no timeout on a saturated node/i },
+      { name: /^preview fix for retry storm/i },
       AFTER_THE_SOLVE,
     );
     if (!wrench) throw new Error("expected a fix control on a rule that ships one");
     await userEvent.click(wrench);
 
     /*
-     * At 12x each copy of the ledger takes each write, so no number of replicas is enough. The
-     * dialog says so, and its button leads to the ledger (ADR-052).
+     * At 12x each copy of the ledger takes each write. More replicas end the storm, and nearly as
+     * many requests fail, so the dialog offers no fix and names where they fail.
      */
+    const dialog = await screen.findByRole("dialog");
+    await waitFor(
+      () =>
+        expect(dialog).toHaveTextContent(
+          /More replicas do not help.*of the requests still fail, most of them at Checkout API/,
+        ),
+      { timeout: 10_000 },
+    );
+  },
+};
+
+/**
+ * A node that fails only because of a node below has no line of its own: the issue at the cause
+ * names it, and its name selects it.
+ */
+export const AlsoFailing: Story = {
+  decorators: [canvasHarness({ scene: designScene(), trafficFactor: 16 })],
+  play: async ({ canvas }) => {
     await expect(
-      await screen.findByText("More replicas do not help", undefined, { timeout: 10_000 }),
+      (await canvas.findAllByText(/^Also failing:/, undefined, AFTER_THE_SOLVE))[0],
     ).toBeVisible();
-    await expect(screen.getByRole("button", { name: "Show Order ledger" })).toBeVisible();
   },
 };
 
@@ -181,5 +205,57 @@ export const AskingForAFigure: Story = {
       name: /^set network time for sync call across a trust zone/i,
     });
     await expect(ask).toBeInTheDocument();
+  },
+};
+
+/** A clone whose project has a `kzkt.config.yaml` with this text. */
+const withConfig = (workspaceId: string, config: string) => async () => {
+  await seededRepository(workspaceId)();
+  const scene = repositoryDesignScene(workspaceId);
+  if (scene.name !== "design" || !scene.design.repository) return {};
+  await writeFile(workspaceId, scene.design.repository.repositoryId, "kzkt.config.yaml", config);
+  return {};
+};
+
+const inProject = (workspaceId: string) =>
+  canvasHarness({ scene: repositoryDesignScene(workspaceId), trafficFactor: 4 });
+
+const SWITCHED_OFF = "ignore:\n  - retry.without-timeout\n";
+
+/**
+ * The project switches a rule off: its issue is in no count, and waits in a closed group at the end.
+ */
+export const RuleSwitchedOff: Story = {
+  decorators: [inProject("story-issues-ignored")],
+  loaders: [withConfig("story-issues-ignored", SWITCHED_OFF)],
+  play: async ({ canvas }) => {
+    const group = await canvas.findByRole("button", { name: /^ignored \(1\)/i }, AFTER_THE_SOLVE);
+    await expect(group).toHaveAttribute("aria-expanded", "false");
+    await expect(canvas.queryByText("Retries with no timeout")).toBeNull();
+  },
+};
+
+/** The group, open: the issue as it was, and the file that switches it off. */
+export const RuleSwitchedOffOpen: Story = {
+  decorators: [inProject("story-issues-ignored-open")],
+  loaders: [withConfig("story-issues-ignored-open", SWITCHED_OFF)],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", { name: /^ignored \(1\)/i }, AFTER_THE_SOLVE),
+    );
+    await expect(await canvas.findByText("Retries with no timeout")).toBeVisible();
+    await expect(canvas.getByText(/switches these off/i)).toBeVisible();
+  },
+};
+
+/** A file that the board cannot take switches off nothing, and the last line says why. */
+export const ConfigWithAnError: Story = {
+  decorators: [inProject("story-issues-config-error")],
+  loaders: [withConfig("story-issues-config-error", "ignored:\n  - retry.without-timeout\n")],
+  play: async ({ canvas }) => {
+    await expect(
+      await canvas.findByText(/no rule is switched off on the board/i, {}, AFTER_THE_SOLVE),
+    ).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: /^ignored/i })).toBeNull();
   },
 };

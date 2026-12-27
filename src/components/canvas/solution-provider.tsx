@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 
-import { solve } from "kzkt/simulation/solver";
+import { solveWithRetryStorm } from "kzkt/simulation/solver";
 
 import { useDesign } from "./design-provider";
 import { useInteraction } from "./interaction-provider";
@@ -76,7 +76,7 @@ const SolutionContext = createContext<Solved | null>(null);
 
 const solveInline = (input: SolveInput, scenario: Scenario | undefined): Solved => ({
   input,
-  solution: solve(input, { components }),
+  solution: solveWithRetryStorm(input, { components }),
   scenario,
 });
 

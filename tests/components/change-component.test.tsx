@@ -115,7 +115,7 @@ describe("Change component…, from the node's ⋯ menu", () => {
     expect(current).toBeVisible();
     expect(current).toHaveAttribute("aria-selected", "true");
     expect(
-      within(palette).getByText(/Keeps its name and connections\. Settings that the new component/),
+      within(palette).getByText(/Keeps its name and edges\. Settings that the new component/),
     ).toBeVisible();
   });
 

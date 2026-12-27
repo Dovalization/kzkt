@@ -389,6 +389,20 @@ export const countCommitsAhead = async (
 };
 
 /**
+ * Whether a branch of this copy, the current one or another, has a commit that the remote did not
+ * have at the last fetch. A branch whose commit cannot be read counts as one, because nobody can say
+ * that the remote has it.
+ */
+export const hasUnsentCommits = async (workspaceId: string, id: RepositoryId): Promise<boolean> => {
+  const [branches, held] = await Promise.all([
+    listBranches(workspaceId, id),
+    readRemoteReachableOids(workspaceId, id),
+  ]);
+  const tips = await Promise.all(branches.map((branch) => readBranchTip(workspaceId, id, branch)));
+  return tips.some((tip) => tip === undefined || !held.has(tip));
+};
+
+/**
  * The branches the remote had, as of the last fetch. `HEAD` is dropped because it is a symbolic ref:
  * deleting it would delete whatever it points at.
  */

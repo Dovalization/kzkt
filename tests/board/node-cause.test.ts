@@ -15,6 +15,7 @@ const HEALTHY: NodeState = {
   latencyP50Ms: 5,
   latencyP99Ms: 20,
   errorRate: 0,
+  loadStatus: "healthy",
   status: "healthy",
   replicas: 2,
   costUnits: 2,
@@ -40,12 +41,11 @@ describe("the cause under a node's status", () => {
     expect(causeOf({})).toBeUndefined();
   });
 
-  it("starts at 1% errors, with the board's word", () => {
-    expect(causeOf({ errorRate: 0.0099 })).toBeUndefined();
-    expect(formatStatusWord({ ...HEALTHY, errorRate: 0.0099 })).toBe("healthy");
+  it("is where the errors come from on a failing node, with the board's word", () => {
+    const failing = { status: "failing", errorRate: 0.01 } as const;
 
-    expect(causeOf({ errorRate: 0.01 })).toEqual({ kind: "errors", source: FROM_THE_STORE });
-    expect(formatStatusWord({ ...HEALTHY, errorRate: 0.01 })).toBe("failing");
+    expect(causeOf(failing)).toEqual({ kind: "errors", source: FROM_THE_STORE });
+    expect(formatStatusWord({ ...HEALTHY, ...failing })).toBe("failing");
   });
 
   it("is the node that a full pool waits on", () => {

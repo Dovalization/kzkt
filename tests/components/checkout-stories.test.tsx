@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { buildStarterDesign } from "kzkt/design/new-design";
 import { buildScenarioRegistry } from "kzkt/registry/loader";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: () => {}, replace: () => {}, refresh: () => {} }),
@@ -10,6 +10,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { openFrame } from "./checkout-frame";
+import { setFocusShown } from "./focus-shown";
 
 /**
  * Stories of `docs/reference/JOURNEYS.md` that need the whole frame and no page: an edit in one place,
@@ -23,7 +24,8 @@ const type = (field: HTMLElement, value: string) => {
 
 const readHeaderP99 = (): string => {
   const [, p99] =
-    /p99\s*([\d.]+m?s)/.exec(document.querySelector("header.traffic-bar")?.textContent ?? "") ?? [];
+    /p99\s*(≈?[\d.]+m?s)/.exec(document.querySelector("header.traffic-bar")?.textContent ?? "") ??
+    [];
   if (p99 === undefined) throw new Error("the header should show a p99");
   return p99;
 };
@@ -35,7 +37,7 @@ const rowFigure = (row: RegExp): number => {
 };
 
 const COST = /Cost\D*?([\d.]+)\s*units?/;
-const USAGE = /(?:Healthy|Pool exhausted|Saturated|Shedding)\s*([\d.]+)%/;
+const USAGE = /(?:Healthy|Thread pool full|Saturated|Shedding)\s*([\d.]+)%/;
 
 // cmdk scrolls the highlighted row into view, and jsdom has no scrolling.
 beforeAll(() => {
@@ -101,7 +103,9 @@ describe("a dependency that the team does not run", () => {
     type(await screen.findByRole("spinbutton", { name: "Rate limit" }), "1");
 
     expect(frame.findNode("Payment provider").rateLimitRps).toBe(1);
-    await frame.user.click(screen.getByRole("button", { name: /^Rate limited, \d+% refused$/ }));
+    await frame.user.click(
+      screen.getByRole("button", { name: /^Rate limited, about [\d.]+% refused$/ }),
+    );
     expect(await screen.findByRole("dialog", { name: "Status" })).toHaveTextContent(
       "Refuses above its rate limit of 1 rps.",
     );
@@ -163,7 +167,7 @@ describe("the traffic strip, over the header and the inspector", () => {
       expect(within(details).getAllByText(label)[0]).toBeVisible();
     }
     const [firstPin] = strip.getAllByRole("button", { name: /^[\d.]+×, where / });
-    expect(firstPin).toHaveAccessibleName("2.5×, where Checkout API exhausts its thread pool");
+    expect(firstPin).toHaveAccessibleName("2.5×, where Checkout API fills its thread pool");
   });
 
   it("D3.1: the headroom is the first pin, at a position the slider can take", async () => {
@@ -185,7 +189,7 @@ describe("the traffic strip, over the header and the inspector", () => {
     await frame.user.click(strip.getByRole("button", { name: "Details" }));
     const details = await screen.findByRole("dialog", { name: "Traffic details" });
     expect(details).toHaveTextContent("If traffic grows: 2.5×");
-    expect(details).toHaveTextContent(/Checkout API.*Concurrency limit gives way/);
+    expect(details).toHaveTextContent(/Checkout API.*Thread pool full/);
     await frame.user.keyboard("{Escape}");
 
     act(() => {
@@ -260,7 +264,7 @@ describe("the traffic strip, over the header and the inspector", () => {
     expect(new Set(entries).size).toBe(1);
     expect(shares.reduce((total, share) => total + share, 0)).toBeCloseTo(1);
     expect(dialog).toHaveTextContent(
-      "A new request starts with the settings of Checkout on every connection.",
+      "A new request starts with the settings of Checkout on every edge.",
     );
 
     // Checkout alone calls the payments service.
@@ -365,9 +369,10 @@ describe("a finding on the starter of a scenario", () => {
     openStarter();
 
     expect(await screen.findAllByText(FINDING)).toHaveLength(1);
-    expect(screen.getByRole("tab", { name: /Issues/ })).toHaveTextContent(/Issues\s*1$/i);
+    // The other line is the calls with no timeout and no retry.
+    expect(screen.getByRole("tab", { name: /Issues/ })).toHaveTextContent(/Issues\s*2$/i);
     expect(
-      screen.getByRole("button", { name: "1 errors, 0 warnings — open Issues" }),
+      screen.getByRole("button", { name: "0 errors, 2 warnings — open Issues" }),
     ).toBeInTheDocument();
   });
 
@@ -384,6 +389,71 @@ describe("a finding on the starter of a scenario", () => {
     expect(preview).toHaveTextContent(/Whole design/);
     expect(within(preview).getByText("Issue cleared")).toBeVisible();
     expect(frame.readDesign()).toBe(before);
+  });
+});
+
+describe("the focus of a line of Issues that goes away", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const openIssues = async () => {
+    const starter = buildScenarioRegistry().get("checkout.fan-out");
+    if (!starter) throw new Error("the corpus should have checkout.fan-out");
+    const frame = openFrame({
+      name: "design",
+      design: { id: "starter", design: buildStarterDesign(starter), workload: starter.workload },
+    });
+    const fix = await screen.findByRole("button", {
+      name: /^Preview fix for retries with no timeout/i,
+    });
+    return { frame, fix };
+  };
+  const expectIssuesTab = () =>
+    waitFor(() => {
+      expect(screen.getByRole("tab", { name: /^Issues/ })).toHaveFocus();
+    });
+
+  it("goes to the tab after its fix", async () => {
+    const { frame, fix } = await openIssues();
+    setFocusShown(true);
+    act(() => {
+      fix.focus();
+    });
+    await frame.user.keyboard("{Enter}");
+    const apply = await screen.findByRole("button", { name: /^Apply / });
+    act(() => {
+      apply.focus();
+    });
+    await frame.user.keyboard("{Enter}");
+    await expectIssuesTab();
+  });
+
+  it("goes to no control after its fix with the mouse, so the keys of the board work", async () => {
+    const { frame, fix } = await openIssues();
+    setFocusShown(false);
+    await frame.user.click(fix);
+    await frame.user.click(await screen.findByRole("button", { name: /^Apply / }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+    expect(document.body).toHaveFocus();
+  });
+
+  it("goes to the tab after its edges are deleted", async () => {
+    const { frame, fix } = await openIssues();
+    setFocusShown(true);
+    act(() => {
+      fix.focus();
+    });
+    const { design, dispatch } = frame.design.getState();
+    const commands = design.edges
+      .filter((edge) => edge.retry !== undefined)
+      .map((edge) => ({ op: "removeEdge", edgeId: edge.id }) as const);
+    act(() => {
+      dispatch({ op: "batch", label: "deleted edges", commands }, "deleted edges");
+    });
+    await expectIssuesTab();
   });
 });
 

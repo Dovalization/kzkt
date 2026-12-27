@@ -8,44 +8,9 @@ import { toFileName } from "@/git-provider/design-path";
 const starter = buildScenarioRegistry().get("checkout.fan-out");
 if (starter === undefined) throw new Error("the corpus should have checkout.fan-out");
 
-const ids = (): (() => string) => {
-  const state = { next: 0 };
-  return () => {
-    state.next += 1;
-    return `node-${state.next}`;
-  };
-};
-
-describe("a blank design", () => {
-  it("has a client and a rate above zero before anything is set (D1.2)", () => {
-    const started = startingDesign({
-      starter: undefined,
-      isTaken: () => false,
-      drawRandom: () => 0,
-      newId: ids(),
-    });
-
-    expect(started.design.nodes.map((node) => node.componentId)).toEqual(["client"]);
-    expect(started.workload.rps).toBeGreaterThan(0);
-  });
-
-  it("is titled by the name it drew", () => {
-    const started = startingDesign({
-      starter: undefined,
-      isTaken: () => false,
-      drawRandom: () => 0,
-      newId: ids(),
-    });
-
-    expect(started.name).toMatch(/^[a-z]+-[a-z]+$/);
-    expect(toFileName(started.design.title)).toBe(started.name);
-    expect(started.workload.requestClasses.length).toBeGreaterThan(0);
-  });
-});
-
 describe("a design from a starter", () => {
-  const start = (isTaken: (name: string) => boolean = () => false, drawRandom = () => 0) =>
-    startingDesign({ starter, isTaken, drawRandom, newId: ids() });
+  const start = (isTaken: (name: string) => boolean = () => false) =>
+    startingDesign({ starter, isTaken });
 
   it("is named and titled after its starter", () => {
     const started = start();
