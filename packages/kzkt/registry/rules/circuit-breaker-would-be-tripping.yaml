@@ -4,7 +4,7 @@ severity: warn
 title: Too many timeouts for a breaker
 
 message: >-
-  So many calls on this edge time out that its circuit breaker is likely to
+  So many requests on this call time out that its circuit breaker is likely to
   open. These figures assume that it stays closed.
 
 meaning: >-

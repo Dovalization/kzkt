@@ -5,7 +5,7 @@ introducedIn: "0.3.0"
 title: Retries into a rate limit
 
 message: >-
-  Retries on this edge go to a node that refuses above its rate limit, so each
+  Retries of this call go to a node that refuses above its rate limit, so each
   refused call that is retried spends the same limit again.
 
 meaning: >-

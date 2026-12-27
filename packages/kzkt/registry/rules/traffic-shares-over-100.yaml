@@ -5,11 +5,11 @@ introducedIn: "0.2.0"
 title: Traffic shares over 100%
 
 message: >-
-  The shares that you set on this node's outgoing edges add up to more than
+  The shares that you set on this node's outgoing calls add up to more than
   100% for one request.
 
 meaning: >-
-  Each edge has its own share of the requests, so more than 100% can be right.
+  Each call has its own share of the requests, so more than 100% can be right.
   If you meant to split the traffic, the nodes behind this one get more calls
   than you meant.
 

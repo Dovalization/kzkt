@@ -4,7 +4,7 @@ severity: info
 title: Datastore with no shared owner, called directly
 
 message: >-
-  This edge reaches straight into a datastore that shares no owner with this
+  This call reaches straight into a datastore that shares no owner with this
   caller, with no service in between.
 
 meaning: >-

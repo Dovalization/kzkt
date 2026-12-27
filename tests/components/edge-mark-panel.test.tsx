@@ -89,7 +89,7 @@ describe("the panel of a mark on an edge", () => {
     keep("finding");
 
     const panel = await screen.findByRole("dialog", { name: "Retries with no timeout" });
-    expect(panel).toHaveTextContent("This edge retries and has no timeout");
+    expect(panel).toHaveTextContent("This call retries and has no timeout");
     expect(screen.getByRole("button", { name: "Preview fix" })).toBeInTheDocument();
     expect(panel).not.toHaveTextContent("Reads");
   });
