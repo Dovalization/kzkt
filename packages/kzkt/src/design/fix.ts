@@ -28,6 +28,7 @@ import type { Finding, FindingSubject, SolveInput, SolveResult } from "kzkt/simu
  * - `failsWithCapacity`: the node has capacity to spare, and it still fails its calls.
  * - `unsettled`: with more replicas the solve does not settle, so no size can be checked.
  * - `stillFails`: a size clears the finding, but as many requests or messages fail with it.
+ * - `rateLimited`: the node refuses what is over the rate limit that the design states for it.
  */
 export type FixUnreachableReason =
   | "beyondCapacity"
@@ -35,7 +36,8 @@ export type FixUnreachableReason =
   | "timeoutTooShort"
   | "failsWithCapacity"
   | "unsettled"
-  | "stillFails";
+  | "stillFails"
+  | "rateLimited";
 
 /** A fix, and the solve of the design with it. */
 export interface ResolvedFix {
@@ -515,6 +517,14 @@ const findClearingCapacity = (context: FixContext, kind: CapacityFixKind): Capac
     throw new FixUnreachable(
       `resolveFix: "${rule.id}" cannot add replicas to "${node.id}", which a provider runs`,
       "fixedReplicas",
+      subject,
+    );
+  }
+
+  if (context.solution.nodes[node.id]?.loadStatus === "limited") {
+    throw new FixUnreachable(
+      `resolveFix: "${rule.id}" cannot lift the rate limit that "${node.id}" states`,
+      "rateLimited",
       subject,
     );
   }

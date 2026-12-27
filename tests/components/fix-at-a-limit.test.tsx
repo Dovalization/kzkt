@@ -122,3 +122,29 @@ describe("a provider at its limit", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
+
+describe("a node at the rate limit that the design states", () => {
+  const gateway = behindApp({
+    componentId: "api-gateway",
+    label: "API gateway",
+    rateLimitRps: 100,
+  });
+
+  it("says that more replicas do not help, and to raise the limit", async () => {
+    const dialog = await previewOn(gateway);
+
+    expect(dialog).toHaveTextContent("More replicas do not help");
+    expect(dialog).toHaveTextContent(
+      "API gateway refuses each request over its Rate limit of 100 a second. Raise Rate limit.",
+    );
+  });
+
+  it("selects the node, whose panel has the rate limit, and closes", async () => {
+    await previewOn(gateway);
+
+    await userEvent.click(screen.getByRole("button", { name: "Show Rate limit" }));
+
+    expect(screen.getByLabelText("selected")).toHaveTextContent(/^target$/);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
