@@ -42,6 +42,10 @@ of the project.
   names the cause, and marks it "(ignored)".
 - A sharper rule that is switched off still takes the place of the general one, as in the command
   line. Else the board would show an issue that the gate does not have.
+- An entry for one place covers only that place. An ignored call does not take the issue of the
+  node that it calls with it, so that nothing is hidden without a trace.
+- An entry at a call is about one connection. A call that moves to another node loses it, and Undo
+  brings it back.
 - The four issues of the solver that cannot be switched off stay on.
 - A file that the app cannot take switches off nothing. The panel gives the reason.
 - A project that runs `kzkt` in a sub-folder has a config that the app does not see.

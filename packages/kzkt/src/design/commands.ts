@@ -18,8 +18,8 @@ import {
 } from "./edge-commands";
 import {
   buildIgnoreList,
+  buildIgnoreRemoval,
   buildIgnoreSwitches,
-  dropIgnoresAt,
   listPlaceIds,
   toIgnoreKey,
   withIgnores,
@@ -136,7 +136,7 @@ const removeNode = (design: Design, command: CommandWithOp<"removeNode">): Comma
     }),
     ...evicted.map((group): Command => ({ op: "setGroup", group })),
   ];
-  const dropped = dropIgnoresAt(withoutNode, new Set([command.nodeId, ...orphanedIds]));
+  const dropped = buildIgnoreRemoval(withoutNode, new Set([command.nodeId, ...orphanedIds]));
   restore.push(...dropped.restore);
 
   return {
@@ -652,7 +652,8 @@ const setIgnore = (design: Design, command: CommandWithOp<"setIgnore">): Command
   const { rule, at, isIgnored, isRestore = false } = command;
   const entry: IgnoreEntry = at === undefined ? { rule } : { rule, at };
   const isMissingPlace = at !== undefined && !listPlaceIds(design).has(at);
-  if (isIgnored && !isRestore && isMissingPlace) {
+  const isRefused = isIgnored && !isRestore && isMissingPlace;
+  if (isRefused) {
     throw new CommandError("setIgnore", `no node and no edge is \`${at}\``);
   }
 

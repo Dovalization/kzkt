@@ -8,7 +8,7 @@ import {
 } from "./command-result";
 import { type Design, Edge, type EdgePatch, type EdgeRoute } from "./design";
 import { buildDirtySet, buildEdgeDirtySet } from "./dirty-set";
-import { dropIgnoresAt, dropIgnoresOfMovedCall } from "./ignore";
+import { buildIgnoreRemoval, buildMovedCallIgnoreRemoval } from "./ignore";
 import { buildProvenanceClearingPatch, withoutEntries } from "./provenance";
 
 import type { Command } from "./history";
@@ -52,7 +52,7 @@ export const removeEdge = (design: Design, command: CommandWithOp<"removeEdge">)
     edge,
     index: design.edges.findIndex((candidate) => candidate.id === command.edgeId),
   };
-  const dropped = dropIgnoresAt(
+  const dropped = buildIgnoreRemoval(
     { ...design, edges: design.edges.filter((candidate) => candidate.id !== command.edgeId) },
     new Set([command.edgeId]),
   );
@@ -137,7 +137,7 @@ export const patchEdge = (design: Design, command: CommandWithOp<"patchEdge">): 
   };
   const isMoved = next.from.nodeId !== edge.from.nodeId || next.to.nodeId !== edge.to.nodeId;
   const dropped = isMoved
-    ? dropIgnoresOfMovedCall(patched, command.edgeId)
+    ? buildMovedCallIgnoreRemoval(patched, command.edgeId)
     : { design: patched, restore: [] };
   const undoPatch: Command = { op: "patchEdge", edgeId: command.edgeId, patch: restore };
 
@@ -229,7 +229,7 @@ export const reverseEdge = (
   };
   const swapBack: Command = { op: "reverseEdge", edgeId: command.edgeId };
 
-  const dropped = dropIgnoresOfMovedCall(
+  const dropped = buildMovedCallIgnoreRemoval(
     {
       ...design,
       edges: design.edges.map((each) => (each.id === command.edgeId ? reversed : each)),

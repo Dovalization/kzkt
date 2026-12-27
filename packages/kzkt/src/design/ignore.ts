@@ -31,13 +31,13 @@ export const buildIgnoreList = (entries: readonly IgnoreEntry[]): IgnoreEntry[] 
 export const listPlaceIds = ({ nodes, edges }: Pick<Design, "nodes" | "edges">): Set<string> =>
   new Set([...nodes, ...edges].map(({ id }) => id));
 
-export interface DroppedIgnores {
+export interface IgnoreRemoval {
   design: Design;
   /** What puts the entries back, in the undo of the command that dropped them. */
   restore: Command[];
 }
 
-const dropWhere = (design: Design, isGone: (at: string) => boolean): DroppedIgnores => {
+const buildRemovalWhere = (design: Design, isGone: (at: string) => boolean): IgnoreRemoval => {
   const isDropped = ({ at }: IgnoreEntry) => at !== undefined && isGone(at);
   const dropped = (design.ignore ?? []).filter(isDropped);
   if (dropped.length === 0) return { design, restore: [] };
@@ -60,15 +60,15 @@ const dropWhere = (design: Design, isGone: (at: string) => boolean): DroppedIgno
  * The design with no entry at these nodes and edges, which are gone from it. An id that another
  * node or edge still has keeps its entry, because a node and a call can have the same id.
  */
-export const dropIgnoresAt = (design: Design, ids: ReadonlySet<string>): DroppedIgnores => {
+export const buildIgnoreRemoval = (design: Design, ids: ReadonlySet<string>): IgnoreRemoval => {
   const kept = listPlaceIds(design);
-  return dropWhere(design, (at) => ids.has(at) && !kept.has(at));
+  return buildRemovalWhere(design, (at) => ids.has(at) && !kept.has(at));
 };
 
 /** A call that moves is another connection. A node that has the same id keeps the entry. */
-export const dropIgnoresOfMovedCall = (design: Design, edgeId: string): DroppedIgnores => {
+export const buildMovedCallIgnoreRemoval = (design: Design, edgeId: string): IgnoreRemoval => {
   const isNodeToo = design.nodes.some(({ id }) => id === edgeId);
-  return dropWhere(design, (at) => at === edgeId && !isNodeToo);
+  return buildRemovalWhere(design, (at) => at === edgeId && !isNodeToo);
 };
 
 /** The commands that turn one list into the other: first what goes off, then what comes on. */
