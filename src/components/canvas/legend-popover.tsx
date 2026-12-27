@@ -70,8 +70,7 @@ const NOTE_MEANING = "Worth knowing. It may need no change.";
 const NODE_COLUMN = "w-4.5";
 const EDGE_COLUMN = "w-10";
 
-const TAB_CLASS =
-  "flex-1 justify-center rounded-md border-b-0 py-1.5 data-active:bg-background data-active:shadow-sm";
+const TAB_CLASS = "flex flex-1 items-center justify-center";
 
 export function LegendPopover() {
   const keys = useKeyNames();
@@ -129,14 +128,11 @@ export function LegendPopover() {
           value. An arrow key moves to the other tab and shows it, and Tab goes on into its rows.
         */}
         <Tabs defaultValue="marks" className="min-h-0">
-          <TabsList
-            activateOnFocus
-            className="m-3 mb-1 shrink-0 rounded-md border border-input bg-muted/40 p-0.5"
-          >
-            <TabsTab value="marks" className={TAB_CLASS}>
+          <TabsList look="segments" activateOnFocus className="m-3 mb-1 flex w-auto shrink-0">
+            <TabsTab look="segments" value="marks" className={TAB_CLASS}>
               Marks
             </TabsTab>
-            <TabsTab value="shortcuts" className={TAB_CLASS}>
+            <TabsTab look="segments" value="shortcuts" className={TAB_CLASS}>
               Shortcuts
             </TabsTab>
           </TabsList>

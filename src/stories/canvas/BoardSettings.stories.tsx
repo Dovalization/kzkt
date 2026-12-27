@@ -5,6 +5,8 @@ import { BoardSettings } from "@/components/canvas/board-settings";
 
 import { canvasHarness, designScene } from "./harness";
 
+/** `--canvas-node-selected`, the colour of the current one. */
+const CURRENT_CHOICE_RGB = "rgb(125, 211, 252)";
 const ANIMATE_ON_OPEN_KEY = "kzkt.board.animateOnOpen";
 const ANIMATE_ON_OPEN = "Animate the flow when the board opens";
 
@@ -53,6 +55,10 @@ export const Open: Story = {
       "Very wide",
     ]);
     await expect(steps[SNAP_STEPS.indexOf(GRID_STEP)]).toBeChecked();
+    // The chosen segment has a thin frame in the colour of the current one, and its name stays white.
+    const chosen = steps[SNAP_STEPS.indexOf(GRID_STEP)];
+    await expect(chosen && getComputedStyle(chosen).boxShadow).toContain(CURRENT_CHOICE_RGB);
+    await expect(chosen && getComputedStyle(chosen).color).not.toBe(CURRENT_CHOICE_RGB);
   },
 };
 

@@ -5,6 +5,24 @@ import { RadioGroup as RadioGroupPrimitive } from "@base-ui/react/radio-group";
 
 import { cn } from "@/shared/utils/cn";
 
+/** The track that holds the segments. */
+export const SEGMENTS_CLASS =
+  "inline-flex w-fit items-stretch rounded-md border border-input bg-muted/40 p-0.5";
+
+/**
+ * One segment. The chosen one is a raised surface with a thin frame in the colour of the current
+ * one: `data-checked` marks it in a radio group, and `data-active` in a tab list.
+ */
+export const SEGMENT_CLASS = cn(
+  "rounded-md px-3 py-1.5 text-sm whitespace-nowrap text-muted-foreground outline-none",
+  "transition-colors hover:text-foreground",
+  "focus-visible:ring-3 focus-visible:ring-ring",
+  "data-checked:bg-background data-checked:text-foreground data-checked:shadow-sm",
+  "data-checked:inset-ring data-checked:inset-ring-current-choice",
+  "data-active:bg-background data-active:text-foreground data-active:shadow-sm",
+  "data-active:inset-ring data-active:inset-ring-current-choice",
+);
+
 /**
  * One control split into segments, exactly one of which is always chosen.
  *
@@ -34,10 +52,7 @@ function SegmentedControl({ className, ...props }: RadioGroupPrimitive.Props) {
   return (
     <RadioGroupPrimitive
       data-slot="segmented-control"
-      className={cn(
-        "inline-flex w-fit items-stretch rounded-md border border-input bg-muted/40 p-0.5",
-        className,
-      )}
+      className={cn(SEGMENTS_CLASS, className)}
       {...props}
     />
   );
@@ -47,15 +62,7 @@ function SegmentedControlItem({ className, children, ...props }: RadioPrimitive.
   return (
     <RadioPrimitive.Root
       data-slot="segmented-control-item"
-      className={cn(
-        "rounded-md px-3 py-1.5 text-sm whitespace-nowrap text-muted-foreground outline-none",
-        "transition-colors hover:text-foreground",
-        "focus-visible:ring-3 focus-visible:ring-ring",
-        // The chosen segment is the one that looks like a surface; the rest are
-        // labels on the group's own ground.
-        "data-checked:bg-background data-checked:text-foreground data-checked:shadow-sm",
-        className,
-      )}
+      className={cn(SEGMENT_CLASS, className)}
       {...props}
     >
       {children}

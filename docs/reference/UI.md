@@ -1985,6 +1985,12 @@ Each kind also has one part that the other does not have:
   action that deletes comes last, behind a line, in red. `ActionContextMenu` is the same menu,
   opened by a right click on an area.
 
+Tabs and the segmented control are not lists, but they show the current one in the same colour.
+The line under the active tab is in `--current-choice`. The chosen segment has a 1 px frame in
+that colour, inside its edge. The name stays in the colour of the text. The focus ring stays
+outside the segment, so that a focused segment and a chosen segment look different. The tabs of
+the legend have the shape of the segmented control, and they use the same classes.
+
 Two lists keep their own shape. "Add a component" is a window with a search field, and the icon
 of each entry is the component. The branch list is in the repository panel, and each row has a
 second button that deletes the branch. Both lists use the sizes, the grounds and the sign of the
