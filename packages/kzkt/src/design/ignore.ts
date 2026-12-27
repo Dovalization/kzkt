@@ -11,7 +11,7 @@ const compareText = (left: string, right: string): number =>
  * Sorted by rule and then place, with no entry twice, and with an entry for the whole design in
  * place of the entries of its rule that name a place (FORMAT §5.11).
  */
-export const normalizeIgnores = (entries: readonly IgnoreEntry[]): IgnoreEntry[] => {
+export const buildIgnoreList = (entries: readonly IgnoreEntry[]): IgnoreEntry[] => {
   const wholeRules = new Set(entries.filter(({ at }) => at === undefined).map(({ rule }) => rule));
   const kept = entries.filter(({ rule, at }) => at === undefined || !wholeRules.has(rule));
   const byKey = new Map(
@@ -27,14 +27,14 @@ export const normalizeIgnores = (entries: readonly IgnoreEntry[]): IgnoreEntry[]
 };
 
 /** The list with no entry that names one of these nodes or edges. */
-export const dropIgnoresAt = (
+export const withoutIgnoresAt = (
   entries: readonly IgnoreEntry[],
   removedIds: ReadonlySet<string>,
 ): IgnoreEntry[] => entries.filter(({ at }) => at === undefined || !removedIds.has(at));
 
 /** The design with the list, or with no key where the list is empty. */
 export const withIgnores = (design: Design, entries: readonly IgnoreEntry[]): Design => {
-  const normalized = normalizeIgnores(entries);
+  const normalized = buildIgnoreList(entries);
   if (normalized.length > 0) return { ...design, ignore: normalized };
   const { ignore: _removed, ...rest } = design;
   return rest;

@@ -3,7 +3,7 @@ import { RequestClass } from "kzkt/simulation/workload";
 import { z } from "zod";
 
 import { Design, Edge, EdgeRoute, Group, IgnoreEntry, LayoutHint, NodeInstance } from "../design";
-import { normalizeIgnores } from "../ignore";
+import { buildIgnoreList } from "../ignore";
 import { assertFiniteNumbers, assertNoSecretKeys } from "./checks";
 
 import type { RetryPolicy } from "../design";
@@ -319,7 +319,7 @@ export function toDesignDocument(design: Design, workload?: WorkloadInput): Desi
   const nodes = buildRecordById(design.nodes, buildNodeValue);
   const edges = buildRecordById(design.edges, buildEdgeValue);
   const section = workload === undefined ? undefined : buildWorkloadSection(workload);
-  const ignore = normalizeIgnores(design.ignore ?? []).map((entry) =>
+  const ignore = buildIgnoreList(design.ignore ?? []).map((entry) =>
     entry.at === undefined ? entry.rule : entry,
   );
   const document: DesignDocument = {
@@ -388,7 +388,7 @@ const moveParamNotes = (node: NodeInstance): NodeInstance => {
  * where a file could have smuggled one in.
  */
 export function fromDesignDocument(document: DesignDocument): Design {
-  const ignore = normalizeIgnores(
+  const ignore = buildIgnoreList(
     (document.ignore ?? []).map((entry) => (typeof entry === "string" ? { rule: entry } : entry)),
   );
   return {

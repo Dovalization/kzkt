@@ -267,7 +267,7 @@ export const Design = SchemaFileBase.omit({ id: true, schema: true }).extend({
     })
     .optional(),
   title: z.string(),
-  /** Absent means none. Kept as `normalizeIgnores` gives it. No figure reads it. */
+  /** Absent means none. Kept as `buildIgnoreList` gives it. No figure reads it. */
   ignore: z.array(IgnoreEntry).optional(),
   nodes: z.array(NodeInstance),
   edges: z.array(Edge),

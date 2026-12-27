@@ -16,7 +16,7 @@ import {
   unsetEdgeRoute,
   withoutRoutes,
 } from "./edge-commands";
-import { dropIgnoresAt, withIgnores } from "./ignore";
+import { withIgnores, withoutIgnoresAt } from "./ignore";
 import { getGroup } from "./lookup";
 import { withoutFieldProvenance, withProvenanceRestore } from "./provenance";
 
@@ -115,7 +115,7 @@ const removeNode = (design: Design, command: CommandWithOp<"removeNode">): Comma
   };
 
   const removedIds = new Set([command.nodeId, ...orphanedIds]);
-  const ignore = dropIgnoresAt(design.ignore ?? [], removedIds);
+  const ignore = withoutIgnoresAt(design.ignore ?? [], removedIds);
   const isIgnoreDropped = ignore.length < (design.ignore?.length ?? 0);
 
   const layout = design.layout?.[command.nodeId];

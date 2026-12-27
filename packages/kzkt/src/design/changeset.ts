@@ -4,7 +4,7 @@ import {
   formatEdgeDisplayName,
   type RequestClassTitle,
 } from "./display-name";
-import { normalizeIgnores, toIgnoreKey } from "./ignore";
+import { buildIgnoreList, toIgnoreKey } from "./ignore";
 import { getEdge, getGroup, getNode } from "./lookup";
 
 import type { Design, EdgePatch } from "./design";
@@ -360,7 +360,7 @@ const buildIgnoreEdit = (diff: DesignDiff, onto: Design, after: Design): Labelle
 
   return [
     {
-      command: { op: "setIgnores" as const, ignore: normalizeIgnores(merged) },
+      command: { op: "setIgnores" as const, ignore: buildIgnoreList(merged) },
       label: "changed what is ignored",
     },
   ];
