@@ -140,6 +140,8 @@ export type Command =
       op: "setIgnore";
       rule: string;
       at?: string | undefined;
+      /** The two nodes that the call at `at` went between. It fails where the call goes between others. */
+      between?: { from: string; to: string } | undefined;
       isIgnored: boolean;
       isRestore?: boolean | undefined;
     }
@@ -216,6 +218,7 @@ export const Command: z.ZodType<Command> = z.lazy(() =>
       op: z.literal("setIgnore"),
       rule: z.string(),
       at: z.string().optional(),
+      between: z.object({ from: z.string(), to: z.string() }).optional(),
       isIgnored: z.boolean(),
       isRestore: z.boolean().optional(),
     }),

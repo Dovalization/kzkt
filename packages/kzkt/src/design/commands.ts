@@ -20,6 +20,7 @@ import {
   buildIgnoreList,
   buildIgnoreRemoval,
   buildIgnoreSwitches,
+  isOtherCall,
   listPlaceIds,
   toIgnoreKey,
   withIgnores,
@@ -649,12 +650,17 @@ const setTitle = (design: Design, command: CommandWithOp<"setTitle">): CommandRe
 
 /** No node draws the list, so nothing is dirty: the issues are read from the design again. */
 const setIgnore = (design: Design, command: CommandWithOp<"setIgnore">): CommandResult => {
-  const { rule, at, isIgnored, isRestore = false } = command;
+  const { rule, at, between, isIgnored, isRestore = false } = command;
   const entry: IgnoreEntry = at === undefined ? { rule } : { rule, at };
   const isMissingPlace = at !== undefined && !listPlaceIds(design).has(at);
   const isRefused = isIgnored && !isRestore && isMissingPlace;
   if (isRefused) {
     throw new CommandError("setIgnore", `no node and no edge is \`${at}\``);
+  }
+
+  const hasMoved = at !== undefined && between !== undefined && isOtherCall(design, at, between);
+  if (isIgnored && hasMoved) {
+    throw new CommandError("setIgnore", `the call \`${at}\` goes between other nodes now`);
   }
 
   const before = design.ignore ?? [];

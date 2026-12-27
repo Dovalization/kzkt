@@ -163,3 +163,58 @@ describe("a replay with no common commit", () => {
     ]);
   });
 });
+
+describe("a replay of entries", () => {
+  const ignoring = after(SHOP, ignore(RULE, CALL));
+  const move: Command = { op: "patchEdge", edgeId: CALL, patch: { to: { nodeId: "orders" } } };
+
+  it("keeps an entry that a person set again after a move", () => {
+    const moved = after(ignoring, move, ignore(RULE, CALL));
+
+    expect(replay(ignoring, moved, ignoring).ignore).toEqual(ignoring.ignore);
+  });
+
+  it.each([
+    ["moves the call", move],
+    ["removes the call", { op: "removeEdge", edgeId: CALL }],
+  ] satisfies [string, Command][])(
+    "names the entry that it cannot add where the other side %s",
+    (_how, command) => {
+      const workload = toWorkload(document);
+      if (workload === undefined) throw new Error("The template has a workload.");
+      const theirs = after(SHOP, command);
+      const edits = toChangeset(SHOP, ignoring, undefined, [], theirs);
+
+      const { dropped } = createDesignStore(theirs, workload)
+        .getState()
+        .replay(theirs, workload, edits);
+
+      expect(dropped).toEqual([expect.stringContaining(RULE)]);
+    },
+  );
+
+  it("is no conflict where one side adds a node with an entry", () => {
+    const mine = after(
+      SHOP,
+      { op: "addNode", node: { id: "second", componentId: "cache", replicas: 1 } },
+      ignore("cache.is-the-store", "second"),
+    );
+
+    expect(isDisjoint(SHOP, mine, after(SHOP, { op: "setTitle", title: "Other" }))).toBe(true);
+  });
+
+  it("keeps the entry of a node when the other side moves the call of the same id", () => {
+    const shared: Design = {
+      ...SHOP,
+      edges: SHOP.edges.map((edge) => (edge.id === CALL ? { ...edge, id: "orders" } : edge)),
+    };
+    const mine = after(shared, ignore("scale.little-capacity-left", "orders"));
+    const theirs = after(shared, {
+      op: "patchEdge",
+      edgeId: "orders",
+      patch: { to: { nodeId: "client" } },
+    });
+
+    expect(replay(shared, mine, theirs).ignore).toEqual(mine.ignore);
+  });
+});

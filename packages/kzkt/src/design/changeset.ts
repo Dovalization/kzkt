@@ -5,10 +5,10 @@ import {
   formatEdgeDisplayName,
   type RequestClassTitle,
 } from "./display-name";
-import { listPlaceIds, toIgnoreKey } from "./ignore";
+import { isOtherCall, listPlaceIds, toIgnoreKey } from "./ignore";
 import { getEdge, getGroup, getNode } from "./lookup";
 
-import type { Design, EdgePatch } from "./design";
+import type { Design, EdgePatch, IgnoreEntry } from "./design";
 import type { DesignDiff } from "./diff";
 import type { Command, LabelledCommand } from "./history";
 
@@ -339,7 +339,11 @@ export const toChangeset = (
     ...title,
     ...description,
   ];
-  return [...edits, ...buildIgnoreEdits(diff, onto, afterDesign, edits)];
+  const getPlaceName = (at: string): string =>
+    getNode(afterDesign, at) === undefined
+      ? formatEdgeName(afterDesign, at)
+      : nodeLabel(at, afterDesign);
+  return [...edits, ...buildIgnoreEdits(diff, onto, afterDesign, edits, getPlaceName)];
 };
 
 /** What the edits leave of a design, where one that cannot be made is left out as a replay does. */
@@ -352,39 +356,47 @@ const applyWhatFits = (design: Design, edits: readonly LabelledCommand[]): Desig
     }
   }, design);
 
-/** A call that goes between other nodes now is another connection than the one that was meant. */
-const isSamePlace = (at: string, meant: Design, result: Design): boolean => {
-  const edge = getEdge(result, at);
-  const meantEdge = getEdge(meant, at);
-  if (edge === undefined || meantEdge === undefined) return listPlaceIds(result).has(at);
-  return edge.from.nodeId === meantEdge.from.nodeId && edge.to.nodeId === meantEdge.to.nodeId;
+/** The two nodes of the call that an entry is at, or nothing where it is at a node. */
+const getEnds = (design: Design, at: string | undefined) => {
+  const edge = at === undefined ? undefined : getEdge(design, at);
+  return edge === undefined ? undefined : { from: edge.from.nodeId, to: edge.to.nodeId };
 };
 
 /**
- * One edit for each entry, after the other edits: an entry at a place that the result does not
- * have, or at a call that the other side moved, is not added.
+ * One edit for each entry, after the other edits, against the list that those leave. An entry for a
+ * call carries the two nodes that it was made for, so a replay onto another connection does not take
+ * it, and names it. An entry that both sides hold comes back where a replayed move took it out.
  */
 const buildIgnoreEdits = (
   diff: DesignDiff,
   onto: Design,
   after: Design,
   edits: readonly LabelledCommand[],
+  getPlaceName: (at: string) => string,
 ): LabelledCommand[] => {
-  if (diff.ignoresAdded.length === 0 && diff.ignoresRemoved.length === 0) return [];
+  const left = new Set((applyWhatFits(onto, edits).ignore ?? []).map(toIgnoreKey));
+  const held = new Set((onto.ignore ?? []).map(toIgnoreKey));
+  const added = new Set(diff.ignoresAdded.map(toIgnoreKey));
+  const taken = (after.ignore ?? []).filter((entry) => {
+    const key = toIgnoreKey(entry);
+    return added.has(key) || (held.has(key) && !left.has(key));
+  });
 
-  const result = applyWhatFits(onto, edits);
-  const added = diff.ignoresAdded.filter(
-    ({ at }) => at === undefined || isSamePlace(at, after, result),
-  );
+  const describe = (verb: string, { rule, at }: IgnoreEntry) =>
+    at === undefined ? `${verb} ${rule}` : `${verb} ${rule} at ${getPlaceName(at)}`;
+
   return [
     ...diff.ignoresRemoved.map((entry) => ({
       command: { op: "setIgnore" as const, ...entry, isIgnored: false },
-      label: "stopped ignoring a rule",
+      label: describe("stopped ignoring", entry),
     })),
-    ...added.map((entry) => ({
-      command: { op: "setIgnore" as const, ...entry, isIgnored: true },
-      label: "ignored a rule",
-    })),
+    ...taken.map((entry) => {
+      const between = getEnds(after, entry.at);
+      return {
+        command: { op: "setIgnore" as const, ...entry, between, isIgnored: true },
+        label: describe("ignored", entry),
+      };
+    }),
   ];
 };
 
@@ -464,9 +476,16 @@ const reachesRemoved = (
   return hasEdgeReaching || hasGroupReaching || hasIgnoreReaching;
 };
 
-/** Whether one side switched a rule off at a place that the other side removed or moved. */
-const ignoresAGonePlace = (diff: DesignDiff, side: Design, other: Design): boolean =>
-  diff.ignoresAdded.some(({ at }) => at !== undefined && !isSamePlace(at, side, other));
+/** Whether one side switched a rule off at a place of the base that the other removed or moved. */
+const ignoresAGonePlace = (diff: DesignDiff, base: Design, other: Design): boolean => {
+  const before = listPlaceIds(base);
+  const after = listPlaceIds(other);
+  return diff.ignoresAdded.some(({ at }) => {
+    if (at === undefined || !before.has(at)) return false;
+    const between = getEnds(base, at);
+    return !after.has(at) || (between !== undefined && isOtherCall(other, at, between));
+  });
+};
 
 export const isDisjoint = (base: Design, mine: Design, theirs: Design): boolean => {
   const mineDiff = diffDesigns(base, mine);
@@ -477,8 +496,8 @@ export const isDisjoint = (base: Design, mine: Design, theirs: Design): boolean 
   if (hasSharedElement) return false;
 
   return !(
-    ignoresAGonePlace(mineDiff, mine, theirs) ||
-    ignoresAGonePlace(theirsDiff, theirs, mine) ||
+    ignoresAGonePlace(mineDiff, base, theirs) ||
+    ignoresAGonePlace(theirsDiff, base, mine) ||
     reachesRemoved(new Set(mineDiff.nodesRemoved), theirsDiff, theirs) ||
     reachesRemoved(new Set(theirsDiff.nodesRemoved), mineDiff, mine)
   );

@@ -71,6 +71,18 @@ export const buildMovedCallIgnoreRemoval = (design: Design, edgeId: string): Ign
   return buildRemovalWhere(design, (at) => at === edgeId && !isNodeToo);
 };
 
+/** Whether `at` is a call that goes between other nodes than these. A node with the id is not one. */
+export const isOtherCall = (
+  design: Design,
+  at: string,
+  between: { from: string; to: string },
+): boolean => {
+  const edge = design.edges.find(({ id }) => id === at);
+  const isNodeToo = design.nodes.some(({ id }) => id === at);
+  if (edge === undefined || isNodeToo) return false;
+  return edge.from.nodeId !== between.from || edge.to.nodeId !== between.to;
+};
+
 /** The commands that turn one list into the other: first what goes off, then what comes on. */
 export const buildIgnoreSwitches = (
   from: readonly IgnoreEntry[],
