@@ -50,7 +50,7 @@ export function FileGroup({ slips, ...lines }: FileGroupProps) {
 }
 
 /** One line of the file, as a row of Issues: its mark or its fix, the claim, why, and where. */
-function FileRow({ slip, board, isAsRead, onRepair, onEntryChange }: FileRowProps) {
+export function FileRow({ slip, board, isAsRead, onRepair, onEntryChange }: FileRowProps) {
   const interaction = useInteractionStore();
   const subject = useSlipSubject(slip);
   const wrenchRef = useRef<HTMLButtonElement>(null);

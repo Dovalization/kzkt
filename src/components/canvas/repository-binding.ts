@@ -1,3 +1,4 @@
+import { CONFIG_FILE } from "kzkt/cli/config";
 import { toChangeset } from "kzkt/design/changeset";
 import { getNodeDisplayName } from "kzkt/design/display-name";
 
@@ -205,6 +206,7 @@ export const bindRepository = (
       changes: pushState.changes,
       otherChanges: pushState.otherChanges,
       uncommittedText: pushState.uncommittedText,
+      configText: pushState.configText,
       branches: pushState.branches,
       remoteBranches: pushState.remoteBranches,
       unknownBranch: pushState.unknownBranch,
@@ -268,6 +270,7 @@ export const bindRepository = (
     const isDesignAbsent = onDisk === undefined && localHead !== undefined;
 
     publish({
+      configText: await readFile(workspaceId, repositoryId, CONFIG_FILE),
       ...splitChanges(pending, ownPath),
       uncommittedText: pending.some(({ path }) => path === designPath) ? onDisk : undefined,
       /*

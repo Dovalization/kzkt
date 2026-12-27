@@ -140,3 +140,4 @@ of a default.
 | 056 | An error is one object, and one function reads what was thrown               | `accepted`                                |
 | 057 | The index on disk never names a file without its content                     | `accepted`                                |
 | 058 | The breaker rule reads the threshold of the breaker                          | `accepted`                                |
+| 059 | The app reads the rules that a project switches off                          | `proposed`                                |
