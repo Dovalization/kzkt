@@ -9,6 +9,7 @@ import { ActionRow } from "@/components/canvas/action-row";
 import { BranchName } from "@/components/ui/branch-name";
 import { DestructiveDialog } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { CURRENT_CHOICE_TEXT } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
 import type { FileChange } from "@/workspace/status";
@@ -81,7 +82,7 @@ export function BranchList({
 
   return (
     <div className="flex flex-col gap-1">
-      <ul className="flex flex-col">
+      <ul className="flex flex-col gap-0.5">
         {branches.map((each) => {
           const isCurrent = each === branch;
           const handleSwitch = (): void => {
@@ -110,10 +111,10 @@ export function BranchList({
                       onClick={handleSwitch}
                       aria-describedby={isDirty && !isCurrent ? reasonId : undefined}
                       className={cn(
-                        "flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-sm px-1.5 py-1 text-xs focus-ring focus-visible:ring-inset disabled:cursor-default aria-disabled:cursor-default",
+                        "flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-sm focus-ring focus-visible:ring-inset disabled:cursor-default aria-disabled:cursor-default",
                         isCurrent
-                          ? "bg-accent text-foreground"
-                          : "text-muted-foreground hover:bg-accent/40 hover:text-foreground disabled:hover:bg-transparent",
+                          ? cn("bg-accent", CURRENT_CHOICE_TEXT)
+                          : "text-muted-foreground hover:bg-accent/50 hover:text-foreground disabled:hover:bg-transparent",
                       )}
                     />
                   }

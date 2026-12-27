@@ -47,7 +47,9 @@ interface ActionRowProps {
  */
 export function ActionRow({ icon, label, onClick, tone, disabled }: ActionRowProps) {
   const isNamed = useContext(NamedActions);
-  const shape = isNamed ? "w-full gap-2.5 px-1.5 py-1 text-left text-sm" : "size-6 justify-center";
+  const shape = isNamed
+    ? "min-h-8 w-full gap-2 rounded-md px-2.5 py-1.5 text-left text-sm"
+    : "size-6 justify-center rounded-sm";
   const row = (
     <button
       type="button"
@@ -55,14 +57,17 @@ export function ActionRow({ icon, label, onClick, tone, disabled }: ActionRowPro
       disabled={disabled}
       aria-label={label}
       className={cn(
-        "focus-ring flex items-center rounded-sm transition-colors focus-visible:ring-inset",
+        "focus-ring flex items-center transition-colors focus-visible:ring-inset",
         shape,
         "disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent",
         disabled ? "text-muted-foreground" : "cursor-pointer",
         !disabled &&
           (tone === "destructive"
             ? "text-destructive hover:bg-destructive/10"
-            : "text-muted-foreground hover:bg-accent hover:text-foreground"),
+            : cn(
+                "text-muted-foreground hover:text-foreground",
+                isNamed ? "hover:bg-accent/50" : "hover:bg-accent",
+              )),
       )}
     >
       {icon}

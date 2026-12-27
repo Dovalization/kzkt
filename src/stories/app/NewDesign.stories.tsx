@@ -25,6 +25,10 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
  * the `StorageManager` is injectable — stubbing `navigator.storage` would leak
  * into every other story sharing this browser process.
  */
+
+/** `--canvas-node-selected`, the colour of the current one. */
+const CURRENT_CHOICE_RGB = "rgb(125, 211, 252)";
+
 const meta = {
   title: "App/NewDesign",
   component: NewDesign,
@@ -326,13 +330,14 @@ export const SeveralHomes: Story = {
 
     await userEvent.click(repository);
     await expect(repository).toHaveAttribute("aria-checked", "true");
-    // The check stands at the chosen row only.
-    const checks = within(homes)
-      .getAllByRole("radio")
-      .map((radio) => radio.querySelector(":scope > svg"));
-    await expect(
-      checks.filter((check) => check?.checkVisibility({ visibilityProperty: true })),
-    ).toEqual([repository.querySelector(":scope > svg")]);
+    // Only the chosen row shows its name in the cyan of the current one, and no row has a check.
+    const radios = within(homes).getAllByRole("radio");
+    await expect(radios.filter((radio) => radio.querySelector(":scope > svg"))).toEqual([]);
+    const cyanRows = radios.filter((radio) => {
+      const name = radio.querySelector("span.truncate");
+      return name !== null && getComputedStyle(name).color === CURRENT_CHOICE_RGB;
+    });
+    await expect(cyanRows).toEqual([repository]);
 
     await userEvent.keyboard("{ArrowDown}");
     await expect(
