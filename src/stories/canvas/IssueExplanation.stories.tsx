@@ -38,7 +38,7 @@ export const WithAFix: Story = {
     severity: "warn",
     title: "Retries with no timeout",
     message:
-      "This edge retries and has no timeout, so each attempt can wait as long as the slowest response takes.",
+      "This call retries and has no timeout, so each attempt can wait as long as the slowest response takes.",
     place: PLACE,
     meaning:
       "When the target gets slow, the caller keeps its connections open longer and opens more of them.",

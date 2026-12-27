@@ -4,11 +4,11 @@ severity: warn
 title: Many calls into a nearly full node
 
 message: >-
-  Each request on this edge becomes several calls, and its target is close to
-  its limit or past it.
+  Each request makes this call several times, and its target is close to its
+  limit or past it.
 
 meaning: >-
-  The target gets the traffic of this edge times the fan-out. It is at 80% of
+  The target gets the traffic of this call times the fan-out. It is at 80% of
   its capacity or more, so a small rise in traffic can fill it.
 
 howToFix: >-

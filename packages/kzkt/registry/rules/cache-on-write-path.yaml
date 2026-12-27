@@ -4,7 +4,7 @@ severity: warn
 title: Writes routed through a cache
 
 message: >-
-  This edge sends writes into a cache, and every one still reaches the store
+  This call sends writes into a cache, and every one still reaches the store
   behind it. The cache adds a hop and takes no load.
 
 meaning: >-
@@ -13,7 +13,7 @@ meaning: >-
 
 howToFix: >-
   Draw an edge from the caller to the store for the writes. Then untick the
-  write request under Requests on this edge. If the writes keep the cache
+  write request under Requests on this call. If the writes keep the cache
   warm on purpose, leave it.
 
 match:

@@ -12,7 +12,7 @@ meaning: >-
   that time, the latency of this path reads too low.
 
 howToFix: >-
-  Set Network on this edge to the time of the hop, or to 0 if the hop is free.
+  Set Network on this call to the time of the hop, or to 0 if the hop is free.
   If the caller does not need the response, make the call async.
 
 match:
