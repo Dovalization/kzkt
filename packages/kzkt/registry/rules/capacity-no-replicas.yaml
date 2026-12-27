@@ -24,3 +24,8 @@ supersededBy:
   - solve.oscillates
   - solve.still-converging
   - solve.sync-cycle-latency-unbounded
+
+fix:
+  kind: change
+  field: replicas
+  valueFrom: { kind: replicasThatRefuseNothing }

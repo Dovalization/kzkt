@@ -387,7 +387,7 @@ export type ChangeFix = z.infer<typeof ChangeFix>;
  */
 export const AskFix = z.object({
   kind: z.literal("ask"),
-  field: z.enum(["networkMs", "timeoutMs"]),
+  field: z.enum(["networkMs", "timeoutMs", "maxReplicas", "retryBudget"]),
 });
 export type AskFix = z.infer<typeof AskFix>;
 
