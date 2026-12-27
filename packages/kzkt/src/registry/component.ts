@@ -245,7 +245,7 @@ export const Baseline = z.object({
   sharding: z
     .object({
       shards: NumericValue,
-      /** Fraction of traffic landing on the hottest shard beyond an even split (0–1). */
+      /** The share of the traffic that all goes to one shard (0–1). The rest spreads evenly over all. */
       keySkew: NumericValue.optional(),
     })
     .optional(),
