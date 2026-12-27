@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 
 import { FixPreview } from "./fix-preview";
 import { NETWORK_FIELD, TIMEOUT_FIELD } from "./inspector/edge-fields";
+import { RATE_LIMIT_FIELD } from "./inspector/rate-limit-field";
 import { components } from "./registry";
 import { useSolution, useSolveInput } from "./solution-provider";
 import { useShowInInspector } from "./use-show-in-inspector";
@@ -41,8 +42,7 @@ const ASK_FIELDS: Record<AskFix["field"], { label: string; selector: string }> =
   timeoutMs: { label: "Show timeout", selector: TIMEOUT_FIELD },
 };
 
-/** The field of the inspector that a loop whose load never settles leads to. */
-const RATE_LIMIT_FIELD = "[data-node-field=rateLimitRps]";
+/** The button where the load of a loop never settles. */
 const SET_RATE_LIMIT_LABEL = "Set a rate limit";
 
 /** The words of the board's help with a finding. Undefined where it offers none. */

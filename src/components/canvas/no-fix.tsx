@@ -6,6 +6,7 @@ import { type LinkedSubject, toLinkedSubject } from "@/board/subject-links";
 import { sharePercent } from "@/shared/lib/format";
 
 import { TIMEOUT_FIELD } from "./inspector/edge-fields";
+import { RATE_LIMIT_FIELD } from "./inspector/rate-limit-field";
 import { SubjectLink } from "./subject-link";
 
 import type { FixResolution } from "./solve-protocol";
@@ -69,6 +70,15 @@ const NO_FIX_WORDS: Record<
           A provider runs {node}. Raise the timeout on {subject}.
         </>
       ),
+  },
+  rateLimited: {
+    title: NO_HELP,
+    write: ({ node, limit }) => (
+      <>
+        {node} refuses each request over its Rate limit
+        {limit === undefined ? "" : ` of ${limit} a second`}. Raise Rate limit.
+      </>
+    ),
   },
   timeoutTooShort: {
     title: NO_HELP,
@@ -168,8 +178,13 @@ export const describeNoFix = (
     isProviderNode && onlyCall
       ? { label: "Show call", subject: toLinkedSubject("edge", onlyCall.id) }
       : undefined;
+  const rateLimitAction =
+    reason === "rateLimited"
+      ? { label: "Show Rate limit", subject: node, field: RATE_LIMIT_FIELD }
+      : undefined;
   const action =
     callAction ??
+    rateLimitAction ??
     (timeoutEdgeId === undefined
       ? {
           label: `Show ${getNodeDisplayName(nodeToShow, design, components)}`,
