@@ -1,5 +1,6 @@
 import { getRequestClassValue, getTimeoutMs, listDeclaredValues } from "./by-request-class";
 import { exp, pow } from "./correctly-rounded";
+import { MAX_QUEUEING_SERVERS } from "./finite-queue";
 import { normalQuantile, toMean, toSigma } from "./lognormal";
 import { erlangBlockingProbability, resolveCapacity } from "./node";
 import { solve, type SolveOptions } from "./solve";
@@ -92,7 +93,7 @@ const getTriesForEachCall = (timeoutShare: number, attempts: number): number =>
 
 /** The share of the arrivals that wait, in an M/M/c queue. */
 const getWaitProbability = (serverCount: number, utilisation: number): number => {
-  const wholeServers = Math.max(1, Math.round(serverCount));
+  const wholeServers = Math.min(Math.max(1, Math.round(serverCount)), MAX_QUEUEING_SERVERS);
   const blocking = erlangBlockingProbability(wholeServers, wholeServers * utilisation);
   return blocking / (1 - utilisation * (1 - blocking));
 };
