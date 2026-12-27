@@ -1,0 +1,40 @@
+import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
+import { parseDesignText } from "kzkt/design/format/text";
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+import { buildSlipRow, isSlipOpen } from "@/components/canvas/slip-repair";
+
+const TEXT = readFileSync("designs-template/shop.design.yaml", "utf8").replace(
+  "title: A small shop\n",
+  "title: A small shop\nignore:\n  - rule: retry.storm\n    at: api-nowhere\n",
+);
+
+const read = () => {
+  const { document, slips } = parseDesignText(TEXT);
+  const workload = toWorkload(document);
+  const [slip] = slips;
+  if (workload === undefined || slip === undefined) throw new Error("The file has one note.");
+  return { board: { design: fromDesignDocument(document), workload }, slip };
+};
+
+describe("the note of an ignored place that the design lacks", () => {
+  it("says so, and does not say that the line goes", () => {
+    const { board, slip } = read();
+
+    expect(buildSlipRow(slip, board)).toEqual({
+      title: "An ignored place is not in the design",
+      description: "ignore names api-nowhere, which is no node and no edge of this design.",
+      repairLabel: undefined,
+    });
+  });
+
+  it("stays while the design holds the entry, also after a change", () => {
+    const { board, slip } = read();
+    const changed = { ...board, design: { ...board.design, title: "Renamed" } };
+    const { ignore: _removed, ...without } = board.design;
+
+    expect(isSlipOpen(slip, changed, board)).toBe(true);
+    expect(isSlipOpen(slip, { ...board, design: without }, board)).toBe(false);
+  });
+});
