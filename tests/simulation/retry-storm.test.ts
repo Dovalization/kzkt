@@ -118,6 +118,23 @@ describe("a solve with what the retries can do", () => {
     );
   });
 
+  it("answers at once where a service time gives millions of servers", () => {
+    // The wait takes one step for each server. With no limit on them, this solve took minutes. The
+    // time is the largest that the inspector accepts.
+    const input = toInput(500, { timeoutMs: 1000, attempts: 3 });
+    const nodes = input.design.nodes.map((node) =>
+      node.id === "db"
+        ? { ...node, params: { serviceTimeP50Ms: 4, serviceTimeP99Ms: 86_400_000 } }
+        : node,
+    );
+    const slowStore = { ...input, design: { ...input.design, nodes } };
+
+    const result = solveWithRetryStorm(slowStore, components);
+
+    expect(result.status).toBe("converged");
+    expect(result.system.errorRate).toBeCloseTo(1, 2);
+  });
+
   it("gives the same result for the same input", () => {
     const input = toInput(3000, { timeoutMs: 16, attempts: 3 });
 

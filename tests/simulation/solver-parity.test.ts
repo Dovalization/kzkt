@@ -999,6 +999,13 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * code of before: 0 of 20,053 such designs moved.
  *
  * The product owner signed off on 2026-12-27.
+ *
+ * ── The search for a retry storm counts at most 100,000 servers (signed off DATE-OF-SIGN-OFF) ──
+ *
+ * It takes one step for each server at work, and the count is the rate of a replica times its
+ * service time. One mistyped service time held the solve for minutes. The latency has had the same
+ * limit since `finite-queue.ts`, which says why it can only overstate a wait. No figure in this file
+ * moves: no node here has as many servers.
  */
 
 const REGISTRY = buildComponentRegistry();
