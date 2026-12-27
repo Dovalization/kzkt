@@ -339,10 +339,8 @@ export const toChangeset = (
     ...title,
     ...description,
   ];
-  const getPlaceName = (at: string): string =>
-    getNode(afterDesign, at) === undefined
-      ? formatEdgeName(afterDesign, at)
-      : nodeLabel(at, afterDesign);
+  const getPlaceName = (design: Design, at: string): string =>
+    getNode(design, at) === undefined ? formatEdgeName(design, at) : nodeLabel(at, design);
   return [...edits, ...buildIgnoreEdits(diff, onto, afterDesign, edits, getPlaceName)];
 };
 
@@ -365,14 +363,15 @@ const getEnds = (design: Design, at: string | undefined) => {
 /**
  * One edit for each entry, after the other edits, against the list that those leave. An entry for a
  * call carries the two nodes that it was made for, so a replay onto another connection does not take
- * it, and names it. An entry that both sides hold comes back where a replayed move took it out.
+ * it, and names it. An entry that both sides hold comes back where a replayed move took it out. An
+ * entry of the other side that the edits take out is given an edit too, which fails and names it.
  */
 const buildIgnoreEdits = (
   diff: DesignDiff,
   onto: Design,
   after: Design,
   edits: readonly LabelledCommand[],
-  getPlaceName: (at: string) => string,
+  getPlaceName: (design: Design, at: string) => string,
 ): LabelledCommand[] => {
   const left = new Set((applyWhatFits(onto, edits).ignore ?? []).map(toIgnoreKey));
   const held = new Set((onto.ignore ?? []).map(toIgnoreKey));
@@ -382,21 +381,30 @@ const buildIgnoreEdits = (
     return added.has(key) || (held.has(key) && !left.has(key));
   });
 
-  const describe = (verb: string, { rule, at }: IgnoreEntry) =>
-    at === undefined ? `${verb} ${rule}` : `${verb} ${rule} at ${getPlaceName(at)}`;
+  const removed = new Set(diff.ignoresRemoved.map(toIgnoreKey));
+  const again = new Set(taken.map(toIgnoreKey));
+  const lost = (onto.ignore ?? []).filter((entry) => {
+    const key = toIgnoreKey(entry);
+    return !left.has(key) && !removed.has(key) && !again.has(key);
+  });
+
+  const describe = (verb: string, { rule, at }: IgnoreEntry, design: Design) =>
+    at === undefined ? `${verb} ${rule}` : `${verb} ${rule} at ${getPlaceName(design, at)}`;
+  const toIgnoring = (entry: IgnoreEntry, design: Design): LabelledCommand => {
+    const between = getEnds(design, entry.at);
+    return {
+      command: { op: "setIgnore", ...entry, between, isIgnored: true },
+      label: describe("ignored", entry, design),
+    };
+  };
 
   return [
     ...diff.ignoresRemoved.map((entry) => ({
       command: { op: "setIgnore" as const, ...entry, isIgnored: false },
-      label: describe("stopped ignoring", entry),
+      label: describe("stopped ignoring", entry, after),
     })),
-    ...taken.map((entry) => {
-      const between = getEnds(after, entry.at);
-      return {
-        command: { op: "setIgnore" as const, ...entry, between, isIgnored: true },
-        label: describe("ignored", entry),
-      };
-    }),
+    ...taken.map((entry) => toIgnoring(entry, after)),
+    ...lost.map((entry) => toIgnoring(entry, onto)),
   ];
 };
 

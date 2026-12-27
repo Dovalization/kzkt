@@ -193,6 +193,25 @@ describe("a replay of entries", () => {
     },
   );
 
+  it.each([
+    ["moves the call", move],
+    ["removes the call", { op: "removeEdge", edgeId: CALL }],
+    ["removes a node at its end", { op: "removeNode", nodeId: "catalogue" }],
+  ] satisfies [string, Command][])(
+    "names the entry of the other side that goes because mine %s",
+    (_how, command) => {
+      const workload = toWorkload(document);
+      if (workload === undefined) throw new Error("The template has a workload.");
+      const edits = toChangeset(SHOP, after(SHOP, command), undefined, [], ignoring);
+
+      const { dropped } = createDesignStore(ignoring, workload)
+        .getState()
+        .replay(ignoring, workload, edits);
+
+      expect(dropped).toEqual([expect.stringContaining(RULE)]);
+    },
+  );
+
   it("is no conflict where one side adds a node with an entry", () => {
     const mine = after(
       SHOP,
