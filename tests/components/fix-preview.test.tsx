@@ -157,25 +157,25 @@ describe("what a fix does to the issue of its window", () => {
     );
   });
 
-  it("says where more messages are lost, where the fix moves the limit to them", async () => {
+  it("says where more messages are not delivered, where the fix moves the limit to them", async () => {
     const dialog = await openStarter("timeline.fan-out", {
       ruleId: "scale.fixed-fleet-saturated",
       trafficFactor: 4,
     });
 
     expect(dialog).toHaveTextContent(
-      "This moves the limit and does not remove itThen 26% of the messages to Fan-out workers are lost (17% now).",
+      "This moves the limit and does not remove itThen 26% of the messages to Fan-out workers are not delivered (17% now).",
     );
     expect(within(dialog).getByRole("button", { name: "Apply anyway" })).toBeInTheDocument();
   });
 
-  it("shows the share of the messages lost, where the fix gives their consumer room", async () => {
+  it("shows the share of the messages not delivered, where the fix gives their consumer room", async () => {
     const dialog = await openStarter("timeline.fan-out", {
       ruleId: "queue.consumer-cannot-keep-up",
       trafficFactor: 2,
     });
 
-    expect(dialog).toHaveTextContent("Messages lost 2.5% to 0.0%");
+    expect(dialog).toHaveTextContent("Messages not delivered 2.5% to 0.0%");
     expect(dialog).toHaveTextContent("At this size, Fan-out workers no longer refuses messages.");
   });
 

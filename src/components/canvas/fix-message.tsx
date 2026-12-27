@@ -266,7 +266,8 @@ const writeMessage = (
         body: (
           <>
             Then {percent} of the messages to <NodeInText nodeId={nodeId} onSelect={onSelect} /> are
-            lost ({percentBefore} now). {listFurtherSentences(effects, undefined).join(" ")}
+            not delivered ({percentBefore} now).{" "}
+            {listFurtherSentences(effects, undefined).join(" ")}
           </>
         ),
       };

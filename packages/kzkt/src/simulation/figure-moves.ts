@@ -111,7 +111,7 @@ export const listFigureMoves = (
       ? []
       : [
           {
-            label: "Messages lost",
+            label: "Messages not delivered",
             before: formatErrorRate(lostMessages.before),
             after: formatErrorRate(lostMessages.after),
             tone:

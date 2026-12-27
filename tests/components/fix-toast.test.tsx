@@ -80,14 +80,14 @@ describe("what the toast after a fix says moved", () => {
     expect(moves).toBe("p99 191ms → 101ms, errors 52% → 97%, served 480 rps → 30 rps.");
   });
 
-  it("names the lost messages where only they move", () => {
+  it("names the messages not delivered where only they move", () => {
     const moves = describeFixMoves({
       currentSystem: system(117, 0.001, 1000),
       resultingSystem: system(117, 0.001, 1000),
       lostMessages: { before: 0.525, after: 0 },
     });
 
-    expect(moves).toBe("messages lost 53% → 0.0%.");
+    expect(moves).toBe("messages not delivered 53% → 0.0%.");
   });
 
   it("says nothing of a gain that the preview's precision does not show", () => {
