@@ -124,8 +124,8 @@ const isRefusing = (solution: SolveResult, nodeId: string): boolean => {
 
 /**
  * Where a size that clears the finding leaves as many failures, the share that still fails and
- * where most of it fails. Otherwise nothing. Where a node
- * that it sizes refused 1% or more itself, or a call that it names timed out as often, it has to
+ * where most of it fails. Otherwise nothing. Where a node that it sizes refused 1% or more
+ * itself, or queues because it waits on a node that did, or a call that it names timed out as often, it has to
  * halve the share that fails or take it under 1%. Elsewhere it must not raise it.
  *
  * Two fixes that do neither stay. One fills a node that had room, and clearly fewer fail: that
@@ -144,11 +144,16 @@ export const findRemainingFailure = (
   const beforeShare = getWorstShare(beforeShares);
   const afterShare = getWorstShare(afterShares);
   const sizedNodeIds = commands.flatMap((each) => (each.op === "setReplicas" ? [each.nodeId] : []));
+  const isRefusingItself = (nodeId: string): boolean =>
+    (before.solution.nodes[nodeId]?.errorBreakdown?.nodeErrorRate ?? 0) >= FAILING_ERROR_SHARE;
+  const waitsOnRefusingNode = (nodeId: string): boolean =>
+    before.solution.nodes[nodeId]?.loadStatus === "queueing" &&
+    before.design.edges.some(
+      (edge) =>
+        edge.from.nodeId === nodeId && edge.mode === "sync" && isRefusingItself(edge.to.nodeId),
+    );
   const wasPartOfFailure =
-    sizedNodeIds.some(
-      (nodeId) =>
-        (before.solution.nodes[nodeId]?.errorBreakdown?.nodeErrorRate ?? 0) >= FAILING_ERROR_SHARE,
-    ) ||
+    sizedNodeIds.some((nodeId) => isRefusingItself(nodeId) || waitsOnRefusingNode(nodeId)) ||
     finding.subjects.some(
       (subject) =>
         subject.kind === "edge" &&
