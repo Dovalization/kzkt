@@ -158,8 +158,8 @@ rule fires on says so here, because a build can go red with no change to the des
 - **No component declares the text param `notes` now.** The text that a node held in
   `params.notes` moves to the node's `notes` when a file is read, and `kzkt fmt` writes it there.
 - **The rule `service.blocked-not-busy` is now `service.thread-pool-full`.** Its title is now
-  "Thread pool full". A `kzkt.config.yaml` that ignores the old id must name the new id, or the
-  issue comes back.
+  "Thread pool full". An `ignore` list that names the old id keeps its effect, and the command
+  says the new id. So does one that names `solve.retry-storm`, the id of `retry.storm` before 0.3.0.
 - **A finding has two texts in place of one.** `meaning` and `howToFix` replace `explain`, on a rule
   and on a finding, and `kzkt explain` prints them under "What it means" and "How to fix it". The
   texts of all rules and of the solver's findings are new and shorter. A program that reads
