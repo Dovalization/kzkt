@@ -4,7 +4,7 @@ import { STATUS_LABEL } from "kzkt/simulation/status-label";
 
 import { type Paint, plain, STATUS_TONE, wrap } from "./terminal";
 
-import type { BoardChange, DesignComparison, DiffResult } from "./diff";
+import type { BoardChange, ChangedParts, DesignComparison, DiffResult } from "./diff";
 import type { NodeStatus } from "kzkt/primitives";
 import type { NodeImpact, SolveComparison } from "kzkt/simulation/solve-diff";
 
@@ -38,6 +38,20 @@ const toMarkdownName: Quote = (text) => toMarkdownText(text).replace(/[\\`*_[\]~
 
 /** It follows "the" in a sentence of a terminal, and "The" under a table. */
 const WORKLOAD_CAVEAT = "workload changed too, so this is not attributable to the design alone";
+const WORKLOAD_ONLY_CAVEAT = "workload changed, and the design did not";
+const PROFILES_CAVEAT = "workload profiles changed, and diff does not compare them";
+
+const listProfileCaveats = ({ profiles }: ChangedParts): string[] =>
+  profiles ? [PROFILES_CAVEAT] : [];
+
+/** What a reader must know beside the figures of a design that moved. */
+const listCaveats = (changed: ChangedParts): string[] => [
+  ...(changed.workload ? [changed.design ? WORKLOAD_CAVEAT : WORKLOAD_ONLY_CAVEAT] : []),
+  ...listProfileCaveats(changed),
+];
+
+const formatAsides = (caveats: readonly string[]): string =>
+  caveats.map((caveat) => ` (the ${caveat})`).join("");
 
 const formatNodeMovement = (impact: NodeImpact, paint: Paint, quote: Quote): string =>
   impact.status === undefined
@@ -92,14 +106,15 @@ const formatSentence = (entry: DesignComparison, paint: Paint, quote: Quote): st
       return `${path} — removed`;
     case "unchanged":
       return `${path} — unchanged`;
+    case "profiles-only":
+      return `${path} — only its workload profiles changed, and diff does not compare them`;
     case "quiet":
-      return `${path} — changed, and it moves nothing a solver can see`;
+      return `${path} — changed, and it moves nothing a solver can see${formatAsides(listProfileCaveats(entry.changed))}`;
     case "unreadable":
       return `${path} — cannot be compared: ${quote(entry.reason)}`;
     case "moved": {
       const moved = formatMovementLines(entry.comparison, paint, quote).join(", ");
-      const caveat = entry.workloadChanged ? ` (the ${WORKLOAD_CAVEAT})` : "";
-      return `${path} — ${moved}${caveat}`;
+      return `${path} — ${moved}${formatAsides(listCaveats(entry.changed))}`;
     }
   }
 };
@@ -151,14 +166,16 @@ const formatSection = (entry: DesignComparison): string | undefined => {
   ];
   if (blocks.length === 0) return undefined;
 
-  const caveat = entry.kind === "moved" && entry.workloadChanged ? [`The ${WORKLOAD_CAVEAT}.`] : [];
-  return [`#### ${toMarkdownText(entry.path)}`, ...blocks, ...caveat].join("\n\n");
+  const caveats =
+    entry.kind === "moved" ? listCaveats(entry.changed) : listProfileCaveats(entry.changed);
+  const sentences = caveats.map((caveat) => `The ${caveat}.`);
+  return [`#### ${toMarkdownText(entry.path)}`, ...blocks, ...sentences].join("\n\n");
 };
 
 /** A design with no table takes one line. */
 const formatListLine = (entry: DesignComparison): string =>
   entry.kind === "moved"
-    ? `- ${toMarkdownText(entry.path)} — changed, and no figure or status moves`
+    ? `- ${toMarkdownText(entry.path)} — changed, and no figure or status moves${formatAsides(listCaveats(entry.changed))}`
     : `- ${formatSentence(entry, plain, toMarkdownText)}`;
 
 /** Whether anything here is worth a user's attention at all. */

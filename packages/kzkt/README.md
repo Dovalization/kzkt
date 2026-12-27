@@ -41,6 +41,10 @@ The commands below are written as `kzkt`. Put `node kzkt.mjs` or `pnpm kzkt` in 
 `kzkt diff` takes a directory that holds the base version of the tree, not a git ref. It never
 fails a build. `kzkt check` is the command with a verdict.
 
+It compares each design and the workload that the file declares, and it says where only the
+workload changed. It does not solve the workload profiles: where they change, it says so. It reads
+no rules and no `ignore` list.
+
 With `--format markdown`, it writes a comment for a pull request. Each design that changed has a
 table: the figures of the whole design before and after, then each node whose status changes. A
 bold value got worse. A figure that prints the same before and after has no row.

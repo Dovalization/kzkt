@@ -132,6 +132,11 @@ rule fires on says so here, because a build can go red with no change to the des
   words and the formats of the board. A bold value got worse. It names a node by its name, not by
   its id. It gives no figure where the solver does not settle, and it shows a cost that changed
   where nothing else did. It was one sentence of differences. `--format human` does not change.
+- **`kzkt diff` sees a change of the workload.** Where only the workload of a file changed, such as
+  its rate or the shares of its request classes, it said "unchanged" and "Nothing in this pull
+  request changes what these designs do". It now compares the two solves, and says that the workload
+  changed. Where only the workload profiles changed, it says that it does not compare them. No exit
+  code changes.
 - **`kzkt check` names a key that has no effect**, such as `timeout` where the key is `timeoutMs`.
   It gives the line, and the nearest name where there is one. It does the same for a request class
   that enters at a node which is not in the design. It is a note, so no build fails for it.
