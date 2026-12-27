@@ -967,7 +967,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  *
  * The product owner signed off on 2026-12-25.
  *
- * ── A thread pool counts a call by the share of the requests that make it (signed off DATE-OF-SIGN-OFF) ──
+ * ── A thread pool counts a call by the share of the requests that make it (signed off 2026-12-27) ──
  *
  * The mean hold of a thread came from one pair of quantiles for each request. So a
  * call that fewer than half of the requests make held no thread at the p50, and one
@@ -998,7 +998,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * No starter and no bench tree moved. A design with no call for a share runs the
  * code of before: 0 of 20,053 such designs moved.
  *
- * The product owner signed off on DATE-OF-SIGN-OFF.
+ * The product owner signed off on 2026-12-27.
  */
 
 const REGISTRY = buildComponentRegistry();

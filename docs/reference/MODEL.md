@@ -380,7 +380,7 @@ item 39). With enough replicas the store refuses calls at once, so the hold fall
 pool is free. The event simulation falls the same way, but one replica later than the board
 (`pool-on-a-full-store-10` to `-12` in §9.2, §8 item 40).
 
-**The mean hold counts a call by the share of the requests that make it** _(DATE-OF-SIGN-OFF)_. Before, a
+**The mean hold counts a call by the share of the requests that make it** _(2026-12-27)_. Before, a
 call that fewer than half of the requests make held no thread at the p50. A call that more than
 half of them make held a thread in each request. So the ceiling of the caller had a step at a
 share of 50%. Now each set of calls that a request can make is one path, with its probability.
@@ -1103,7 +1103,7 @@ their forms.
     69% high at 51%. Its p50 is low at each share below 50%: the direction that is not safe.
     Sized on 2026-12-21.
 
-    The mean hold of a thread pool had the same step at 50%, and the repair of DATE-OF-SIGN-OFF removed
+    The mean hold of a thread pool had the same step at 50%, and the repair of 2026-12-27 removed
     it (item 21). The two quantiles of the latency stay as they are.
 
 17. Calls in sequence are read as parallel — §3.4. The slowest call sets the wait, and no edge can
@@ -1130,7 +1130,7 @@ their forms.
     its rate. Found on 2026-12-07, and open: the repair needs a mean in the walk.
 
     ~~The same mean is wrong where a share of the requests makes a call.~~ **Fixed** — §1.7, on
-    DATE-OF-SIGN-OFF. The mean hold is now the mean over the sets of calls that a request can make, each
+    2026-12-27. The mean hold is now the mean over the sets of calls that a request can make, each
     set with its probability. Take a caller with 64 threads, which calls a target that always
     takes 1 s, at 1,500 rps:
 
