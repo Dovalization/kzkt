@@ -18,15 +18,16 @@ import { SEVERITY_COLOUR, TEXT_TONE, WINDOW_RING_TONE } from "@/shared/lib/colou
 import { plural } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
-import { FileGroup } from "./file-group";
+import { FileGroup, FileRow } from "./file-group";
 import { findBottomPanelTab } from "./find-bottom-panel-tab";
-import { useFindings, useFindingsWithheld } from "./findings-provider";
+import { useFindings, useFindingsWithheld, useIgnoredIssues } from "./findings-provider";
 import { FixAction, getFixLabel } from "./fix-action";
+import { ConfigLines, IgnoredGroup } from "./ignored-group";
 import { useInteractionStore } from "./interaction-provider";
 import { IssueExplanation } from "./issue-explanation";
 import { rules } from "./registry";
 import { SubjectLink } from "./subject-link";
-import { useFileLines } from "./use-file-slips";
+import { useFileLinesByIgnore } from "./use-file-lines-by-ignore";
 
 import type { Rule, Severity } from "kzkt/registry/rule";
 import type { Finding, FindingSubject } from "kzkt/simulation/output";
@@ -99,8 +100,12 @@ export function IssuesPanel() {
   const findings = useFindings();
   const isWithheld = useFindingsWithheld();
   const show = useShowFinding();
-  const fileLines = useFileLines();
+  const { ignoredSlips, ...fileLines } = useFileLinesByIgnore();
+  const ignored = useIgnoredIssues();
   const hasFileLines = fileLines.slips.length > 0;
+  const ignoredCount = ignored.findings.length + ignoredSlips.length;
+  const hasConfigLines = ignored.problem !== undefined || ignored.notices.length > 0;
+  const hasNothingToCount = findings.length === 0 && !hasFileLines;
 
   /*
    * Not `null`, unlike the popover this replaces. A tab that vanishes is a tab
@@ -115,7 +120,8 @@ export function IssuesPanel() {
    * store at 318% tells them the ruleset is weak, in the one place the exercise
    * is trying to teach the opposite.
    */
-  if (findings.length === 0 && !hasFileLines) {
+  const isEmpty = hasNothingToCount && ignoredCount === 0 && !hasConfigLines;
+  if (isEmpty) {
     /*
      * **Framed, where "nothing to report" is not**, and the asymmetry is the
      * signal. One of these is an absence and the other is a STATE somebody put
@@ -142,28 +148,39 @@ export function IssuesPanel() {
       );
     }
 
-    return (
-      <p className="px-3 py-6 text-sm leading-relaxed text-muted-foreground">
-        No issues at the current traffic.
-      </p>
-    );
+    return <p className={NO_ISSUES_CLASS}>No issues at the current traffic.</p>;
   }
+
+  const toLine = (finding: Finding) => (
+    <IssueLine
+      key={finding.ruleId}
+      finding={finding}
+      onShow={() => {
+        show(finding);
+      }}
+    />
+  );
 
   return (
     <div className="flex flex-col py-1">
-      {findings.map((finding) => (
-        <IssueLine
-          key={finding.ruleId}
-          finding={finding}
-          onShow={() => {
-            show(finding);
-          }}
-        />
-      ))}
+      {hasNothingToCount && <p className={NO_ISSUES_CLASS}>No issues at the current traffic.</p>}
+      {findings.map(toLine)}
       {hasFileLines && <FileGroup {...fileLines} />}
+      {ignoredCount > 0 && (
+        <IgnoredGroup count={ignoredCount}>
+          {ignored.findings.map(toLine)}
+          {ignoredSlips.map((slip) => {
+            const rowKey = slip.keyPath.join("/");
+            return <FileRow key={rowKey} {...fileLines} slip={slip} />;
+          })}
+        </IgnoredGroup>
+      )}
+      <ConfigLines problem={ignored.problem} notices={ignored.notices} />
     </div>
   );
 }
+
+const NO_ISSUES_CLASS = "px-3 py-6 text-sm leading-relaxed text-muted-foreground";
 
 /** A name beside a title is quieter than the title. */
 const SUBJECT_CLASS = "min-w-0 font-normal text-muted-foreground";

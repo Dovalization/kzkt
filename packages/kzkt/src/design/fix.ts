@@ -1,5 +1,6 @@
 import { findParamKeyFor } from "kzkt/registry/component";
 import { buildColdCacheDesigns, REFUSING_STATUSES } from "kzkt/simulation/rules/empty-caches";
+import { getBreakerThresholdShare } from "kzkt/simulation/rules/predicates";
 import { solveWithRetryStorm } from "kzkt/simulation/solver";
 import {
   isByRequestClassWrapped,
@@ -9,6 +10,7 @@ import { getEdgeNetworkMs } from "kzkt/simulation/solver/edge";
 import { resolveCapacity } from "kzkt/simulation/solver/node";
 
 import { applyCommands } from "./commands";
+import { findRemainingFailure, isSameFigure, type RemainingFailure } from "./fix-proof";
 import { getEdge, getNode } from "./lookup";
 
 import type { Design, Edge, NodeInstance, RetryPolicy } from "./design";
@@ -25,9 +27,23 @@ import type { Finding, FindingSubject, SolveInput, SolveResult } from "kzkt/simu
  * - `timeoutTooShort`: the node has capacity to spare, and its calls still reach the timeout.
  * - `failsWithCapacity`: the node has capacity to spare, and it still fails its calls.
  * - `unsettled`: with more replicas the solve does not settle, so no size can be checked.
+ * - `stillFails`: a size clears the finding, but as many requests or messages fail with it.
+ * - `rateLimited`: the node refuses what is over the rate limit that the design states for it.
  */
 export type FixUnreachableReason =
-  "beyondCapacity" | "fixedReplicas" | "timeoutTooShort" | "failsWithCapacity" | "unsettled";
+  | "beyondCapacity"
+  | "fixedReplicas"
+  | "timeoutTooShort"
+  | "failsWithCapacity"
+  | "unsettled"
+  | "stillFails"
+  | "rateLimited";
+
+/** A fix, and the solve of the design with it. */
+export interface ResolvedFix {
+  command: Command;
+  after: SolveResult;
+}
 
 /**
  * Thrown only for a fix that the design puts out of reach. Every other throw here means a rule
@@ -39,11 +55,19 @@ export class FixUnreachable extends Error {
   readonly reason: FixUnreachableReason;
   /** The one subject with no fix, because a finding can name several. */
   readonly subject: FindingSubject;
+  /** Set for `stillFails`. */
+  readonly remaining: RemainingFailure | undefined;
 
-  constructor(message: string, reason: FixUnreachableReason, subject: FindingSubject) {
+  constructor(
+    message: string,
+    reason: FixUnreachableReason,
+    subject: FindingSubject,
+    remaining?: RemainingFailure,
+  ) {
     super(message);
     this.reason = reason;
     this.subject = subject;
+    this.remaining = remaining;
   }
 }
 
@@ -168,9 +192,6 @@ type SearchResult = { size: number } | { last: Trial };
 /** High enough that reaching it means out of capacity's reach, not gave up early. */
 const CAPACITY_SEARCH_GIVE_UP_AT = 100_000;
 
-/** A change below this between two sizes is no change: a figure prints with three digits. */
-const SAME_FIGURE = 1e-3;
-
 /** Each such solve runs to its iteration limit, so it costs the most and answers nothing. */
 const MAX_UNSETTLED_TRIALS = 3;
 
@@ -179,11 +200,6 @@ const MAX_UNSETTLED_TRIALS = 3;
  * serves twice as much. Where each copy takes each write, they serve a few percent more.
  */
 const LEAST_GAIN_OF_TWICE_THE_SIZE = 0.1;
-
-const isSameFigure = (left: number | undefined, right: number | undefined): boolean =>
-  left !== undefined &&
-  right !== undefined &&
-  Math.abs(left - right) <= SAME_FIGURE * Math.max(Math.abs(left), Math.abs(right));
 
 /**
  * Whether twice the size changed nothing, so twice that cannot either. With room at both sizes the
@@ -308,7 +324,11 @@ interface CapacitySearch {
   subjectKind: FindingSubject["kind"];
   /** The figure that the rule states a boundary for, where it states one. */
   read: (solution: SolveResult, subjectId: string) => number | undefined;
-  isCleared: (trial: Pick<Trial, "reading" | "hasRoom" | "canStartStorm">, rule: Rule) => boolean;
+  isCleared: (
+    trial: Pick<Trial, "reading" | "hasRoom" | "canStartStorm">,
+    rule: Rule,
+    subject: { design: Design; id: string },
+  ) => boolean;
   /** Each candidate is solved once for each cache, with that cache empty. */
   isWithoutCaches?: boolean;
   /** The search reads whether a call can start a retry storm, which needs the burst check. */
@@ -327,7 +347,12 @@ const CAPACITY_SEARCHES: Record<CapacityFixKind, CapacitySearch> = {
   replicasForTimeoutRate: {
     subjectKind: "edge",
     read: ({ edges }, edgeId) => edges[edgeId]?.timeoutRate,
-    isCleared: ({ reading }, rule) => isUnderThreshold(reading, "timeoutRate", rule),
+    isCleared: ({ reading }, _rule, { design, id }) => {
+      const edge = getEdge(design, id);
+      return (
+        reading !== undefined && edge !== undefined && reading < getBreakerThresholdShare(edge)
+      );
+    },
   },
   replicasThatRefuseNothing: {
     subjectKind: "node",
@@ -474,10 +499,16 @@ const readUnreachableReason = (
   return timeoutRate > nodeErrorRate ? "timeoutTooShort" : "failsWithCapacity";
 };
 
+/** The fleet sizes up to `shards` at which each machine holds as many shards as the others. */
+const listEvenSizes = (shards: number): readonly number[] =>
+  Array.from({ length: shards }, (_, index) => index + 1).filter((size) => shards % size === 0);
+
 /**
  * The smallest capacity at which the node no longer has what the rule states, from the replicas
- * the node has now: `replicas` alone at the current `shards` first, because each machine past one
- * for each shard adds a share of a copy of the hottest shard. Only if that never clears, which a
+ * the node has now: `replicas` alone at the current `shards` first, at sizes where each machine
+ * holds as many shards as the others: a size that divides the shards, then whole copies of every
+ * shard. A machine past that holds fewer shards, and the design cannot say which: the solve spreads
+ * it over all of them, where on a cold shard it adds nothing. Only if that never clears, which a
  * write charge that grows with each copy can cause, `replicas = shards = N` jointly.
  *
  * Each candidate is a solve of the whole design. A formula for one node cannot see that a retry,
@@ -492,6 +523,14 @@ const findClearingCapacity = (context: FixContext, kind: CapacityFixKind): Capac
     throw new FixUnreachable(
       `resolveFix: "${rule.id}" cannot add replicas to "${node.id}", which a provider runs`,
       "fixedReplicas",
+      subject,
+    );
+  }
+
+  if (context.solution.nodes[node.id]?.loadStatus === "limited") {
+    throw new FixUnreachable(
+      `resolveFix: "${rule.id}" cannot lift the rate limit that "${node.id}" states`,
+      "rateLimited",
       subject,
     );
   }
@@ -527,7 +566,10 @@ const findClearingCapacity = (context: FixContext, kind: CapacityFixKind): Capac
       solution,
       clears:
         solution.status === "converged" &&
-        search.isCleared({ reading, hasRoom, canStartStorm }, rule),
+        search.isCleared({ reading, hasRoom, canStartStorm }, rule, {
+          design: candidate,
+          id: subject.id,
+        }),
       hasRoom,
       replicas: sized?.replicas ?? replicas,
       shards: atShards,
@@ -539,8 +581,14 @@ const findClearingCapacity = (context: FixContext, kind: CapacityFixKind): Capac
   };
 
   const currentReplicas = Math.max(1, node.replicas);
-  const alone = findSmallestClearing(currentReplicas, (replicas) => tryAt(replicas, shards));
-  if ("size" in alone) return { replicas: alone.size };
+  const evenSizes = listEvenSizes(shards);
+  const getSizeAt = (index: number): number =>
+    evenSizes[index - 1] ?? shards * (index - evenSizes.length + 1);
+  const atOrAbove = evenSizes.findIndex((size) => size >= currentReplicas);
+  const firstIndex =
+    atOrAbove >= 0 ? atOrAbove + 1 : evenSizes.length + Math.ceil(currentReplicas / shards) - 1;
+  const alone = findSmallestClearing(firstIndex, (index) => tryAt(getSizeAt(index), shards));
+  if ("size" in alone) return { replicas: getSizeAt(alone.size) };
 
   if (shards > 1 && shardParamKey !== undefined) {
     const from = Math.max(shards + 1, currentReplicas);
@@ -808,10 +856,12 @@ const resolveSizesTogether = (
 
 /**
  * `resolveFix` for every subject one finding names, as the single `Command`
- * that applying "the fix" for that finding actually is.
+ * that applying "the fix" for that finding actually is, and the solve of the design with it.
  *
  * One rule firing on four edges is one claim, so it is one history entry —
  * `batch`, rather than N edits a single undo would only half reverse.
+ *
+ * A fix that sets a count is proved on that solve: `findRemainingFailure`.
  */
 export const resolveFixForFinding = (
   rule: ChangeRule,
@@ -820,7 +870,7 @@ export const resolveFixForFinding = (
   components: ReadonlyMap<string, ComponentDefinition>,
   solution: SolveResult,
   input: SolveInput,
-): Command => {
+): ResolvedFix => {
   const solveAtTraffic = buildTrafficSolver(design, input, components);
   const resolveOn = (current: Design): readonly Command[] =>
     mergeCommands(
@@ -837,13 +887,32 @@ export const resolveFixForFinding = (
   };
 
   const { valueFrom } = rule.fix;
-  const planChanges = (): readonly Command[] => {
-    const isCapacityFix = valueFrom !== undefined && valueFrom.kind !== "callerWait";
-    return isCapacityFix ? resolveSizesTogether(design, resolveOn) : resolveOn(design);
-  };
-  const commands = planBudgets() ?? planChanges();
+  const isCapacityFix = valueFrom !== undefined && valueFrom.kind !== "callerWait";
+  const budgets = planBudgets();
+  const commands =
+    budgets ?? (isCapacityFix ? resolveSizesTogether(design, resolveOn) : resolveOn(design));
 
   const [only, ...rest] = commands;
   if (!only) throw new Error(`resolveFixForFinding: "${rule.id}"'s issue named no subjects`);
-  return rest.length === 0 ? only : { op: "batch", label: rule.title, commands: [...commands] };
+  const command: Command =
+    rest.length === 0 ? only : { op: "batch", label: rule.title, commands: [...commands] };
+  const { design: candidate } = applyCommands(design, commands);
+  const after = solveWithRetryStorm({ ...input, design: candidate }, { components });
+  if (isCapacityFix && budgets === undefined) {
+    const remaining = findRemainingFailure(
+      finding,
+      commands,
+      { design, solution },
+      { design: candidate, solution: after },
+    );
+    if (remaining) {
+      throw new FixUnreachable(
+        `resolveFix: "${rule.id}" clears its finding and leaves ${String(remaining.share)} failing`,
+        "stillFails",
+        finding.subjects[0] ?? remaining.subject,
+        remaining,
+      );
+    }
+  }
+  return { command, after };
 };

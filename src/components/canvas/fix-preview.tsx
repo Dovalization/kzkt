@@ -3,10 +3,10 @@
 import { cloneElement, useMemo, useRef, useState } from "react";
 
 import { applyCommand } from "kzkt/design/commands";
+import { findMessageLoss } from "kzkt/design/fix-proof";
 import { type FigureMove, listFigureMoves } from "kzkt/simulation/figure-moves";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings, compareFindings } from "kzkt/simulation/rules/findings-pipeline";
-import { solveWithRetryStorm } from "kzkt/simulation/solver";
 import { Check, Wrench } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -25,7 +25,7 @@ import { findMovedLimits } from "@/simulation/moved-limits";
 
 import { useDesignStore } from "./design-provider";
 import { findShownFocus } from "./find-shown-focus";
-import { useFindings } from "./findings-provider";
+import { useFindings, useIgnoredIssues } from "./findings-provider";
 import { describeApplied, listSubjectChanges, type SubjectChange } from "./fix-changes";
 import { FixLines } from "./fix-lines";
 import { findFixMessage, type FixEffects, FixMessageBox, readApplyTone } from "./fix-message";
@@ -116,6 +116,8 @@ interface PendingFix {
   ruleId: string;
   ask: FixAsk;
   currentFindings: Finding[];
+  /** The switched-off rules, but the one that the fix is for. */
+  ignoredRuleIds: ReadonlySet<string>;
   /** The trigger was pressed with the keyboard. */
   isFocusShown: boolean;
 }
@@ -129,13 +131,12 @@ const buildOutcome = (pending: PendingFix, work: FixWork): Outcome | undefined =
     return { kind: "unreachable", resolution: work.resolution };
   }
 
-  const { command } = work.resolution;
+  const { command, after } = work.resolution;
   const { design: candidate } = applyCommand(input.design, command);
-  const after = solveWithRetryStorm({ ...input, design: candidate }, { components });
   const candidateFindings = collectFindings(
     rules,
     buildRuleContext(candidate, after, components, input.workload, input.trafficFactor),
-  );
+  ).filter((each) => !pending.ignoredRuleIds.has(each.ruleId));
   const sizedNodeIds = listSizedNodeIds(command);
   return {
     kind: "preview",
@@ -153,6 +154,10 @@ const buildOutcome = (pending: PendingFix, work: FixWork): Outcome | undefined =
         sizedNodeIds,
         movedLimits: findMovedLimits(solution, after, sizedNodeIds),
         largeSizes: findLargeSizes(input.design, candidate, after, input.workload, components),
+        messageLoss: findMessageLoss(
+          { design: input.design, solution },
+          { design: candidate, solution: after },
+        ),
       },
       loadCheck: { current: input, candidate: { ...input, design: candidate } },
     },
@@ -164,7 +169,8 @@ export function FixPreview({ finding, rule, trigger, findFocusAfterApply }: FixP
   const isFocusShownRef = useRef(false);
   const input = useSolveInput();
   const solution = useSolution();
-  const currentFindings = useFindings();
+  const shownFindings = useFindings();
+  const ignored = useIgnoredIssues();
   const designStore = useDesignStore();
   const showInInspector = useShowInInspector();
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -181,7 +187,12 @@ export function FixPreview({ finding, rule, trigger, findFocusAfterApply }: FixP
     setPending({
       ruleId: rule.id,
       ask: { kind: "fix", rule, subjects: finding.subjects, input, solution },
-      currentFindings,
+      // The issue that the fix is for stays in the comparison, also where its rule is switched off.
+      currentFindings: [
+        ...shownFindings,
+        ...ignored.findings.filter((each) => each.ruleId === rule.id),
+      ],
+      ignoredRuleIds: new Set([...ignored.ruleIds].filter((ruleId) => ruleId !== rule.id)),
       isFocusShown: findShownFocus() !== null,
     });
   };

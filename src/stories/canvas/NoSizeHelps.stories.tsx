@@ -41,7 +41,7 @@ const screen = within(document.body);
 const shortenTheTimeout = (): void => {
   const patch = {
     timeoutMs: SHORT_TIMEOUT_MS,
-    circuitBreaker: { errorRateThreshold: 0.5, openMs: 5000 },
+    circuitBreaker: { openMs: 5000 },
   };
   window.designStore
     ?.getState()

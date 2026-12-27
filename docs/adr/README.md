@@ -101,7 +101,7 @@ of a default.
 | 015 | The registry is YAML for its prose, and not as a moat                        | `accepted`                                |
 | 016 | Open everything, split-licensed                                              | `superseded` by ADR-041                   |
 | 017 | The funnel is visual, and the gate is the moat                               | `accepted`                                |
-| 018 | A breaker is a rule, because a clockless model cannot say "now"              | `accepted`                                |
+| 018 | A breaker is a rule, because a clockless model cannot say "now"              | `accepted`, in part superseded by ADR-058 |
 | 019 | The headline `system.p99` is a maximum over segments                         | `accepted`                                |
 | 020 | Cost is dimensionless units, and the solver never sees a currency            | `accepted`                                |
 | 021 | The board does not draw the document's own values                            | `accepted`                                |
@@ -139,3 +139,5 @@ of a default.
 | 053 | CI runs every check, and a pull request runs what its change can reach       | `accepted`                                |
 | 056 | An error is one object, and one function reads what was thrown               | `accepted`                                |
 | 057 | The index on disk never names a file without its content                     | `accepted`                                |
+| 058 | The breaker rule reads the threshold of the breaker                          | `accepted`                                |
+| 059 | The app reads the rules that a project switches off                          | `proposed`                                |

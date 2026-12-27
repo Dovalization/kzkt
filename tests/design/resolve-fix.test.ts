@@ -568,7 +568,7 @@ describe("resolveFix", () => {
     });
   });
 
-  it("datastore.hot-shard: adds replicas alone past the shard count, where each adds a share of a copy", () => {
+  it("datastore.hot-shard: adds a whole copy of every shard, because a machine past one holds a single shard", () => {
     const rule = ruleFor("datastore.hot-shard");
     const design: Design = {
       title: "Hot key, past the shard count",
@@ -586,7 +586,7 @@ describe("resolveFix", () => {
     if (!subject) throw new Error("fixture: expected a subject on the finding");
 
     expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toEqual([
-      { op: "setReplicas", nodeId: "db", replicas: 5 },
+      { op: "setReplicas", nodeId: "db", replicas: 8 },
     ]);
 
     const repaired = applyFix(
@@ -597,19 +597,56 @@ describe("resolveFix", () => {
   });
 
   it("datastore.hot-shard: does not raise shards where replicas alone clear", () => {
-    // Four shards at keySkew 0.5 cap four machines at 19,200 rps. Raising both
-    // together cannot pass 24,000 rps, and five replicas alone give 24,000.
+    // Four shards at keySkew 0.5 cap four machines at 19,200 rps. A second copy
+    // of each shard clears 20,000 with the shards as they are.
     expect(resolveHotShard(hotStore(0.5), 20_000, 0)).toEqual({
-      commands: [{ op: "setReplicas", nodeId: "db", replicas: 5 }],
+      commands: [{ op: "setReplicas", nodeId: "db", replicas: 8 }],
       repairedFindings: [],
     });
   });
 
   it("datastore.hot-shard: finds a fix past the ceiling of shards and replicas raised together", () => {
     expect(resolveHotShard(hotStore(0.5), 30_000, 0)).toEqual({
-      commands: [{ op: "setReplicas", nodeId: "db", replicas: 7 }],
+      commands: [{ op: "setReplicas", nodeId: "db", replicas: 8 }],
       repairedFindings: [],
     });
+  });
+
+  it("datastore.hot-shard: goes from a machine past a whole copy to the next whole copy", () => {
+    const fiveMachines: Design = {
+      ...hotStore(0.5),
+      nodes: hotStore(0.5).nodes.map((each) =>
+        each.id === "db" ? { ...each, replicas: 5 } : each,
+      ),
+    };
+    expect(resolveHotShard(fiveMachines, 30_000, 0)).toEqual({
+      commands: [{ op: "setReplicas", nodeId: "db", replicas: 8 }],
+      repairedFindings: [],
+    });
+  });
+
+  it("capacity.at-limit: keeps a stream at a size where each broker holds as many partitions", () => {
+    // event-stream has 12 partitions, so 3 brokers hold 4 each, and 12 is not the next size.
+    const rule = ruleFor("capacity.at-limit");
+    const design: Design = {
+      title: "A stream at its limit",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "events", componentId: "event-stream", replicas: 2 },
+      ],
+      edges: [edge("client-events", "client", "events")],
+    };
+    const { input, solution } = solveStore(design, 100_000, 0);
+    const [finding] = evaluateRules(
+      [rule],
+      buildRuleContext(design, solution, COMPONENTS, input.workload),
+    );
+    const [subject] = finding?.subjects ?? [];
+    if (!subject) throw new Error("fixture: expected the stream to be at its limit");
+
+    expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toEqual([
+      { op: "setReplicas", nodeId: "events", replicas: 3 },
+    ]);
   });
 
   it("datastore.hot-shard: raises shards too when writes stop replicas alone from clearing", () => {
@@ -624,7 +661,7 @@ describe("resolveFix", () => {
     });
   });
 
-  const BREAKER = { errorRateThreshold: 0.5, openMs: 5000 };
+  const BREAKER = { openMs: 5000 };
 
   it("circuit-breaker.would-be-tripping: bumps replicas alone, no downstream dependency", () => {
     const rule = ruleFor("circuit-breaker.would-be-tripping");
@@ -661,7 +698,7 @@ describe("resolveFix", () => {
     expect(findingsAt(rule, twoReplicas, 4)).not.toEqual([]);
   });
 
-  it("circuit-breaker.would-be-tripping: adds replicas alone past the shard count", () => {
+  it("circuit-breaker.would-be-tripping: adds a whole copy of every shard", () => {
     const rule = ruleFor("circuit-breaker.would-be-tripping");
     const design: Design = {
       title: "Timing out, sharded downstream",
@@ -684,7 +721,7 @@ describe("resolveFix", () => {
     expect(subject).toEqual({ kind: "edge", id: "api-db" });
 
     expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toEqual([
-      { op: "setReplicas", nodeId: "db", replicas: 5 },
+      { op: "setReplicas", nodeId: "db", replicas: 8 },
     ]);
 
     const repaired = applyFix(
@@ -863,7 +900,7 @@ describe("resolveFix", () => {
     expect(findingsAt(rule, repaired, 4)).toEqual([]);
   });
 
-  it("retry.storm: adds replicas alone past the shard count", () => {
+  it("retry.storm: adds a whole copy of every shard", () => {
     const stated = ruleFor("retry.storm");
     // Without the budget, which holds here: this is the replica search itself.
     const rule: ChangeRule = { ...stated, fix: { ...stated.fix, retryBudgetFirst: false } };
@@ -888,7 +925,7 @@ describe("resolveFix", () => {
     expect(subject).toEqual({ kind: "edge", id: "api-db" });
 
     expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toEqual([
-      { op: "setReplicas", nodeId: "db", replicas: 5 },
+      { op: "setReplicas", nodeId: "db", replicas: 8 },
     ]);
 
     const repaired = applyFix(
@@ -1137,7 +1174,9 @@ describe("resolveFixForFinding", () => {
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     expect(finding.subjects).toHaveLength(2);
 
-    expect(resolveFixForFinding(rule, finding, design, COMPONENTS, solution, input)).toEqual({
+    expect(
+      resolveFixForFinding(rule, finding, design, COMPONENTS, solution, input).command,
+    ).toEqual({
       op: "setReplicas",
       nodeId: "cache",
       replicas: 2,
@@ -1269,7 +1308,7 @@ describe("resolveFixForFinding", () => {
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     expect(finding.subjects).toHaveLength(2);
 
-    const command = resolveFixForFinding(rule, finding, design, COMPONENTS, solution, input);
+    const { command } = resolveFixForFinding(rule, finding, design, COMPONENTS, solution, input);
     expect(command).toEqual({
       op: "batch",
       label: rule.title,
@@ -1299,7 +1338,7 @@ describe("resolveFixForFinding", () => {
     if (!finding) throw new Error("fixture: expected the hot store to fire");
     expect(finding.subjects).toHaveLength(1);
 
-    const command = resolveFixForFinding(rule, finding, design, COMPONENTS, solution, input);
+    const { command } = resolveFixForFinding(rule, finding, design, COMPONENTS, solution, input);
     expect(command).toEqual({
       op: "batch",
       label: rule.title,

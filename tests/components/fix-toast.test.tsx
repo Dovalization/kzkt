@@ -46,7 +46,7 @@ const previewFix = (starterId: string, ruleId: string) => {
   const rule = rules.filter(hasChangeFix).find((each) => each.id === ruleId);
   if (!finding || !rule) throw new Error(`${starterId} should raise ${ruleId}`);
 
-  const command = resolveFixForFinding(rule, finding, design, components, solution, input);
+  const { command } = resolveFixForFinding(rule, finding, design, components, solution, input);
   const { design: candidate } = applyCommand(design, command);
   const after = solve({ ...input, design: candidate }, { components });
   return { currentSystem: solution.system, resultingSystem: after.system };

@@ -7,6 +7,7 @@ import { type RungSummary, solveRung } from "kzkt/simulation/traffic-sweep";
 import { components } from "./registry";
 
 import type { FixUnreachableReason } from "kzkt/design/fix";
+import type { RemainingFailure } from "kzkt/design/fix-proof";
 import type { Command } from "kzkt/design/history";
 import type { ChangeRule } from "kzkt/registry/rule";
 import type { FindingSubject, SolveInput, SolveResult } from "kzkt/simulation/output";
@@ -26,8 +27,13 @@ export interface FixAsk {
 }
 
 export type FixResolution =
-  | { kind: "command"; command: Command }
-  | { kind: "unreachable"; reason: FixUnreachableReason; subject: FindingSubject };
+  | { kind: "command"; command: Command; after: SolveResult }
+  | {
+      kind: "unreachable";
+      reason: FixUnreachableReason;
+      subject: FindingSubject;
+      remaining?: RemainingFailure;
+    };
 
 /** `baseline` is the live answer for `input`, sent so the worker solves once rather than twice. */
 export interface ImpactAsk {
@@ -63,7 +69,7 @@ export type SolveReply = SolveAnswer & { id: number };
 /** Any other throw is a rule authoring bug, and it still fails loudly. */
 export const resolveFixAsk = (ask: FixAsk): FixResolution => {
   try {
-    const command = resolveFixForFinding(
+    const { command, after } = resolveFixForFinding(
       ask.rule,
       { subjects: ask.subjects },
       ask.input.design,
@@ -71,10 +77,13 @@ export const resolveFixAsk = (ask: FixAsk): FixResolution => {
       ask.solution,
       ask.input,
     );
-    return { kind: "command", command };
+    return { kind: "command", command, after };
   } catch (error) {
     if (error instanceof FixUnreachable) {
-      return { kind: "unreachable", reason: error.reason, subject: error.subject };
+      const { reason, subject, remaining } = error;
+      return remaining === undefined
+        ? { kind: "unreachable", reason, subject }
+        : { kind: "unreachable", reason, subject, remaining };
     }
     throw error;
   }
