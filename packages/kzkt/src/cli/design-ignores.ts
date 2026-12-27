@@ -20,8 +20,11 @@ const TITLES: ReadonlyMap<string, string> = new Map([
 export const getIgnoredTitle = (ruleId: string): string =>
   TITLES.get(RENAMED_RULE_IDS[ruleId] ?? ruleId) ?? ruleId;
 
-/** Its two calls are one fact, so it takes no place. */
-const WHOLE_DESIGN_ONLY: ReadonlySet<string> = new Set(["traffic.same-call-twice"]);
+/** The two calls of the first are one fact, and a note about the file is at no node and no call. */
+const WHOLE_DESIGN_ONLY: ReadonlySet<string> = new Set([
+  "traffic.same-call-twice",
+  ...FILE_ISSUES.map(({ ruleId }) => ruleId),
+]);
 
 export interface DesignIgnores {
   /** The entries that take effect, each under the id that the rule has now. */
@@ -47,7 +50,7 @@ const resolveEntry = (entry: IgnoreEntry, switchable: ReadonlySet<string>): Reso
     return { entry: undefined, text };
   }
   if (entry.at !== undefined && WHOLE_DESIGN_ONLY.has(rule)) {
-    const text = `\`${rule}\` is one fact on two calls, so its entry takes no \`at\`.`;
+    const text = `\`${rule}\` is off for the whole design or not at all, so its entry takes no \`at\`.`;
     return { entry: undefined, text };
   }
 

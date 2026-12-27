@@ -188,7 +188,7 @@ const formatListLine = (entry: DesignComparison): string => {
 };
 
 const listIgnoreLines = (entry: DesignComparison): readonly string[] =>
-  entry.kind === "moved" || entry.kind === "quiet" ? entry.ignores : [];
+  "ignores" in entry ? entry.ignores : [];
 
 /** Whether anything here is worth a user's attention at all. */
 const isQuietResult = (result: DiffResult): boolean =>

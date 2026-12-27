@@ -3,7 +3,7 @@ import { formatPath, tryParseDesignText } from "kzkt/design/format/text";
 import { listFigureMoves } from "kzkt/simulation/figure-moves";
 import { compareSolves } from "kzkt/simulation/solve-diff";
 
-import { solveSource } from "./check";
+import { readSource, solveSource } from "./check";
 import { listIgnoreChanges } from "./diff-ignores";
 import { buildNodeNames } from "./solve-report";
 
@@ -43,7 +43,7 @@ export interface ChangedParts {
 
 export type DesignComparison =
   /** Not in the base at all. Every number is new, so there is nothing to subtract. */
-  | { kind: "added"; path: string }
+  | { kind: "added"; path: string; ignores: string[] }
   /** In the base and gone from the head. */
   | { kind: "removed"; path: string }
   /**
@@ -151,6 +151,15 @@ const toBoardChange = (
   };
 };
 
+/** What a design that the base does not have switches off, so that its list is seen. */
+const listIgnoresOfNewDesign = (source: DesignSource, options: CheckOptions): string[] => {
+  const read = readSource(source, options.components);
+  if (read.kind !== "read") return [];
+  const nodeNames = buildNodeNames(read.design, options.components);
+  const { ignore: _ignored, ...bare } = read.design;
+  return listIgnoreChanges({ design: bare, nodeNames }, { design: read.design, nodeNames });
+};
+
 /**
  * Every design on either side, paired by the path it sits at.
  *
@@ -173,7 +182,9 @@ export const diffDesigns = (
   const compared = head.map((source): DesignComparison => {
     const path = source.design.designPath;
     const before = baseByPath.get(path);
-    if (before === undefined) return { kind: "added", path };
+    if (before === undefined) {
+      return { kind: "added", path, ignores: listIgnoresOfNewDesign(source, options) };
+    }
 
     const after = solveSource(source, options);
     const previous = solveSource(before, options);

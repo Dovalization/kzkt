@@ -303,6 +303,7 @@ const runCheck = (
       components: COMPONENT_REGISTRY,
       rules: RULES,
       gateProfiles: config.gateProfiles,
+      ignoredRules: ignored,
     });
   });
 

@@ -106,3 +106,63 @@ describe("kzkt diff with a list in the design", () => {
     expect(written()).toContain("No longer ignored: Call with no timeout");
   });
 });
+
+const FLOW_EDGES = `edges: {api-catalogue: {from: {nodeId: api}, to: {nodeId: catalogue}, mode: sync, fanout: 1}, api-orders: {from: {nodeId: api}, to: {nodeId: orders}, mode: sync, fanout: 1}, catalogue-orders: {from: {nodeId: catalogue}, to: {nodeId: orders}, mode: sync, fanout: 1}, client-edge: {from: {nodeId: client}, to: {nodeId: edge}, mode: sync, fanout: 1}, edge-api: {from: {nodeId: edge}, to: {nodeId: api}, mode: sync, fanout: 1}}
+`;
+
+describe("kzkt with a list that a person wrote by hand", () => {
+  it("switches nothing off for an entry with a misspelled key, and names its line", () => {
+    plant(
+      "head",
+      ignoring(NO_TIMEOUTS, "  - rule: call.without-timeout\n    att: api-catalogue\n"),
+    );
+
+    expect(kzkt("check", "--fail-on=warn", "--format=github")).toBe(FOUND);
+    expect(output.join("")).toMatch(/line=4,[^\n]*switches nothing off/);
+  });
+
+  it("writes an ignored result as a note in SARIF", () => {
+    plant("head", ignoring(NO_TIMEOUTS, WHOLE));
+
+    kzkt("check", "--format=sarif");
+    const { results } = (
+      JSON.parse(output.join("")) as { runs: [{ results: { level: string }[] }] }
+    ).runs[0];
+    const ignored = results.filter((result) => "suppressions" in result);
+
+    expect(ignored).toHaveLength(4);
+    expect(new Set(ignored.map(({ level }) => level))).toEqual(new Set(["note"]));
+  });
+
+  it("names the line of an entry in its note", () => {
+    plant("head", ignoring(NO_TIMEOUTS, `${WHOLE}  - retry.stormy\n`));
+
+    kzkt("check", "--format=github");
+    expect(output.join("")).toMatch(/line=5,[^\n]*which no rule declares/);
+  });
+
+  it("switches a note about the file off, also from the design", () => {
+    const misspelled = NO_TIMEOUTS.replace("    replicas: 3\n", "$&    replica: 3\n");
+    plant("head", ignoring(misspelled, "  - file.unread-key\n"));
+
+    kzkt("check");
+    expect(written()).toContain("(file.unread-key) (ignored in the design)");
+  });
+
+  it("counts places, also where one line holds several calls", () => {
+    const oneLine = NO_TIMEOUTS.replace(/^edges:\n(?: {2}.*\n)+/m, FLOW_EDGES);
+    plant("head", ignoring(oneLine, WHOLE));
+
+    kzkt("check", "--format=human");
+    expect(written()).toContain("4 places ignored in the designs.");
+  });
+
+  it("names the list of a design that the base does not have", () => {
+    mkdirSync(join(sandbox.root, "base"), { recursive: true });
+    writeFileSync(join(sandbox.root, "base", "other.design.yaml"), TEMPLATE, "utf8");
+    plant("head", ignoring(NO_TIMEOUTS, ONE_CALL));
+
+    kzkt("diff", join("..", "base"), "--format=human");
+    expect(written()).toContain("Ignored: Call with no timeout, at Shop API → Catalogue cache");
+  });
+});

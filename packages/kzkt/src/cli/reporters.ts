@@ -37,6 +37,8 @@ export interface Annotation {
   alsoFailing?: string | undefined;
   /** The design's own `ignore` list names it. It is reported, and it never blocks. */
   isIgnored?: boolean;
+  /** The node or edge of the annotation, where it has one. */
+  placeId?: string | undefined;
 }
 
 export interface Report {
@@ -88,17 +90,25 @@ export const annotations = (
   return finding.subjects.map((subject) => ({
     ...shared,
     line: getLineNumber(subject, positions),
+    placeId: subject.id,
   }));
 };
 
 /** A slip in the file, as a note: it says something about the text, and no build fails for it. */
+/** An item of a list is keyed by its index in brackets, not as a key of a mapping. */
+const getIgnoreLine = (positions: PositionMap | undefined, index: string): number | undefined =>
+  positions?.get(`ignore[${index}]`)?.line;
+
 const buildSlipAnnotation = (
   slip: FileSlip,
   file: string,
   positions: PositionMap | undefined,
 ): Annotation => ({
   file,
-  line: positions?.get(formatPath(slip.keyPath))?.line,
+  line:
+    slip.keyPath[0] === "ignore"
+      ? getIgnoreLine(positions, slip.keyPath[1] ?? "")
+      : positions?.get(formatPath(slip.keyPath))?.line,
   severity: SLIP_ISSUES[slip.kind].severity,
   ruleId: SLIP_ISSUES[slip.kind].ruleId,
   title: SLIP_ISSUES[slip.kind].title,
@@ -106,14 +116,14 @@ const buildSlipAnnotation = (
   profile: undefined,
 });
 
-/** An entry of `ignore` that does nothing or names an old id, at the key of the list. */
+/** An entry of `ignore` that does nothing or names an old id, at its line. */
 const buildIgnoreNote = (
-  message: string,
+  { text: message, index }: { text: string; index: number },
   file: string,
   positions: PositionMap | undefined,
 ): Annotation => ({
   file,
-  line: positions?.get("ignore")?.line,
+  line: getIgnoreLine(positions, index.toString()),
   severity: IGNORE_ENTRY_ISSUE.severity,
   ruleId: IGNORE_ENTRY_ISSUE.ruleId,
   title: IGNORE_ENTRY_ISSUE.title,
@@ -128,7 +138,7 @@ const countIgnoredPlaces = (annotations: readonly Annotation[]): number =>
   new Set(
     annotations
       .filter((each) => each.isIgnored)
-      .map(({ file, ruleId, line }) => JSON.stringify([file, ruleId, line])),
+      .map(({ file, ruleId, placeId }) => JSON.stringify([file, ruleId, placeId])),
   ).size;
 
 /** So that a switched-off problem leaves a trace in the last lines of a run. */
@@ -324,7 +334,9 @@ export const formatSarifReport = (report: Report): string => {
           })),
           ...report.annotations.map((each) => ({
             ruleId: each.ruleId,
-            level: SARIF_LEVEL[each.severity],
+            // GitHub's page on SARIF does not name `suppressions` among what it reads, so an
+            // ignored result is a note, which opens no alert of an error.
+            level: each.isIgnored ? SARIF_LEVEL.info : SARIF_LEVEL[each.severity],
             message: {
               text:
                 each.message +
@@ -340,7 +352,7 @@ export const formatSarifReport = (report: Report): string => {
                 },
               },
             ],
-            // What GitHub code scanning reads as dismissed, with the file as its reason.
+            // For the readers of SARIF that do read it.
             ...(each.isIgnored ? { suppressions: [{ kind: "inSource" }] } : {}),
           })),
         ],
@@ -389,7 +401,11 @@ export const toReport = (
           .flatMap((finding) => toPlaces(finding, each.profile))
           .map((place) => ({ ...place, isIgnored: true })),
       ),
-      ...outcome.slips.map((slip) => buildSlipAnnotation(slip, designPath, positions)),
+      ...outcome.slips
+        .map((slip) => buildSlipAnnotation(slip, designPath, positions))
+        .map((note) =>
+          outcome.wholeIgnores.has(note.ruleId) ? { ...note, isIgnored: true } : note,
+        ),
       ...outcome.ignoreNotes.map((note) => buildIgnoreNote(note, designPath, positions)),
     ];
   }),

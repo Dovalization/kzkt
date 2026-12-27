@@ -60,10 +60,22 @@ const isSolverFindingId = (ruleId: string): boolean => ruleId.startsWith("solve.
 
 const toSubjectKey = ({ kind, id }: FindingSubject): string => `${kind}:${id}`;
 
-/** The places that a finding speaks for: its subjects, and the node that each of its edges calls. */
-const listCoveredKeys = (finding: Finding, calledByEdge: ReadonlyMap<string, string>): string[] =>
+/** Whether an entry switches the rule of a finding off at this place. */
+const isOffAt = (finding: Finding, placeId: string, off: readonly IgnoreEntry[]): boolean =>
+  off.some(({ rule, at }) => rule === finding.ruleId && (at === undefined || at === placeId));
+
+/**
+ * The places that a finding speaks for: its subjects, and the node that each of its edges calls. A
+ * switched-off place covers only itself, so that nothing else is hidden with it.
+ */
+const listCoveredKeys = (
+  finding: Finding,
+  calledByEdge: ReadonlyMap<string, string>,
+  off: readonly IgnoreEntry[],
+): string[] =>
   finding.subjects.flatMap((subject) => {
-    const called = subject.kind === "edge" ? calledByEdge.get(subject.id) : undefined;
+    const isCalling = subject.kind === "edge" && !isOffAt(finding, subject.id, off);
+    const called = isCalling ? calledByEdge.get(subject.id) : undefined;
     const key = toSubjectKey(subject);
     return called === undefined ? [key] : [key, toSubjectKey({ kind: "node", id: called })];
   });
@@ -76,6 +88,7 @@ const findReportedFindings = (
   findings: readonly Finding[],
   rules: readonly Rule[],
   edges: readonly Edge[],
+  off: readonly IgnoreEntry[],
 ): Finding[] => {
   const calledByEdge = new Map(edges.map((edge) => [edge.id, edge.to.nodeId]));
   const yieldsTo = new Map(rules.map((rule) => [rule.id, new Set(rule.supersededBy)]));
@@ -83,9 +96,16 @@ const findReportedFindings = (
   return findings.flatMap((finding) => {
     const superseders = findings.filter((other) => yieldsTo.get(finding.ruleId)?.has(other.ruleId));
     if (superseders.length === 0) return [finding];
-    if (superseders.some((other) => isSolverFindingId(other.ruleId))) return [];
+    const isEverywhere = superseders.some(
+      (other) =>
+        isSolverFindingId(other.ruleId) &&
+        !off.some(({ rule, at }) => rule === other.ruleId && at === undefined),
+    );
+    if (isEverywhere) return [];
 
-    const covered = new Set(superseders.flatMap((other) => listCoveredKeys(other, calledByEdge)));
+    const covered = new Set(
+      superseders.flatMap((other) => listCoveredKeys(other, calledByEdge, off)),
+    );
     const subjects = finding.subjects.filter((subject) => !covered.has(toSubjectKey(subject)));
     if (subjects.length === finding.subjects.length) return [finding];
     return subjects.length === 0 ? [] : [{ ...finding, subjects }];
@@ -151,11 +171,14 @@ export const collectSplitFindings = (
   rules: readonly Rule[],
   context: RuleContext,
   ignore: readonly IgnoreEntry[],
+  /** What is switched off and stays in the findings, as the config file's rules do in a report. */
+  offElsewhere: readonly IgnoreEntry[] = [],
 ): SplitFindings => {
   const reported = findReportedFindings(
     [...context.solution.findings, ...evaluateRules(rules, context)],
     rules,
     context.design.edges,
+    [...ignore, ...offElsewhere],
   );
   const parts = reported.map((finding) => splitFinding(finding, ignore));
   const counted = parts.flatMap((part) => part.counted ?? []).sort(compareByRank);

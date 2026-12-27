@@ -103,3 +103,62 @@ describe("the key of a solve", () => {
     expect(keyOf([{ rule: RULE }])).toBe(keyOf([]));
   });
 });
+
+/** A call that does not wait, into a node that is too small, beside a call that waits. */
+const CALLED = `schema: kzkt/design@1
+title: t
+nodes:
+  client:
+    componentId: client
+    replicas: 1
+  api:
+    componentId: app-server
+    replicas: 30
+  worker:
+    componentId: app-server
+    replicas: 1
+edges:
+  c-api:
+    from: { nodeId: client }
+    to: { nodeId: api }
+    mode: sync
+    fanout: 1
+    timeoutMs: 2000
+  api-worker:
+    from: { nodeId: api }
+    to: { nodeId: worker }
+    mode: async
+    fanout: 1
+  client-worker:
+    from: { nodeId: client }
+    to: { nodeId: worker }
+    mode: sync
+    fanout: 1
+    timeoutMs: 2000
+workload:
+  rps: 5000
+  requestClasses:
+    all:
+      label: All
+      entryNodeId: client
+      traffic:
+        share: 1
+      kind: read
+`;
+
+describe("an ignored call", () => {
+  const listPlaces = (findings: { ruleId: string; subjects: { id: string }[] }[]) =>
+    findings.flatMap(({ ruleId, subjects }) => subjects.map(({ id }) => `${ruleId} ${id}`));
+
+  it("covers only itself, so that what it had replaced on the called node comes back", () => {
+    const before = listPlaces(split(CALLED, []).findings);
+    const after = listPlaces(
+      split(CALLED, [{ rule: "async.silent-loss", at: "api-worker" }]).findings,
+    );
+
+    expect(before).toContain("async.silent-loss api-worker");
+    expect(before).not.toContain("scale.fixed-fleet-saturated worker");
+    expect(after).not.toContain("async.silent-loss api-worker");
+    expect(after).toContain("scale.fixed-fleet-saturated worker");
+  });
+});

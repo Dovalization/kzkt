@@ -1,4 +1,4 @@
-import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
+import { fromDesignDocument, readIgnoreValue, toWorkload } from "kzkt/design/format/document";
 import { UnsupportedVersionError } from "kzkt/design/format/errors";
 import { parseDesignText } from "kzkt/design/format/text";
 import { findIntegrityProblems } from "kzkt/design/integrity";
@@ -10,7 +10,7 @@ import { solveWithRetryStorm } from "kzkt/simulation/solver";
 import { getNodeDisplayName } from "../design/display-name";
 import { resolveDesignIgnores } from "./design-ignores";
 
-import type { Design } from "kzkt/design/design";
+import type { Design, IgnoreEntry } from "kzkt/design/design";
 import type { DiscoveredDesign } from "kzkt/design/format/discover";
 import type { FileSlip } from "kzkt/design/format/slips";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -28,6 +28,8 @@ export interface CheckOptions {
   rules: readonly Rule[];
   /** Named profiles to run. Empty runs the workload exactly as declared. */
   gateProfiles?: readonly string[] | undefined;
+  /** The rules that the config file switches off. Each stays reported. */
+  ignoredRules?: ReadonlySet<string> | undefined;
 }
 
 /** One design file, as text. */
@@ -54,7 +56,9 @@ export type CheckResult =
       getNodeName: (nodeId: string) => string;
       slips: readonly FileSlip[];
       /** What to say about an entry of `ignore` that does nothing or names an old id. */
-      ignoreNotes: readonly string[];
+      ignoreNotes: readonly { text: string; index: number }[];
+      /** The rules that the design switches off everywhere, the notes about the file included. */
+      wholeIgnores: ReadonlySet<string>;
     }
   /** The file is the problem: it did not parse, or it does not hold together. */
   | { kind: "rejected"; design: DiscoveredDesign; reason: string }
@@ -100,6 +104,8 @@ export type ReadSource =
       workload: WorkloadInput;
       migrated: boolean;
       slips: readonly FileSlip[];
+      /** The list as the file has it, each entry at its index, without the refused ones. */
+      writtenIgnores: readonly (IgnoreEntry | undefined)[];
     }
   | { kind: "rejected"; reason: string }
   | { kind: "unsupported"; reason: string };
@@ -157,6 +163,7 @@ export const readSource = (
       workload,
       migrated: parsed.migratedFromSchemaVersion !== undefined,
       slips: parsed.slips,
+      writtenIgnores: (parsed.document.ignore ?? []).map(readIgnoreValue),
     };
   } catch (error) {
     return toRefusal(error);
@@ -173,12 +180,13 @@ const solveAt = (
 const getFindings = (
   design: Design,
   workload: WorkloadInput,
-  { components, rules }: CheckOptions,
+  { components, rules, ignoredRules = new Set() }: CheckOptions,
 ): SplitFindings =>
   collectSplitFindings(
     rules,
     buildRuleContext(design, solveAt(design, workload, components), components, workload),
     resolveDesignIgnores(design.ignore).entries,
+    [...ignoredRules].map((rule) => ({ rule })),
   );
 
 /** One design file, solved at the workload it declares, never at a profile. */
@@ -223,7 +231,17 @@ export function checkDesign(source: DesignSource, options: CheckOptions): CheckR
       profiles,
       getNodeName: (nodeId) => getNodeDisplayName(nodeId, read.design, options.components),
       slips: read.slips,
-      ignoreNotes: resolveDesignIgnores(read.design.ignore).notes.map(({ text }) => text),
+      ignoreNotes: read.writtenIgnores.flatMap((entry, index) =>
+        resolveDesignIgnores(entry === undefined ? [] : [entry]).notes.map(({ text }) => ({
+          text,
+          index,
+        })),
+      ),
+      wholeIgnores: new Set(
+        resolveDesignIgnores(read.design.ignore)
+          .entries.filter(({ at }) => at === undefined)
+          .map(({ rule }) => rule),
+      ),
     };
   } catch (error) {
     if (error instanceof ConfiguredProfileMissing) throw error;
