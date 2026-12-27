@@ -86,7 +86,7 @@ export const SOLVER_FIELD_DOMAIN: Record<SolverField, { min: number; max: number
   hitRate: { min: 0, max: 1 },
   /** One shard is unsharded; zero shards is not a thing. */
   shards: { min: 1, max: Infinity },
-  /** Share of traffic on the hottest shard BEYOND an even split. Not a ratio. */
+  /** The share of the traffic that all goes to one shard. The rest spreads evenly over all. */
   keySkew: { min: 0, max: 1 },
 };
 
@@ -245,7 +245,7 @@ export const Baseline = z.object({
   sharding: z
     .object({
       shards: NumericValue,
-      /** Fraction of traffic landing on the hottest shard beyond an even split (0–1). */
+      /** The share of the traffic that all goes to one shard (0–1). The rest spreads evenly over all. */
       keySkew: NumericValue.optional(),
     })
     .optional(),
