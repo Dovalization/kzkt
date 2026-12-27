@@ -22,7 +22,7 @@ import {
 } from "@/components/ui/select";
 
 import { components } from "./registry";
-import { buildSlipRepair, formatSlipLine, getSlipPlace } from "./slip-repair";
+import { buildSlipRepair, formatSlipLine, getSlipPlace, isDroppedOnSave } from "./slip-repair";
 
 import type { DesignStore, DesignStoreState } from "@/design/store";
 import type { FileSlip } from "kzkt/design/format/slips";
@@ -57,7 +57,7 @@ export function FileSlipsDialog({
   const workload = useStore(store, (state) => state.workload);
   const board = { design, workload };
   const rows = slips.map((slip) => ({ key: slip.keyPath.join("/"), slip }));
-  const hasUnreadKey = slips.some(({ kind }) => kind === "unread-key");
+  const hasUnreadKey = slips.some(isDroppedOnSave);
   const handleOpenChange = (isOpen: boolean) => {
     if (!isOpen) onClose();
   };

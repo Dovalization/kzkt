@@ -111,9 +111,18 @@ export const isSlipOpen = (slip: FileSlip, board: Board, boardAsRead: Board): bo
   return isSameBoard(board, boardAsRead) || buildSlipRepair(slip, board) !== undefined;
 };
 
+/** Whether the next change of the design takes what was written out of the file. */
+export const isDroppedOnSave = ({ kind }: FileSlip): boolean =>
+  kind === "unread-key" || kind === "refused-entry";
+
 /** The line as the file has it, in short. */
-export const formatSlipLine = ({ keyPath, value }: FileSlip): string => {
-  if (keyPath[0] === "ignore") return "ignore";
+export const formatSlipLine = ({ kind, keyPath, value }: FileSlip): string => {
+  if (kind === "refused-entry") {
+    return Object.entries(value as object)
+      .map(([key, written]) => `${key}: ${String(written)}`)
+      .join(", ");
+  }
+  if (keyPath[0] === "ignore") return `at: ${String(value)}`;
   const isLong = typeof value === "object" && value !== null;
   return `${keyPath.at(-1) ?? ""}: ${isLong ? "…" : String(value)}`;
 };
@@ -187,7 +196,7 @@ export const buildSlipMessage = (slips: readonly FileSlip[], board: Board): Slip
   const [first, ...others] = slips;
   if (first !== undefined && others.length === 0) return buildOneSlipMessage(first, board);
 
-  const unreadCount = slips.filter(({ kind }) => kind === "unread-key").length;
+  const unreadCount = slips.filter(isDroppedOnSave).length;
   const isOnlyEntries = slips.every(({ kind }) => kind === "unknown-entry");
   const unread = isOnlyEntries
     ? "Requests enter at nodes that are not in the design."

@@ -16,7 +16,13 @@ import { EntrySelect } from "./file-slips-dialog";
 import { findBottomPanelTab } from "./find-bottom-panel-tab";
 import { useInteractionStore } from "./interaction-provider";
 import { IssueExplanation } from "./issue-explanation";
-import { buildRemovedKeyRow, buildSlipRow, formatSlipLine, getSlipPlace } from "./slip-repair";
+import {
+  buildRemovedKeyRow,
+  buildSlipRow,
+  formatSlipLine,
+  getSlipPlace,
+  isDroppedOnSave,
+} from "./slip-repair";
 import { buildSubjectSelection, SubjectLink } from "./subject-link";
 
 import type { FileLines } from "./use-file-slips";
@@ -54,7 +60,7 @@ export function FileRow({ slip, board, isAsRead, onRepair, onEntryChange }: File
   const interaction = useInteractionStore();
   const subject = useSlipSubject(slip);
   const wrenchRef = useRef<HTMLButtonElement>(null);
-  const isKeyRemoved = slip.kind === "unread-key" && !isAsRead;
+  const isKeyRemoved = isDroppedOnSave(slip) && !isAsRead;
   const buildRow = isKeyRemoved ? buildRemovedKeyRow : buildSlipRow;
   const { title, description, repairLabel } = buildRow(slip, board);
   const place = getSlipPlace(slip, board);

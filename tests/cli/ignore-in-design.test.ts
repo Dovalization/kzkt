@@ -166,3 +166,24 @@ describe("kzkt with a list that a person wrote by hand", () => {
     expect(written()).toContain("Ignored: Call with no timeout, at Shop API → Catalogue cache");
   });
 });
+
+describe("kzkt fmt with an entry that switches nothing off", () => {
+  const misspelled = ignoring(
+    NO_TIMEOUTS,
+    "  - cache.is-the-store\n  - rule: call.without-timeout\n    att: api-catalogue\n",
+  );
+  const named = /line 5: an entry of `ignore` with `att`/;
+
+  it("names the entry and its line before it takes it out", () => {
+    plant("head", misspelled);
+
+    expect(kzkt("fmt", "--check")).toBe(FOUND);
+    expect(output.join("")).toMatch(named);
+    expect(output.join("")).toContain("would be removed");
+
+    expect(kzkt("fmt")).toBe(OK);
+    expect(output.join("")).toMatch(named);
+    expect(output.join("")).toContain("is removed");
+    expect(readFileSync("shop.design.yaml", "utf8")).not.toContain("att:");
+  });
+});
