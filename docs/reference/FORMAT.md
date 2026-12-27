@@ -673,9 +673,17 @@ An entry that is a string is the rule for the whole design. A reader MUST refuse
 entry that is neither a string nor a mapping with a `rule`, and it MUST NOT read an entry with `at`
 as one for the whole design.
 
+A mapping with a key besides `rule` and `at` switches nothing off: a misspelled `at` would otherwise
+make a place the whole design. A reader reports the entry with its line, and a writer does not keep
+it, as for each key that §4.6 drops.
+
 A reader MUST NOT refuse a file for an entry that names a rule it does not have, a rule that cannot
 be switched off, or an `at` that no node and no edge has. It reports each one, keeps the entry, and
 reads the rest. An entry with no `at` takes the place of the entries of its rule that have one.
+
+A node and an edge can have the same id, and an entry at that id is for both. A tool that removes one
+of them MUST keep the entry. A tool that moves an edge to another node SHOULD remove its entries,
+because it is another connection then.
 
 A writer MUST emit the entries in ascending order of `rule` and then `at`, with no entry twice, an
 entry for the whole design as a string, and no `ignore` key for an empty list.

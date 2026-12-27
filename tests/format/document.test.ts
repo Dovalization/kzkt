@@ -119,6 +119,7 @@ describe("the document's shape", () => {
       "meta",
       "title",
       "scenarioId",
+      "ignore",
       "nodes",
       "edges",
       "groups",
@@ -336,9 +337,8 @@ describe("a non-finite number", () => {
 });
 
 describe("the version a document declares", () => {
-  it("is `kzkt/design@1` for every design, whatever it uses", () => {
-    // `kzkt/design@1` is the first version of its line, so there is no lower version for a
-    // writer to choose (FORMAT §8.2).
+  it("is `kzkt/design@2` only for a design that switches a rule off", () => {
+    // The lowest version that holds what the design uses (FORMAT §8.2).
     const bare: Design = {
       title: "Bare",
       nodes: [{ id: "alpha", componentId: "app-server", replicas: 1 }],
@@ -346,7 +346,7 @@ describe("the version a document declares", () => {
     };
 
     expect(toDesignDocument(bare).schema).toBe("kzkt/design@1");
-    expect(toDesignDocument(MAXIMAL, MAXIMAL_WORKLOAD).schema).toBe("kzkt/design@1");
+    expect(toDesignDocument(MAXIMAL, MAXIMAL_WORKLOAD).schema).toBe("kzkt/design@2");
   });
 });
 

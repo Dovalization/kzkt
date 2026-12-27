@@ -5,6 +5,7 @@ import { z } from "zod";
 import { Design, Edge, EdgeRoute, Group, IgnoreEntry, LayoutHint, NodeInstance } from "../design";
 import { buildIgnoreList } from "../ignore";
 import { assertFiniteNumbers, assertNoSecretKeys } from "./checks";
+import { listRefusedKeys } from "./slips";
 
 import type { RetryPolicy } from "../design";
 import type { WorkloadInput } from "kzkt/simulation/workload";
@@ -56,8 +57,11 @@ type DocumentMeta = z.infer<typeof DocumentMeta>;
  * cannot be silently absent from the file: a new REQUIRED field stops
  * `toDesignDocument` compiling until it is given a position in the order.
  */
-/** A string is the rule for the whole design. */
-const IgnoreValue = z.union([z.string(), IgnoreEntry]);
+/**
+ * A string is the rule for the whole design. A mapping keeps the keys that nothing reads, so that
+ * the entry is seen to be refused: without them it would be wider than what was written.
+ */
+const IgnoreValue = z.union([z.string(), z.looseObject(IgnoreEntry.shape)]);
 
 export const DesignDocument = Design.omit({
   ignore: true,
@@ -387,9 +391,19 @@ const moveParamNotes = (node: NodeInstance): NodeInstance => {
  * The design half, with no workload in it — invariant 4, at the one boundary
  * where a file could have smuggled one in.
  */
+/** The entry as written, or nothing for one with a key besides `rule` and `at`. */
+export const readIgnoreValue = (
+  value: NonNullable<DesignDocument["ignore"]>[number],
+): IgnoreEntry | undefined => {
+  if (typeof value === "string") return { rule: value };
+  if (listRefusedKeys(value).length > 0) return undefined;
+  const { rule, at } = value;
+  return at === undefined ? { rule } : { rule, at };
+};
+
 export function fromDesignDocument(document: DesignDocument): Design {
   const ignore = buildIgnoreList(
-    (document.ignore ?? []).map((entry) => (typeof entry === "string" ? { rule: entry } : entry)),
+    (document.ignore ?? []).flatMap((entry) => readIgnoreValue(entry) ?? []),
   );
   return {
     ...(ignore.length === 0 ? {} : { ignore }),

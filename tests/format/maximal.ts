@@ -26,6 +26,8 @@ export const MAXIMAL: Design = {
   },
   title: "Every field at once",
   scenarioId: "checkout.fan-out",
+  // One entry for each of the two forms.
+  ignore: [{ rule: "cache.is-the-store" }, { rule: "call.without-timeout", at: "e1" }],
   nodes: [
     {
       id: "zeta",

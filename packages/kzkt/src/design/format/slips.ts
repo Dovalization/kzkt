@@ -6,7 +6,7 @@ import { z } from "zod";
  * the design does not have. The file is valid, so a slip is named and refuses nothing (FORMAT §4.6).
  */
 export interface FileSlip {
-  kind: "unread-key" | "unknown-entry" | "unknown-place";
+  kind: "unread-key" | "unknown-entry" | "unknown-place" | "refused-entry";
   /** Where it is, key by key. An id can have a dot in it, so one string cannot say it. */
   keyPath: readonly string[];
   /** The key, or the id of the node, as it is in the file. */
@@ -87,11 +87,6 @@ const findUnreadKeysIn = (
   keyPath: readonly string[],
 ): FileSlip[] => {
   const shape = withoutWrappers(schema);
-  if (shape instanceof z.ZodArray && Array.isArray(value)) {
-    return value.flatMap((each, index) =>
-      findUnreadKeysIn(shape.element, each, [...keyPath, index.toString()]),
-    );
-  }
   if (!isRecord(value)) return [];
 
   if (shape instanceof z.ZodUnion) {
@@ -161,10 +156,33 @@ interface WithPlaces {
   ignore?: readonly (string | { rule: string; at?: string | undefined })[] | undefined;
 }
 
+/** The keys of an entry of `ignore` besides the two that it takes. */
+export const listRefusedKeys = (entry: object): string[] =>
+  Object.keys(entry).filter((key) => key !== "rule" && key !== "at");
+
+/** Each entry of `ignore` with another key. It switches nothing off. */
+export const findRefusedEntries = ({ ignore = [] }: Pick<WithPlaces, "ignore">): FileSlip[] =>
+  ignore.flatMap((entry, index): FileSlip[] => {
+    if (typeof entry === "string") return [];
+    const refused = listRefusedKeys(entry);
+    if (refused.length === 0) return [];
+    return [
+      {
+        kind: "refused-entry",
+        keyPath: ["ignore", index.toString()],
+        written: refused.join(", "),
+        value: entry,
+        nearestName: undefined,
+        isRepairable: false,
+      },
+    ];
+  });
+
 /** Each entry of `ignore` that names a node or an edge which the design does not have. */
 export const findUnknownPlaces = ({ nodes, edges, ignore = [] }: WithPlaces): FileSlip[] =>
   ignore.flatMap((entry, index): FileSlip[] => {
     if (typeof entry === "string" || entry.at === undefined) return [];
+    if (listRefusedKeys(entry).length > 0) return [];
     const { at } = entry;
     if (Object.hasOwn(nodes, at) || Object.hasOwn(edges, at)) return [];
     return [
@@ -194,6 +212,11 @@ export const SLIP_TEXTS: Record<
     meaning: "A request class enters at a node that the design does not have.",
     howToFix: "Choose a node of the design where the request class enters, or remove the class.",
   },
+  "refused-entry": {
+    title: "An ignore entry that switches nothing off",
+    meaning: "The entry has a key besides rule and at, so none of it takes effect.",
+    howToFix: "Write only rule and at in the entry, or remove it.",
+  },
   "unknown-place": {
     title: "An ignored place that is not in the design",
     meaning: "An entry of ignore names a node or an edge that the design does not have.",
@@ -207,6 +230,7 @@ export const describeSlip = ({ kind, written, nearestName }: FileSlip): string =
     "unread-key": `\`${written}\` has no effect.`,
     "unknown-entry": `This request class enters at \`${written}\`, which is not in the design.`,
     "unknown-place": `\`ignore\` names \`${written}\`, which is not in the design.`,
+    "refused-entry": `An entry of \`ignore\` has \`${written}\`, so it switches nothing off.`,
   };
   const problem = PROBLEMS[kind];
   return nearestName === undefined ? problem : `${problem} Did you mean \`${nearestName}\`?`;
@@ -224,6 +248,9 @@ export const withSlipValue = (
   const document = parseDocument(text);
   const elementPath = keyPath.slice(0, Math.min(keyPath.length - 1, 2));
   if (!document.hasIn(elementPath)) return undefined;
+
+  const holderPath = keyPath.slice(0, -1);
+  if (!isMap(document.getIn(holderPath, true))) return undefined;
 
   if (kind === "unknown-entry") {
     document.setIn(keyPath, nearestName);

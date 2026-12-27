@@ -1,9 +1,10 @@
 import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
+import { withSlipValue } from "kzkt/design/format/slips";
 import { parseDesignText } from "kzkt/design/format/text";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { buildSlipRow, isSlipOpen } from "@/components/canvas/slip-repair";
+import { buildSlipRepair, buildSlipRow, isSlipOpen } from "@/components/canvas/slip-repair";
 
 const TEXT = readFileSync("designs-template/shop.design.yaml", "utf8").replace(
   "title: A small shop\n",
@@ -36,5 +37,22 @@ describe("the note of an ignored place that the design lacks", () => {
 
     expect(isSlipOpen(slip, changed, board)).toBe(true);
     expect(isSlipOpen(slip, { ...board, design: without }, board)).toBe(false);
+  });
+});
+
+describe("the note of an entry that switches nothing off", () => {
+  it("says so, offers no repair, and writes no value into the list", () => {
+    const { document, slips } = parseDesignText(TEXT.replace("    at:", "    att:"));
+    const workload = toWorkload(document);
+    const [slip] = slips;
+    if (workload === undefined || slip === undefined) throw new Error("The file has one note.");
+    const board = { design: fromDesignDocument(document), workload };
+
+    expect(buildSlipRow(slip, board)).toMatchObject({
+      title: "An ignore entry switches nothing off",
+      repairLabel: undefined,
+    });
+    expect(buildSlipRepair(slip, board)).toBeUndefined();
+    expect(withSlipValue(TEXT, { ...slip, nearestName: "at" })).toBeUndefined();
   });
 });

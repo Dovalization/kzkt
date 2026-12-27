@@ -124,6 +124,7 @@ describe("what the emitter writes", () => {
       "meta",
       "title",
       "scenarioId",
+      "ignore",
       "nodes",
       "edges",
       "groups",

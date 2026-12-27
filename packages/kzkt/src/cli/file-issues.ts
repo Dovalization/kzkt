@@ -27,6 +27,12 @@ export const SLIP_ISSUES: Record<FileSlip["kind"], IssueText> = {
     severity: "info",
     ...SLIP_TEXTS["unknown-entry"],
   },
+  "refused-entry": {
+    ruleId: "file.refused-entry",
+    isSwitchable: true,
+    severity: "info",
+    ...SLIP_TEXTS["refused-entry"],
+  },
   "unknown-place": {
     ruleId: "file.unknown-place",
     isSwitchable: true,

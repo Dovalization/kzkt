@@ -74,14 +74,6 @@ describe("ignore, in a design file", () => {
     expect(() => parseDesignText(withIgnore(entry))).toThrow(/ignore/);
   });
 
-  it("names a key of an entry that nothing reads", () => {
-    const { slips } = readDesign(
-      withIgnore("  - rule: retry.storm\n    at: api-orders\n    reason: noisy\n"),
-    );
-
-    expect(slips.map(({ kind, written }) => [kind, written])).toEqual([["unread-key", "reason"]]);
-  });
-
   it("names a place that the design does not have, and keeps the entry", () => {
     const text = withIgnore("  - rule: retry.storm\n    at: api-nowhere\n");
     const { design, slips } = readDesign(text);
@@ -90,5 +82,30 @@ describe("ignore, in a design file", () => {
       ["unknown-place", "api-nowhere"],
     ]);
     expect(design.ignore).toEqual([{ rule: "retry.storm", at: "api-nowhere" }]);
+  });
+});
+
+describe("an entry of ignore with another key", () => {
+  it.each(["att", "At", "node", "places", "reason"])(
+    "switches nothing off with `%s`, so it is never wider than what was written",
+    (key) => {
+      const text = withIgnore(`  - rule: call.without-timeout\n    ${key}: api-catalogue\n`);
+      const { design, slips } = readDesign(text);
+
+      expect(design.ignore).toBeUndefined();
+      expect(slips.map(({ kind, keyPath, written }) => [kind, keyPath, written])).toEqual([
+        ["refused-entry", ["ignore", "0"], key],
+      ]);
+      expect(write(text)).not.toContain("ignore");
+    },
+  );
+
+  it("leaves the other entries as they are, and gets no note about its place", () => {
+    const { design, slips } = readDesign(
+      withIgnore("  - cache.is-the-store\n  - rule: retry.storm\n    at: nowhere\n    node: api\n"),
+    );
+
+    expect(design.ignore).toEqual([{ rule: "cache.is-the-store" }]);
+    expect(slips.map(({ kind }) => kind)).toEqual(["refused-entry"]);
   });
 });

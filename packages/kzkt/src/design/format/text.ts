@@ -5,7 +5,7 @@ import { DesignDocument } from "./document";
 import { FormatError } from "./errors";
 import { DESIGN_SCHEMA, migrateToLatest } from "./migrate";
 import { buildPositionsIn } from "./positions";
-import { findUnknownEntries, findUnknownPlaces, findUnreadKeys } from "./slips";
+import { findRefusedEntries, findUnknownEntries, findUnknownPlaces, findUnreadKeys } from "./slips";
 
 import type { VersionedSchema } from "./migrate";
 import type { PositionMap } from "./positions";
@@ -218,6 +218,7 @@ export const parseDesignText = (text: string): ParsedDocument<DesignDocument> =>
       ...parsed.slips,
       ...findUnknownEntries(parsed.document),
       ...findUnknownPlaces(parsed.document),
+      ...findRefusedEntries(parsed.document),
     ],
   };
 };

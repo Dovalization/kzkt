@@ -113,6 +113,7 @@ export const isSlipOpen = (slip: FileSlip, board: Board, boardAsRead: Board): bo
 
 /** The line as the file has it, in short. */
 export const formatSlipLine = ({ keyPath, value }: FileSlip): string => {
+  if (keyPath[0] === "ignore") return "ignore";
   const isLong = typeof value === "object" && value !== null;
   return `${keyPath.at(-1) ?? ""}: ${isLong ? "…" : String(value)}`;
 };
@@ -149,6 +150,13 @@ const buildOneSlipMessage = (slip: FileSlip, board: Board): SlipMessage => {
       title: `${place} has no entry point`,
       description: `The design has no node ${toShortId(written)}.${question}`,
       repairLabel: canRepair && nodeName !== undefined ? `Use ${nodeName}` : undefined,
+    };
+  }
+  if (kind === "refused-entry") {
+    return {
+      title: "An ignore entry switches nothing off",
+      description: `It has ${written}, and an entry takes rule and at. ${LINE_GOES}`,
+      repairLabel: undefined,
     };
   }
   if (kind === "unknown-place") {
