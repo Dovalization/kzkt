@@ -4,7 +4,8 @@
 design can say, and to `docs/reference/GLOSSARY.md` for the name of each domain term.
 
 **How accurate is it?** No real system was available to measure against. Each error in this
-document is the difference from an exact formula or from an event simulation of our own (§9, §10).
+document is the difference from an exact formula or from an event simulation of our own. §9 and
+§10 describe the one in the repository. Where a figure comes from a second one, the text says so.
 The table of §10.2 gives the known error of each figure. §8 lists the known defects.
 
 Every choice below names its reason and where the evidence lives, so that a number on the board can
@@ -896,8 +897,9 @@ calm state, a caller that needs no burst check gets the calm solve alone, with t
 
 The ladder reads the state with the same function. Where the board shows a storm that breaks a node
 below the first calm break, the break is there. The solver calls 234 designs a retry storm. In 20 of
-them, the event simulation showed less than 1% failed requests and no storm that lasts. The edge case
-is a timeout close to the time that the target needs to empty its queue. Item 66 of §8.
+them, a second event simulation, which is not in the repository, showed less than 1% failed requests
+and no storm that lasts. The edge case is a timeout close to the time that the target needs to empty
+its queue. Item 66 of §8.
 
 **The cap classifies, and the message names a cause only where one exists** _(fixed)_. A
 70-node acyclic chain reached the cap and named a node at 17% as over-capacity, because the
@@ -1700,11 +1702,13 @@ probes and the prototypes are kept outside the repository.
     The headroom panel reads the storm solve, so it can show a worse state than the system holds.
     The direction is safe. Found on 2026-12-21, against the event simulation. Open.
 
-66. At the edge, the board shows a retry storm where the event simulation does not always fail — §4.
-    A small server runs at 95%, and its queue empties in about the time of the timeout of the call
-    into it. The board shows "Retry storm", and 100% of the requests fail. The solver calls 234
-    designs a retry storm. In 20 of them, the event simulation showed less than 1% failed requests
-    and no storm that lasts. The item, found on 2026-12-26, is open, and its direction is safe.
+66. At the edge, the board shows a retry storm where a simulation does not always fail — §4. A small
+    server runs at 95%, and its queue empties in about the time of the timeout of the call into it.
+    The board shows "Retry storm", and 100% of the requests fail. The solver calls 234 designs a
+    retry storm. In 20 of them, a second event simulation, which is not in the repository, showed
+    less than 1% failed requests and no storm that lasts. That simulation is written separately from
+    the one of §9, with its own code, and it can make a surge in the traffic. The item, found on
+    2026-12-26, is open, and its direction is safe.
 
 ---
 
