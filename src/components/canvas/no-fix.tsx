@@ -1,5 +1,6 @@
 import { getNodeDisplayName } from "kzkt/design/display-name";
-import { getEdge } from "kzkt/design/lookup";
+import { getEdge, getNode } from "kzkt/design/lookup";
+import { listDeclaredValues } from "kzkt/simulation/solver/by-request-class";
 
 import { type LinkedSubject, toLinkedSubject } from "@/board/subject-links";
 import { sharePercent } from "@/shared/lib/format";
@@ -27,6 +28,12 @@ interface NoFixNames {
   node: ReactNode;
   /** The edge or the node that the issue names, as a link. */
   subject: ReactNode;
+  /** The issue names the node, and not a call into it. */
+  isNodeSubject: boolean;
+  /** The rate limit that the design states for the node, where it is one figure. */
+  limit?: string;
+  /** A call into the node retries, so that a retry budget sends it fewer calls. */
+  isAnyCallRetried: boolean;
   /** What still fails with the size that clears the issue, and the node or the call where. */
   remaining?: { where: ReactNode; isTimeout: boolean; share: string; of: RemainingFailure["of"] };
 }
@@ -49,11 +56,19 @@ const NO_FIX_WORDS: Record<
   },
   fixedReplicas: {
     title: "You cannot add replicas",
-    write: ({ node, subject }) => (
-      <>
-        A provider runs {node}. Raise the timeout on {subject}.
-      </>
-    ),
+    write: ({ node, subject, isNodeSubject, limit, isAnyCallRetried }) =>
+      isNodeSubject ? (
+        <>
+          A provider runs {node}
+          {limit === undefined ? "" : `, and it takes at most ${limit} requests a second`}. Send it
+          fewer calls, for example with a cache{isAnyCallRetried ? " or a retry budget" : ""}, or
+          ask the provider for a higher limit.
+        </>
+      ) : (
+        <>
+          A provider runs {node}. Raise the timeout on {subject}.
+        </>
+      ),
   },
   timeoutTooShort: {
     title: NO_HELP,
@@ -120,9 +135,17 @@ export const describeNoFix = (
   const { title, write } = NO_FIX_WORDS[reason];
   const failure = remaining?.subject;
   const failureLink = failure && toLinkedSubject(failure.kind, failure.id);
+  const statedLimitRps = getNode(design, nodeId)?.rateLimitRps;
+  const callsIn = design.edges.filter((each) => each.to.nodeId === nodeId);
+  const [onlyCall] = callsIn.length === 1 ? callsIn : [];
   const names: NoFixNames = {
     node: toLink(node),
     subject: toLink(toLinkedSubject(subject.kind, subject.id)),
+    isNodeSubject: subject.kind === "node",
+    ...(typeof statedLimitRps === "number" && { limit: statedLimitRps.toLocaleString("en-US") }),
+    isAnyCallRetried: callsIn.some((call) =>
+      listDeclaredValues(call.retry).some((policy) => policy.attempts > 1),
+    ),
     ...(remaining &&
       failureLink && {
         remaining: {
@@ -140,8 +163,14 @@ export const describeNoFix = (
         ? edge?.id
         : undefined;
   const nodeToShow = failure?.kind === "node" ? failure.id : nodeId;
+  const isProviderNode = reason === "fixedReplicas" && subject.kind === "node";
+  const callAction =
+    isProviderNode && onlyCall
+      ? { label: "Show call", subject: toLinkedSubject("edge", onlyCall.id) }
+      : undefined;
   const action =
-    timeoutEdgeId === undefined
+    callAction ??
+    (timeoutEdgeId === undefined
       ? {
           label: `Show ${getNodeDisplayName(nodeToShow, design, components)}`,
           subject: toLinkedSubject("node", nodeToShow),
@@ -150,7 +179,7 @@ export const describeNoFix = (
           label: "Show timeout",
           subject: toLinkedSubject("edge", timeoutEdgeId),
           field: TIMEOUT_FIELD,
-        };
+        });
 
   return {
     title,
