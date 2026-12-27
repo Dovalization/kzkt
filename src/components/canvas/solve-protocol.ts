@@ -6,7 +6,8 @@ import { type RungSummary, solveRung } from "kzkt/simulation/traffic-sweep";
 
 import { components } from "./registry";
 
-import type { FixUnreachableReason, RemainingFailure } from "kzkt/design/fix";
+import type { FixUnreachableReason } from "kzkt/design/fix";
+import type { RemainingFailure } from "kzkt/design/fix-proof";
 import type { Command } from "kzkt/design/history";
 import type { ChangeRule } from "kzkt/registry/rule";
 import type { FindingSubject, SolveInput, SolveResult } from "kzkt/simulation/output";

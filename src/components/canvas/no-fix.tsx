@@ -9,7 +9,8 @@ import { SubjectLink } from "./subject-link";
 
 import type { FixResolution } from "./solve-protocol";
 import type { Design } from "kzkt/design/design";
-import type { FixUnreachableReason, RemainingFailure } from "kzkt/design/fix";
+import type { FixUnreachableReason } from "kzkt/design/fix";
+import type { RemainingFailure } from "kzkt/design/fix-proof";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { ReactNode } from "react";
 
