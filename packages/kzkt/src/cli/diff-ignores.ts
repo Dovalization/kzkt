@@ -22,9 +22,9 @@ const formatPlace = (
   nodeNames: ReadonlyMap<string, string>,
 ): string => {
   if (at === undefined) return "";
-  const nameOf = (nodeId: string) => nodeNames.get(nodeId) ?? nodeId;
+  const getName = (nodeId: string) => nodeNames.get(nodeId) ?? nodeId;
   const edge = design.edges.find(({ id }) => id === at);
-  const place = edge ? `${nameOf(edge.from.nodeId)} → ${nameOf(edge.to.nodeId)}` : nameOf(at);
+  const place = edge ? `${getName(edge.from.nodeId)} → ${getName(edge.to.nodeId)}` : getName(at);
   return `, at ${place}`;
 };
 
