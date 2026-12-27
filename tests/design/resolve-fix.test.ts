@@ -1455,6 +1455,28 @@ describe("a fix for a full thread pool", () => {
   });
 });
 
+describe("a fix for a store that every write fills", () => {
+  it("offers no size, so that the preview says to send fewer writes", () => {
+    const rule = ruleFor("datastore.writes-fill-every-replica");
+    const design: Design = {
+      title: "Writes on every copy",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "db", componentId: "sql-store", replicas: 4 },
+      ],
+      edges: [edge("client-db", "client", "db", { timeoutMs: 1000 })],
+    };
+    const { input, solution } = solveStore(design, 6000, 0.9);
+    const context = buildRuleContext(design, solution, COMPONENTS, input.workload, 1);
+    const [finding] = evaluateRules([rule], context);
+    if (!finding) throw new Error("fixture: expected the writes to fill each copy");
+
+    expect(() => resolveFixForFinding(rule, finding, design, COMPONENTS, solution, input)).toThrow(
+      expect.objectContaining({ reason: "beyondCapacity" }) as Error,
+    );
+  });
+});
+
 describe("the coverage this file claims", () => {
   /**
    * The guard on the guard, borrowed from `rule-corpus.test.ts` — which
