@@ -119,7 +119,7 @@ export const collectFindings = (rules: readonly Rule[], context: RuleContext): F
   collectSplitFindings(rules, context, []).findings;
 
 /** The part of a finding that `ignore` switches off, and the part that counts. */
-const splitFinding = (
+export const splitFinding = (
   finding: Finding,
   entries: readonly IgnoreEntry[],
 ): { counted: Finding | undefined; ignored: Finding | undefined } => {

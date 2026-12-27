@@ -4,10 +4,11 @@ import { parseDesignText } from "kzkt/design/format/text";
 import { findIntegrityProblems } from "kzkt/design/integrity";
 import { REGISTRY_VERSION } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
-import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
+import { collectSplitFindings, type SplitFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { solveWithRetryStorm } from "kzkt/simulation/solver";
 
 import { getNodeDisplayName } from "../design/display-name";
+import { resolveDesignIgnores } from "./design-ignores";
 
 import type { Design } from "kzkt/design/design";
 import type { DiscoveredDesign } from "kzkt/design/format/discover";
@@ -39,6 +40,8 @@ export interface CheckedProfile {
   /** The profile's id, or `undefined` for the workload as declared. */
   profile: string | undefined;
   findings: readonly Finding[];
+  /** What the design's `ignore` list switches off. Reported, and never blocking. */
+  ignored: readonly Finding[];
 }
 
 export type CheckResult =
@@ -50,6 +53,8 @@ export type CheckResult =
       /** What the report calls a node of this design. */
       getNodeName: (nodeId: string) => string;
       slips: readonly FileSlip[];
+      /** What to say about an entry of `ignore` that does nothing or names an old id. */
+      ignoreNotes: readonly string[];
     }
   /** The file is the problem: it did not parse, or it does not hold together. */
   | { kind: "rejected"; design: DiscoveredDesign; reason: string }
@@ -169,10 +174,11 @@ const getFindings = (
   design: Design,
   workload: WorkloadInput,
   { components, rules }: CheckOptions,
-): readonly Finding[] =>
-  collectFindings(
+): SplitFindings =>
+  collectSplitFindings(
     rules,
     buildRuleContext(design, solveAt(design, workload, components), components, workload),
+    resolveDesignIgnores(design.ignore).entries,
   );
 
 /** One design file, solved at the workload it declares, never at a profile. */
@@ -201,13 +207,13 @@ export function checkDesign(source: DesignSource, options: CheckOptions): CheckR
     const named = options.gateProfiles ?? [];
     const profiles =
       named.length === 0
-        ? [{ profile: undefined, findings: getFindings(read.design, read.workload, options) }]
+        ? [{ profile: undefined, ...getFindings(read.design, read.workload, options) }]
         : named.map((profileId): CheckedProfile => {
             const scoped = withProfile(read.workload, profileId);
             if (scoped === undefined) {
               throw new ConfiguredProfileMissing(profileId, design.designPath);
             }
-            return { profile: profileId, findings: getFindings(read.design, scoped, options) };
+            return { profile: profileId, ...getFindings(read.design, scoped, options) };
           });
 
     return {
@@ -217,6 +223,7 @@ export function checkDesign(source: DesignSource, options: CheckOptions): CheckR
       profiles,
       getNodeName: (nodeId) => getNodeDisplayName(nodeId, read.design, options.components),
       slips: read.slips,
+      ignoreNotes: resolveDesignIgnores(read.design.ignore).notes.map(({ text }) => text),
     };
   } catch (error) {
     if (error instanceof ConfiguredProfileMissing) throw error;

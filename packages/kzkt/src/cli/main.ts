@@ -328,6 +328,7 @@ const runCheck = (
     report.annotations.some(
       (each) =>
         blocking.has(each.severity) &&
+        !each.isIgnored &&
         !ignored.has(each.ruleId) &&
         !reportOnly.includes(each.ruleId),
     );

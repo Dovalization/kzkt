@@ -1,7 +1,7 @@
 import { describeSlip } from "kzkt/design/format/slips";
 import { formatPath } from "kzkt/design/format/text";
 
-import { SLIP_ISSUES, UNREADABLE_FILE } from "./file-issues";
+import { IGNORE_ENTRY_ISSUE, SLIP_ISSUES, UNREADABLE_FILE } from "./file-issues";
 import { type Paint, plain, SEVERITY_TONE, SEVERITY_WORD, wrap } from "./terminal";
 
 import type { CheckResult } from "./check";
@@ -35,6 +35,8 @@ export interface Annotation {
   profile: string | undefined;
   /** The names of the nodes that fail because of this issue, as one line. */
   alsoFailing?: string | undefined;
+  /** The design's own `ignore` list names it. It is reported, and it never blocks. */
+  isIgnored?: boolean;
 }
 
 export interface Report {
@@ -104,6 +106,38 @@ const buildSlipAnnotation = (
   profile: undefined,
 });
 
+/** An entry of `ignore` that does nothing or names an old id, at the key of the list. */
+const buildIgnoreNote = (
+  message: string,
+  file: string,
+  positions: PositionMap | undefined,
+): Annotation => ({
+  file,
+  line: positions?.get("ignore")?.line,
+  severity: IGNORE_ENTRY_ISSUE.severity,
+  ruleId: IGNORE_ENTRY_ISSUE.ruleId,
+  title: IGNORE_ENTRY_ISSUE.title,
+  message,
+  profile: undefined,
+});
+
+const IGNORED_MARK = "(ignored in the design)";
+
+/** The places that designs switch off, each counted once, also where two profiles find it. */
+const countIgnoredPlaces = (annotations: readonly Annotation[]): number =>
+  new Set(
+    annotations
+      .filter((each) => each.isIgnored)
+      .map(({ file, ruleId, line }) => JSON.stringify([file, ruleId, line])),
+  ).size;
+
+/** So that a switched-off problem leaves a trace in the last lines of a run. */
+const formatIgnoredCount = (annotations: readonly Annotation[]): string[] => {
+  const count = countIgnoredPlaces(annotations);
+  if (count === 0) return [];
+  return [`${count} place${count === 1 ? "" : "s"} ignored in the designs.`];
+};
+
 /**
  * What a finding from a rule new in this version says after its message, in every format — so a
  * green build that reports a warning explains itself.
@@ -129,7 +163,13 @@ const formatPlace = (annotation: Annotation): string =>
 const buildIssueGroups = (annotations: readonly Annotation[]): Annotation[][] => {
   const issues = new Map<string, Annotation[]>();
   annotations.forEach((each) => {
-    const key = JSON.stringify([each.file, each.ruleId, each.message, each.profile]);
+    const key = JSON.stringify([
+      each.file,
+      each.ruleId,
+      each.message,
+      each.profile,
+      each.isIgnored,
+    ]);
     const places = issues.get(key);
     if (places) places.push(each);
     else issues.set(key, [each]);
@@ -143,7 +183,8 @@ const formatHumanIssue = (report: Report, places: readonly Annotation[], paint: 
   if (annotation === undefined) return "";
   const severity = SEVERITY_WORD[annotation.severity].padEnd(5);
   const indent = " ".repeat(2 + severity.length + 2);
-  const heading = `${paint(annotation.title, "bold")} ${paint(`(${annotation.ruleId})`, "dim")}`;
+  const mark = annotation.isIgnored ? ` ${paint(IGNORED_MARK, "dim")}` : "";
+  const heading = `${paint(annotation.title, "bold")} ${paint(`(${annotation.ruleId})`, "dim")}${mark}`;
   const claim =
     annotation.message +
     formatReportOnlyNote(report, annotation.ruleId) +
@@ -168,10 +209,11 @@ export const formatHumanReport = (report: Report, paint: Paint = plain): string 
   ];
 
   const designsRead = `${report.designCount} design${report.designCount === 1 ? "" : "s"} read.`;
+  const issueCount = issues.filter(([first]) => !first?.isIgnored).length;
   const counted =
-    report.annotations.length === 0 && report.rejected.length === 0
+    issueCount === 0 && report.rejected.length === 0
       ? "Nothing to report."
-      : `${issues.length} issue${issues.length === 1 ? "" : "s"}` +
+      : `${issueCount} issue${issueCount === 1 ? "" : "s"}` +
         (report.rejected.length === 0
           ? ""
           : `, ${report.rejected.length} file${report.rejected.length === 1 ? "" : "s"} not checked`);
@@ -184,6 +226,7 @@ export const formatHumanReport = (report: Report, paint: Paint = plain): string 
     ...lines,
     ...(lines.length === 0 ? [] : [""]),
     `${designsRead} ${counted}`,
+    ...formatIgnoredCount(report.annotations),
     paint(stamp, "dim"),
     "",
   ].join("\n");
@@ -219,11 +262,15 @@ export const formatGithubReport = (report: Report): string =>
       ].join(",");
       const body =
         `${each.message}${formatAlsoFailing(each)} (${each.ruleId})` +
+        (each.isIgnored ? ` ${IGNORED_MARK}` : "") +
         formatReportOnlyNote(report, each.ruleId) +
         (each.profile === undefined ? "" : ` [profile: ${each.profile}]`);
-      return `::${GITHUB_LEVEL[each.severity]} ${where}::${toCommandData(body)}`;
+      // A notice, so that a pull request shows it and does not mark it as a problem.
+      const level = each.isIgnored ? GITHUB_LEVEL.info : GITHUB_LEVEL[each.severity];
+      return `::${level} ${where}::${toCommandData(body)}`;
     }),
     `kzkt: ${report.designCount} design${report.designCount === 1 ? "" : "s"} read.`,
+    ...formatIgnoredCount(report.annotations).map((line) => `kzkt: ${line}`),
     "",
   ].join("\n");
 
@@ -293,6 +340,8 @@ export const formatSarifReport = (report: Report): string => {
                 },
               },
             ],
+            // What GitHub code scanning reads as dismissed, with the file as its reason.
+            ...(each.isIgnored ? { suppressions: [{ kind: "inSource" }] } : {}),
           })),
         ],
       },
@@ -329,15 +378,19 @@ export const toReport = (
     // file level rather than guessing — FORMAT §8.4.
     const positions = outcome.migrated ? undefined : positionsFor(designPath);
     // The findings arrive errors first, and a note on the text of the file goes after them.
+    const toPlaces = (finding: Finding, profile: string | undefined) =>
+      annotations(finding, designPath, positions, profile, (nodeId) => outcome.getNodeName(nodeId));
     return [
       ...outcome.profiles.flatMap((each) =>
-        each.findings.flatMap((finding) =>
-          annotations(finding, designPath, positions, each.profile, (nodeId) =>
-            outcome.getNodeName(nodeId),
-          ),
-        ),
+        each.findings.flatMap((finding) => toPlaces(finding, each.profile)),
+      ),
+      ...outcome.profiles.flatMap((each) =>
+        each.ignored
+          .flatMap((finding) => toPlaces(finding, each.profile))
+          .map((place) => ({ ...place, isIgnored: true })),
       ),
       ...outcome.slips.map((slip) => buildSlipAnnotation(slip, designPath, positions)),
+      ...outcome.ignoreNotes.map((note) => buildIgnoreNote(note, designPath, positions)),
     ];
   }),
   rejected: outcomes.flatMap((outcome) =>

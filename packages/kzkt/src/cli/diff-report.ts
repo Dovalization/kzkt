@@ -169,14 +169,26 @@ const formatSection = (entry: DesignComparison): string | undefined => {
   const caveats =
     entry.kind === "moved" ? listCaveats(entry.changed) : listProfileCaveats(entry.changed);
   const sentences = caveats.map((caveat) => `The ${caveat}.`);
-  return [`#### ${toMarkdownText(entry.path)}`, ...blocks, ...sentences].join("\n\n");
+  const ignores = entry.ignores.map((line) => `- ${toMarkdownText(line)}`).join("\n");
+  return [
+    `#### ${toMarkdownText(entry.path)}`,
+    ...blocks,
+    ...(ignores === "" ? [] : [ignores]),
+    ...sentences,
+  ].join("\n\n");
 };
 
 /** A design with no table takes one line. */
-const formatListLine = (entry: DesignComparison): string =>
-  entry.kind === "moved"
-    ? `- ${toMarkdownText(entry.path)} — changed, and no figure or status moves${formatAsides(listCaveats(entry.changed))}`
-    : `- ${formatSentence(entry, plain, toMarkdownText)}`;
+const formatListLine = (entry: DesignComparison): string => {
+  const line =
+    entry.kind === "moved"
+      ? `- ${toMarkdownText(entry.path)} — changed, and no figure or status moves${formatAsides(listCaveats(entry.changed))}`
+      : `- ${formatSentence(entry, plain, toMarkdownText)}`;
+  return [line, ...listIgnoreLines(entry).map((each) => `  - ${toMarkdownText(each)}`)].join("\n");
+};
+
+const listIgnoreLines = (entry: DesignComparison): readonly string[] =>
+  entry.kind === "moved" || entry.kind === "quiet" ? entry.ignores : [];
 
 /** Whether anything here is worth a user's attention at all. */
 const isQuietResult = (result: DiffResult): boolean =>
@@ -199,11 +211,14 @@ export const formatDiff = (
   }
 
   if (format === "human") {
-    const sentences = [
-      ...result.designs.map((entry) => formatSentence(entry, paint, keepText)),
-      ...listSlipSentences(result, keepText),
+    const lines = [
+      ...result.designs.flatMap((entry) => [
+        wrap(formatSentence(entry, paint, keepText), "  ", "    "),
+        ...listIgnoreLines(entry).map((line) => wrap(line, "    ", "      ")),
+      ]),
+      ...listSlipSentences(result, keepText).map((sentence) => wrap(sentence, "  ", "    ")),
     ];
-    return `${sentences.map((sentence) => wrap(sentence, "  ", "    ")).join("\n")}\n`;
+    return `${lines.join("\n")}\n`;
   }
 
   // The tables come first, so that a line of the list does not read as part of a design above it.

@@ -35,4 +35,18 @@ export const SLIP_ISSUES: Record<FileSlip["kind"], IssueText> = {
   },
 };
 
-export const FILE_ISSUES: readonly IssueText[] = [UNREADABLE_FILE, ...Object.values(SLIP_ISSUES)];
+/** What the `ignore` list of a design says that does nothing, or says under an old id. */
+export const IGNORE_ENTRY_ISSUE: IssueText = {
+  ruleId: "file.ignore-entry",
+  isSwitchable: true,
+  severity: "info",
+  title: "An entry of ignore to correct",
+  meaning: "An entry names a rule by an old id, or it switches nothing off.",
+  howToFix: "Correct the entry as the message says, or remove it.",
+};
+
+export const FILE_ISSUES: readonly IssueText[] = [
+  UNREADABLE_FILE,
+  ...Object.values(SLIP_ISSUES),
+  IGNORE_ENTRY_ISSUE,
+];
