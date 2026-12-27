@@ -19,6 +19,7 @@ import { cn } from "@/shared/utils/cn";
 
 import { ArrangeControl } from "./arrange-control";
 import { BoardSettings } from "./board-settings";
+import { PALETTE_BUTTON_ATTRIBUTE } from "./component-palette";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { LiveFigure } from "./live-figure";
 import { components } from "./registry";
@@ -34,6 +35,8 @@ interface ToolbarButtonProps {
   shortcut: readonly string[];
   onClick: () => void;
   children: ReactNode;
+  /** A data attribute that names the button, for code that has to find it. */
+  attribute?: string;
 }
 
 /**
@@ -282,6 +285,7 @@ function PaletteControl() {
       label="Add a component"
       shortcut={[keys.primary, keys.shift, "P"]}
       onClick={openPalette}
+      attribute={PALETTE_BUTTON_ATTRIBUTE}
     >
       <Plus aria-hidden />
     </ToolbarButton>
@@ -311,7 +315,8 @@ function ZoomControl() {
   );
 }
 
-function ToolbarButton({ label, shortcut, onClick, children }: ToolbarButtonProps) {
+function ToolbarButton({ label, shortcut, onClick, children, attribute }: ToolbarButtonProps) {
+  const marker = attribute === undefined ? {} : { [attribute]: "" };
   return (
     <TooltipProvider>
       <Tooltip>
@@ -323,6 +328,7 @@ function ToolbarButton({ label, shortcut, onClick, children }: ToolbarButtonProp
               size="icon-sm"
               className="shrink-0"
               onClick={onClick}
+              {...marker}
             />
           }
         >

@@ -3460,6 +3460,10 @@ const zodBoundaryRules: Rule[] = [
   },
 ];
 
+/** The Base UI menu primitives, and the shadcn parts that wrapped them. */
+const MENU_PRIMITIVE_IMPORT =
+  /\bfrom\s+["'](@base-ui\/react\/(menu|menubar|select|context-menu)|@\/components\/ui\/(dropdown-menu|context-menu))["']/;
+
 const boundaryRules: Rule[] = [
   {
     id: "BD001",
@@ -3516,6 +3520,25 @@ const boundaryRules: Rule[] = [
     family: "BD",
     description: "Only the ladder calls the plain solve.",
     run: ({ sourceFiles }) => sourceFiles.flatMap(plainSolveImportFindings),
+  },
+  {
+    id: "BD006",
+    family: "BD",
+    description: "A menu is a ChooseMenu or an ActionMenu.",
+    run: ({ sourceFiles }) =>
+      sourceFiles
+        .filter(
+          (file) => file.path.startsWith("src/") && !file.path.startsWith("src/components/ui/"),
+        )
+        .flatMap((file) =>
+          lineFindings(
+            file,
+            "BD006",
+            "error",
+            (line) => MENU_PRIMITIVE_IMPORT.test(line),
+            "Choose with `ChooseMenu` and act with `ActionMenu` or `ActionContextMenu`, from `@/components/ui`. A menu built from the primitives is a third kind, and UI.md §8.13 has two.",
+          ),
+        ),
   },
   {
     id: "BD003",

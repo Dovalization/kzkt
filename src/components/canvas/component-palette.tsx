@@ -68,6 +68,9 @@ export interface ComponentPaletteProps {
 }
 import type { KeyboardEvent, ReactNode } from "react";
 
+/** Marks the toolbar button that opens the palette, which takes the focus back when it closes. */
+export const PALETTE_BUTTON_ATTRIBUTE = "data-palette-button";
+
 /**
  * The catalogue, over the middle of the board, on Cmd/Ctrl+Shift+P.
  *
@@ -148,8 +151,8 @@ export function ComponentPalette({ onPlace }: ComponentPaletteProps) {
   // The palette opens from the store and not from a trigger, so by default the focus goes back to
   // the last control that held it, which can be an info mark anywhere on the page.
   const findFocusAfterClose = (): HTMLElement | boolean => {
-    if (!wasChangingRef.current) return true;
-    return document.querySelector<HTMLElement>(`[${SELECTION_ACTIONS_ATTRIBUTE}]`) ?? true;
+    const opener = wasChangingRef.current ? SELECTION_ACTIONS_ATTRIBUTE : PALETTE_BUTTON_ATTRIBUTE;
+    return document.querySelector<HTMLElement>(`[${opener}]`) ?? true;
   };
 
   return (

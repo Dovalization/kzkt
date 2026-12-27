@@ -2,11 +2,12 @@ import { useEffect } from "react";
 
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { ComponentPalette } from "@/components/canvas/component-palette";
 import { useInteractionStore } from "@/components/canvas/interaction-provider";
+import { TrafficBar } from "@/components/canvas/traffic-bar";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { InteractionStore } from "@/board/store";
@@ -151,6 +152,31 @@ describe("the palette's title bar", () => {
 
     expect(tap.store?.getState().isPaletteOpen).toBe(false);
     expect(tap.store?.getState().gesture.kind).toBe("idle");
+  });
+});
+
+describe("closing the palette", () => {
+  it("gives the focus back to Add a component, wherever it was before", async () => {
+    const user = userEvent.setup();
+    render(
+      <CanvasProviders scene={clientScene}>
+        <CaptureInteraction />
+        <button type="button">Somewhere else</button>
+        <TrafficBar />
+        <ComponentPalette onPlace={() => undefined} />
+      </CanvasProviders>,
+    );
+    screen.getByRole("button", { name: "Somewhere else" }).focus();
+    act(() => {
+      tap.store?.getState().setPaletteOpen(true);
+    });
+    await screen.findByRole("dialog", { name: "Add a component" });
+
+    await user.keyboard("{Escape}");
+
+    await vi.waitFor(() => {
+      expect(screen.getByRole("button", { name: "Add a component" })).toHaveFocus();
+    });
   });
 });
 
