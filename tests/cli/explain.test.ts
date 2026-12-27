@@ -91,7 +91,7 @@ describe("kzkt explain", () => {
   it("says which field the app takes you to, where only you know the figure", () => {
     const { output } = explain("network.cross-zone-sync-call");
 
-    expect(output).toContain("The app takes you to this field: `networkMs`, on the edge.");
+    expect(output).toContain("The app takes you to this field: `networkMs`, on the call.");
     expect(output).not.toContain("The board offers a fix");
   });
 

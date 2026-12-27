@@ -159,7 +159,7 @@ const formatSettingNames = (changes: readonly SubjectChange[]): string => {
   return second === undefined ? first : `${first} and ${second.toLowerCase()}`;
 };
 
-/** One subject by its name, more of them by their count: "3 nodes", "2 connections". */
+/** One subject by its name, more of them by their count: "3 nodes", "2 calls". */
 const formatSubjects = (
   changes: readonly SubjectChange[],
   { design, workload }: Pick<SolveInput, "design" | "workload">,
@@ -174,14 +174,14 @@ const formatSubjects = (
     }
   }
   const nodeCount = changes.filter((change) => change.subject.kind === "node").length;
-  const edgeCount = changes.length - nodeCount;
+  const callCount = changes.length - nodeCount;
   return [
     ...(nodeCount > 0 ? [plural(nodeCount, "node", "nodes")] : []),
-    ...(edgeCount > 0 ? [plural(edgeCount, "edge", "edges")] : []),
+    ...(callCount > 0 ? [plural(callCount, "call", "calls")] : []),
   ].join(" and ");
 };
 
-/** The title of the toast after a fix: "Timeout added to 2 edges". */
+/** The title of the toast after a fix: "Timeout added to 2 calls". */
 export const describeApplied = (
   changes: readonly SubjectChange[],
   input: Pick<SolveInput, "design" | "workload">,
