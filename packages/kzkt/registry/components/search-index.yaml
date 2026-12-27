@@ -62,8 +62,9 @@ params:
     default: 0
     affects: [keySkew]
     help: >-
-      Fraction of query volume landing on the hottest shard beyond an even
-      split — a hot document ID or a hot facet value, not a hot write key.
+      The share of the queries that all goes to one shard. The rest spreads
+      evenly over all the shards. A hot document ID or a hot facet value does
+      this, not a hot write key.
 
   - key: replicaCapacityRps
     label: Capacity per replica
