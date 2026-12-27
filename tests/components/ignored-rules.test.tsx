@@ -1,6 +1,8 @@
 import "fake-indexeddb/auto";
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { useEffect } from "react";
+
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -20,9 +22,13 @@ import { readFileSync } from "node:fs";
 
 import { BottomPanel, BottomPanelProvider } from "@/components/canvas/bottom-panel";
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
+import { useInteractionStore } from "@/components/canvas/interaction-provider";
+import { StatusBadgeTooltip } from "@/components/canvas/status-badge-tooltip";
 import { initRepository, writeFile } from "@/workspace/storage/working-tree";
 
 import type { RepositoryHome } from "@/app/scenes";
+import type { InteractionStore } from "@/board/store";
+import type { ReactNode } from "react";
 
 /** A project switches rules off in `kzkt.config.yaml`, and the Issues panel respects it. */
 
@@ -39,7 +45,15 @@ const WITH_UNREAD_KEY = TEMPLATE.replace(
   "      nodeId: edge\n    mode: sync\n    retries: 3\n",
 );
 
-const openProject = async (text: string, config: string | undefined) => {
+const openProject = async (
+  text: string,
+  config: string | undefined,
+  shown: ReactNode = (
+    <BottomPanelProvider>
+      <BottomPanel />
+    </BottomPanelProvider>
+  ),
+) => {
   const home: RepositoryHome = {
     repositoryId: "local-ignored",
     workspaceId: (expect.getState().currentTestName ?? "unnamed").replace(/[^a-z0-9]+/gi, "-"),
@@ -61,13 +75,7 @@ const openProject = async (text: string, config: string | undefined) => {
       repository: home,
     },
   };
-  render(
-    <CanvasProviders scene={scene}>
-      <BottomPanelProvider>
-        <BottomPanel />
-      </BottomPanelProvider>
-    </CanvasProviders>,
-  );
+  render(<CanvasProviders scene={scene}>{shown}</CanvasProviders>);
 };
 
 const issueRow = () => screen.queryByRole("button", { name: TITLE });
@@ -158,5 +166,44 @@ describe("the fix of an ignored issue", () => {
     const ignored = await readPreview("ignore:\n  - call.without-timeout\n");
 
     expect(ignored).toBe(counted);
+  });
+});
+
+const held: { interaction?: InteractionStore } = {};
+function Probe() {
+  const interaction = useInteractionStore();
+  useEffect(() => {
+    held.interaction = interaction;
+  }, [interaction]);
+  return null;
+}
+
+describe("a node that fails because of an ignored cause", () => {
+  it("still names the cause in the panel of its mark, and says that it is ignored", async () => {
+    // A store with one replica that the traffic overloads: the shoppers fail because of it.
+    const busy = TEMPLATE.replace("rps: 400", "rps: 9000");
+    await openProject(
+      busy,
+      "ignore:\n  - capacity.at-limit\n  - scale.fixed-fleet-saturated\n",
+      <>
+        <Probe />
+        <StatusBadgeTooltip hostRef={{ current: null }} />
+      </>,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    act(() => {
+      held.interaction?.getState().setHovered({
+        kind: "badgeGroup",
+        nodeId: "client",
+        index: 0,
+        screen: { minX: 0, minY: 0, maxX: 10, maxY: 10 },
+      });
+    });
+
+    const causes = await screen.findAllByText(/^Issue:/);
+    expect(causes.map((cause) => cause.textContent)).toContain(
+      "Issue: Full, with no autoscaling (ignored)",
+    );
   });
 });
