@@ -499,10 +499,16 @@ const readUnreachableReason = (
   return timeoutRate > nodeErrorRate ? "timeoutTooShort" : "failsWithCapacity";
 };
 
+/** The fleet sizes up to `shards` at which each machine holds as many shards as the others. */
+const listEvenSizes = (shards: number): readonly number[] =>
+  Array.from({ length: shards }, (_, index) => index + 1).filter((size) => shards % size === 0);
+
 /**
  * The smallest capacity at which the node no longer has what the rule states, from the replicas
- * the node has now: `replicas` alone at the current `shards` first, because each machine past one
- * for each shard adds a share of a copy of the hottest shard. Only if that never clears, which a
+ * the node has now: `replicas` alone at the current `shards` first, at sizes where each machine
+ * holds as many shards as the others: a size that divides the shards, then whole copies of every
+ * shard. A machine past that holds fewer shards, and the design cannot say which: the solve spreads
+ * it over all of them, where on a cold shard it adds nothing. Only if that never clears, which a
  * write charge that grows with each copy can cause, `replicas = shards = N` jointly.
  *
  * Each candidate is a solve of the whole design. A formula for one node cannot see that a retry,
@@ -575,8 +581,14 @@ const findClearingCapacity = (context: FixContext, kind: CapacityFixKind): Capac
   };
 
   const currentReplicas = Math.max(1, node.replicas);
-  const alone = findSmallestClearing(currentReplicas, (replicas) => tryAt(replicas, shards));
-  if ("size" in alone) return { replicas: alone.size };
+  const evenSizes = listEvenSizes(shards);
+  const getSizeAt = (index: number): number =>
+    evenSizes[index - 1] ?? shards * (index - evenSizes.length + 1);
+  const atOrAbove = evenSizes.findIndex((size) => size >= currentReplicas);
+  const firstIndex =
+    atOrAbove >= 0 ? atOrAbove + 1 : evenSizes.length + Math.ceil(currentReplicas / shards) - 1;
+  const alone = findSmallestClearing(firstIndex, (index) => tryAt(getSizeAt(index), shards));
+  if ("size" in alone) return { replicas: getSizeAt(alone.size) };
 
   if (shards > 1 && shardParamKey !== undefined) {
     const from = Math.max(shards + 1, currentReplicas);
