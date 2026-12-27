@@ -1,5 +1,6 @@
 import { applyCommand } from "kzkt/design/commands";
 import { FixUnreachable, resolveFixForFinding } from "kzkt/design/fix";
+import { findMessageLoss } from "kzkt/design/fix-proof";
 import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import {
   buildComponentRegistry,
@@ -523,7 +524,7 @@ describe("a fix that sets a count proves itself", () => {
     });
   });
 
-  it("counts the messages that a queue loses, where more replicas move the failure there", () => {
+  it("keeps a fix that clears the requests and delivers more messages, and names where more are lost", () => {
     const scenario = buildScenarioRegistry().get("timeline.fan-out");
     if (!scenario) throw new Error("the corpus should carry `timeline.fan-out`");
     const design = buildScenarioStarterDesign(scenario);
@@ -539,14 +540,23 @@ describe("a fix that sets a count proves itself", () => {
     const finding = collectFindings(RULES, context).find((each) => each.ruleId === FIXED_FLEET);
     if (!finding) throw new Error(`fixture: expected ${FIXED_FLEET} to fire`);
 
-    expect(() =>
-      resolveFixForFinding(ruleFor(FIXED_FLEET), finding, design, COMPONENTS, solution, input),
-    ).toThrow(
-      expect.objectContaining({
-        reason: "stillFails",
-        remaining: expect.objectContaining({ of: "messages" }),
-      }) as Error,
+    const { command, after } = resolveFixForFinding(
+      ruleFor(FIXED_FLEET),
+      finding,
+      design,
+      COMPONENTS,
+      solution,
+      input,
     );
+    const { design: candidate } = applyCommand(design, command);
+
+    // 28.8% of the requests fail before and 0.1% after. 16.7% of the messages are lost before
+    // and 26.3% after, of more messages: 57k delivered a second before and 71k after.
+    expect(after.system.errorRate).toBeLessThan(0.01);
+    const loss = findMessageLoss({ design, solution }, { design: candidate, solution: after });
+    expect(loss?.nodeId).toBe("delivery");
+    expect(loss?.beforeShare).toBeCloseTo(0.167, 2);
+    expect(loss?.share).toBeCloseTo(0.263, 2);
   });
 
   it("names the call that times out where that is where the requests fail", () => {

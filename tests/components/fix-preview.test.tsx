@@ -183,11 +183,13 @@ describe("the message of a fix", () => {
     sizedNodeIds: new Set(),
     movedLimits: [],
     largeSizes: [],
+    messageLoss: undefined,
   };
   const kindOf = (changed: Partial<FixEffects>) =>
     findFixMessage({ ...effects, ...changed }, { kind: "none" })?.kind;
   const limit = { nodeId: "db", refusedShare: 0.2 };
   const large = { nodeId: "api", times: 12, cause: "traffic" as const };
+  const loss = { nodeId: "workers", beforeShare: 0.17, share: 0.26 };
 
   it("is nothing where the fix does what a person expects", () => {
     expect(kindOf({})).toBeUndefined();
@@ -204,6 +206,9 @@ describe("the message of a fix", () => {
 
     expect(kindOf(all)).toBe("servesLess");
     expect(kindOf({ ...all, resultingSystem: system(1000) })).toBe("movesLimit");
+    expect(
+      kindOf({ ...all, resultingSystem: system(1000), movedLimits: [], messageLoss: loss }),
+    ).toBe("losesMessages");
     expect(kindOf({ remainingIssue: all.remainingIssue, largeSizes: [large] })).toBe("keepsIssue");
     expect(kindOf({ largeSizes: [large] })).toBe("makesLarge");
   });

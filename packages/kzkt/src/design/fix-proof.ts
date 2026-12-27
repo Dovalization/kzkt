@@ -22,19 +22,79 @@ export const isSameFigure = (left: number | undefined, right: number | undefined
   right !== undefined &&
   Math.abs(left - right) <= SAME_FIGURE * Math.max(Math.abs(left), Math.abs(right));
 
-/** The share of the requests that fail, and of the messages that the calls nobody awaits lose. */
+interface MessageFlow {
+  sentRps: number;
+  lostRps: number;
+  /** The node that the async call with the most lost messages sends to. */
+  mostLostAtNodeId: string | undefined;
+}
+
+/** The messages that the async calls send, where the caller does not wait, and those they lose. */
+const getMessageFlow = (design: Design, solution: SolveResult): MessageFlow => {
+  const calls = design.edges.flatMap((edge) => {
+    const state = solution.edges[edge.id];
+    return !isAwaited(edge) && state
+      ? [
+          {
+            nodeId: edge.to.nodeId,
+            sentRps: state.baseRps,
+            lostRps: state.baseRps * state.errorRate,
+          },
+        ]
+      : [];
+  });
+  const [mostLost] = [...calls].sort((left, right) => right.lostRps - left.lostRps);
+  return {
+    sentRps: calls.reduce((total, call) => total + call.sentRps, 0),
+    lostRps: calls.reduce((total, call) => total + call.lostRps, 0),
+    mostLostAtNodeId: mostLost && mostLost.lostRps > 0 ? mostLost.nodeId : undefined,
+  };
+};
+
+const getDeliveredRps = ({ sentRps, lostRps }: MessageFlow): number => sentRps - lostRps;
+
+const getLostShare = ({ sentRps, lostRps }: MessageFlow): number =>
+  sentRps > 0 ? lostRps / sentRps : 0;
+
+/** The share of the requests that fail, and of the messages that the async calls lose. */
 const getFailedShares = (
   design: Design,
   solution: SolveResult,
-): Record<RemainingFailure["of"], number> => {
-  const unawaited = design.edges.flatMap((edge) => {
-    const state = solution.edges[edge.id];
-    return !isAwaited(edge) && state ? [state] : [];
-  });
-  const sentRps = unawaited.reduce((total, state) => total + state.baseRps, 0);
-  const lostRps = unawaited.reduce((total, state) => total + state.baseRps * state.errorRate, 0);
-  return { requests: solution.system.errorRate, messages: sentRps > 0 ? lostRps / sentRps : 0 };
+): Record<RemainingFailure["of"], number> => ({
+  requests: solution.system.errorRate,
+  messages: getLostShare(getMessageFlow(design, solution)),
+});
+
+/** Where a change loses a larger share of the messages: the node, and the share before and after. */
+export interface MessageLoss {
+  nodeId: string;
+  beforeShare: number;
+  share: number;
+}
+
+export const findMessageLoss = (
+  before: { design: Design; solution: SolveResult },
+  after: { design: Design; solution: SolveResult },
+): MessageLoss | undefined => {
+  const flow = getMessageFlow(after.design, after.solution);
+  const share = getLostShare(flow);
+  const beforeShare = getLostShare(getMessageFlow(before.design, before.solution));
+  const isLargerLoss =
+    share >= FAILING_ERROR_SHARE && share > beforeShare && !isSameFigure(share, beforeShare);
+  return flow.mostLostAtNodeId !== undefined && isLargerLoss
+    ? { nodeId: flow.mostLostAtNodeId, beforeShare, share }
+    : undefined;
 };
+
+/** Whether a share falls under 1% or to half or less: the line where the fix sized what failed. */
+const isHalvedOrUnderLine = (beforeShare: number, afterShare: number): boolean =>
+  afterShare < FAILING_ERROR_SHARE || afterShare <= beforeShare / 2;
+
+/** Whether a share falls under 1% or does not rise: the line where the fix sized something else. */
+const isNotRaisedOrUnderLine = (beforeShare: number, afterShare: number): boolean =>
+  afterShare < FAILING_ERROR_SHARE ||
+  afterShare <= beforeShare ||
+  isSameFigure(afterShare, beforeShare);
 
 const getWorstShare = (shares: Record<RemainingFailure["of"], number>): number =>
   Math.max(shares.requests, shares.messages);
@@ -68,8 +128,10 @@ const isRefusing = (solution: SolveResult, nodeId: string): boolean => {
  * that it sizes refused 1% or more itself, or a call that it names timed out as often, it has to
  * halve the share that fails or take it under 1%. Elsewhere it must not raise it.
  *
- * One fix that does neither stays: where a node that had room is full after it, and clearly fewer
- * fail. That node has no issue until this fix is applied, and then it has its own.
+ * Two fixes that do neither stay. One fills a node that had room, and clearly fewer fail: that
+ * node has no issue until this fix is applied, and then it has its own. The other takes the
+ * requests past the line and delivers no fewer messages each second, where a larger share of them
+ * is lost: the limit moves to what takes the messages.
  */
 export const findRemainingFailure = (
   finding: Pick<Finding, "subjects">,
@@ -81,8 +143,6 @@ export const findRemainingFailure = (
   const afterShares = getFailedShares(after.design, after.solution);
   const beforeShare = getWorstShare(beforeShares);
   const afterShare = getWorstShare(afterShares);
-  if (afterShare < FAILING_ERROR_SHARE) return undefined;
-
   const sizedNodeIds = commands.flatMap((each) => (each.op === "setReplicas" ? [each.nodeId] : []));
   const wasPartOfFailure =
     sizedNodeIds.some(
@@ -94,10 +154,16 @@ export const findRemainingFailure = (
         subject.kind === "edge" &&
         (before.solution.edges[subject.id]?.timeoutRate ?? 0) >= FAILING_ERROR_SHARE,
     );
-  const isFewer = wasPartOfFailure
-    ? afterShare <= beforeShare / 2
-    : afterShare <= beforeShare || isSameFigure(afterShare, beforeShare);
-  if (isFewer) return undefined;
+  const isFewerFailing = wasPartOfFailure ? isHalvedOrUnderLine : isNotRaisedOrUnderLine;
+  if (isFewerFailing(beforeShare, afterShare)) return undefined;
+
+  const deliveredBeforeRps = getDeliveredRps(getMessageFlow(before.design, before.solution));
+  const deliveredAfterRps = getDeliveredRps(getMessageFlow(after.design, after.solution));
+  const isMovedToMessages =
+    isFewerFailing(beforeShares.requests, afterShares.requests) &&
+    (deliveredAfterRps >= deliveredBeforeRps ||
+      isSameFigure(deliveredAfterRps, deliveredBeforeRps));
+  if (isMovedToMessages) return undefined;
 
   const [subject] = finding.subjects;
   if (subject === undefined) return undefined;
