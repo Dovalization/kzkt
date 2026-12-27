@@ -1,3 +1,4 @@
+import { readConfigIgnores } from "kzkt/cli/config";
 import { resolveIgnoredRules } from "kzkt/cli/ignored-rules";
 import { RULES } from "kzkt/registry/loader";
 import { RENAMED_RULE_IDS, RETIRED_RULE_IDS } from "kzkt/registry/renamed-rule-ids";
@@ -153,5 +154,34 @@ describe("an ignore list from an earlier version", () => {
 
   it("finds each rule of this build in the list of ids", () => {
     expect([...ruleIds].filter((id) => !EVERY_RULE_ID.includes(id))).toEqual([]);
+  });
+});
+
+describe("readConfigIgnores", () => {
+  it("gives the rules and the notices of a file that it can take", () => {
+    const reading = readConfigIgnores("ignore:\n  - service.blocked-not-busy\n");
+
+    expect(reading).toEqual({
+      kind: "read",
+      ruleIds: new Set(["service.thread-pool-full"]),
+      notices: [
+        "`service.blocked-not-busy` is now `service.thread-pool-full`. Change the name in the file.",
+      ],
+    });
+  });
+
+  it.each([
+    ["an id that no rule has", "ignore:\n  - retry.stormy\n", "which no rule declares"],
+    ["an issue that stays on", "ignore:\n  - solve.oscillates\n", "cannot be switched off"],
+    ["a key that nothing reads", "ignored: []\n", "which this build does not read"],
+    ["a value of the wrong kind", "ignore: retry.storm\n", "`ignore`: "],
+    ["text that is not YAML", "ignore:\n  - a\n b: [\n", "kzkt.config.yaml: "],
+  ])("refuses %s, in one line", (_what, text, words) => {
+    const reading = readConfigIgnores(text);
+
+    expect(reading.kind).toBe("refused");
+    if (reading.kind !== "refused") return;
+    expect(reading.reason).toContain(words);
+    expect(reading.reason).not.toContain("\n");
   });
 });

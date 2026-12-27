@@ -7,6 +7,8 @@ import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
 
 import { useAttempts } from "./attempt-provider";
+import { useRepositoryBinding } from "./design-provider";
+import { type IgnoreList, NO_IGNORE_LIST, readIgnoreList } from "./read-ignore-list";
 import { components, rules } from "./registry";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
 import { useRefusingWithoutCaches } from "./use-refusing-without-caches";
@@ -40,6 +42,13 @@ const FindingsContext = createContext<Finding[] | null>(null);
  */
 const WithheldContext = createContext(false);
 
+/** The issues that the project switches off. They are in no count and on no mark. */
+export interface IgnoredIssues extends IgnoreList {
+  findings: readonly Finding[];
+}
+
+const IgnoredContext = createContext<IgnoredIssues>({ ...NO_IGNORE_LIST, findings: [] });
+
 interface FindingsProviderProps {
   children: ReactNode;
 }
@@ -69,7 +78,10 @@ export function FindingsProvider({ children }: FindingsProviderProps) {
   // Asked for the solved input, so the figures are on screen before this second question goes out.
   const refusingWithoutCaches = useRefusingWithoutCaches(input, !isWithheld);
 
-  const findings = useMemo(
+  const configText = useRepositoryBinding()?.snapshot.configText;
+  const ignoreList = useMemo(() => readIgnoreList(configText), [configText]);
+
+  const allFindings = useMemo(
     () =>
       isWithheld
         ? []
@@ -87,9 +99,23 @@ export function FindingsProvider({ children }: FindingsProviderProps) {
     [design, solution, workload, input.trafficFactor, refusingWithoutCaches, isWithheld],
   );
 
+  /*
+   * Split after the rules ran, as the command line does: a sharper rule that is switched off still
+   * takes the place of the general one, so that the board and the gate list the same issues.
+   */
+  const { findings, ignored } = useMemo(() => {
+    const isIgnored = ({ ruleId }: Finding) => ignoreList.ruleIds.has(ruleId);
+    return {
+      findings: allFindings.filter((finding) => !isIgnored(finding)),
+      ignored: { ...ignoreList, findings: allFindings.filter(isIgnored) },
+    };
+  }, [allFindings, ignoreList]);
+
   return (
     <WithheldContext value={isWithheld}>
-      <FindingsContext value={findings}>{children}</FindingsContext>
+      <IgnoredContext value={ignored}>
+        <FindingsContext value={findings}>{children}</FindingsContext>
+      </IgnoredContext>
     </WithheldContext>
   );
 }
@@ -99,6 +125,8 @@ export function useFindings(): Finding[] {
   if (!findings) throw new Error("useFindings must be called inside <FindingsProvider>");
   return findings;
 }
+
+export const useIgnoredIssues = (): IgnoredIssues => useContext(IgnoredContext);
 
 /** Whether an empty findings list means "withheld" rather than "nothing fired". */
 export const useFindingsWithheld = (): boolean => useContext(WithheldContext);

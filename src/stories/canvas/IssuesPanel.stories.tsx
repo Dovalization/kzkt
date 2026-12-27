@@ -1,8 +1,16 @@
 import { expect, screen, waitFor, within } from "storybook/test";
 
 import { IssuesPanel } from "@/components/canvas/issues-panel";
+import { writeFile } from "@/workspace/storage/working-tree";
 
-import { AFTER_THE_SOLVE, canvasHarness, designScene, scenarioScene } from "./harness";
+import { seededRepository } from "../as-cloned";
+import {
+  AFTER_THE_SOLVE,
+  canvasHarness,
+  designScene,
+  repositoryDesignScene,
+  scenarioScene,
+} from "./harness";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
@@ -197,5 +205,57 @@ export const AskingForAFigure: Story = {
       name: /^set network time for sync call across a trust zone/i,
     });
     await expect(ask).toBeInTheDocument();
+  },
+};
+
+/** A clone whose project has a `kzkt.config.yaml` with this text. */
+const withConfig = (workspaceId: string, config: string) => async () => {
+  await seededRepository(workspaceId)();
+  const scene = repositoryDesignScene(workspaceId);
+  if (scene.name !== "design" || !scene.design.repository) return {};
+  await writeFile(workspaceId, scene.design.repository.repositoryId, "kzkt.config.yaml", config);
+  return {};
+};
+
+const inProject = (workspaceId: string) =>
+  canvasHarness({ scene: repositoryDesignScene(workspaceId), trafficFactor: 4 });
+
+const SWITCHED_OFF = "ignore:\n  - retry.without-timeout\n";
+
+/**
+ * The project switches a rule off: its issue is in no count, and waits in a closed group at the end.
+ */
+export const RuleSwitchedOff: Story = {
+  decorators: [inProject("story-issues-ignored")],
+  loaders: [withConfig("story-issues-ignored", SWITCHED_OFF)],
+  play: async ({ canvas }) => {
+    const group = await canvas.findByRole("button", { name: /^ignored \(1\)/i }, AFTER_THE_SOLVE);
+    await expect(group).toHaveAttribute("aria-expanded", "false");
+    await expect(canvas.queryByText("Retries with no timeout")).toBeNull();
+  },
+};
+
+/** The group, open: the issue as it was, and the file that switches it off. */
+export const RuleSwitchedOffOpen: Story = {
+  decorators: [inProject("story-issues-ignored-open")],
+  loaders: [withConfig("story-issues-ignored-open", SWITCHED_OFF)],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole("button", { name: /^ignored \(1\)/i }, AFTER_THE_SOLVE),
+    );
+    await expect(await canvas.findByText("Retries with no timeout")).toBeVisible();
+    await expect(canvas.getByText(/switches these off/i)).toBeVisible();
+  },
+};
+
+/** A file that the board cannot take switches off nothing, and the last line says why. */
+export const ConfigWithAnError: Story = {
+  decorators: [inProject("story-issues-config-error")],
+  loaders: [withConfig("story-issues-config-error", "ignored:\n  - retry.without-timeout\n")],
+  play: async ({ canvas }) => {
+    await expect(
+      await canvas.findByText(/no rule is switched off on the board/i, {}, AFTER_THE_SOLVE),
+    ).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: /^ignored/i })).toBeNull();
   },
 };

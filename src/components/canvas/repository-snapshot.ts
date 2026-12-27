@@ -22,6 +22,8 @@ export interface LocalRepositorySnapshot {
   otherChanges: FileChange[];
   /** The file of this design, where it has changes that are not committed. */
   uncommittedText: string | undefined;
+  /** The text of `kzkt.config.yaml` at the root of the working copy, where there is one. */
+  configText: string | undefined;
   /** Every branch this repository has. */
   branches: string[];
   /**
@@ -160,6 +162,7 @@ export const initialSnapshot = (
   changes: [],
   otherChanges: [],
   uncommittedText: undefined,
+  configText: undefined,
   designOn: [],
   droppedOnRebase: 0,
   commitsAhead: 0,

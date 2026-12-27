@@ -19,7 +19,7 @@ import { BADGE_LEVEL_COLOUR, type Tone } from "@/shared/lib/colours";
 import { capitaliseLabel, formatUtilisation } from "@/shared/lib/format";
 
 import { findFocusForSelection } from "./find-selection-actions";
-import { useFindings } from "./findings-provider";
+import { useFindings, useIgnoredIssues } from "./findings-provider";
 import { FixAction, getFixLabel } from "./fix-action";
 import { MarkTooltip } from "./hover-panel";
 import { toNodeCauseWords } from "./inspector/cause-line";
@@ -98,6 +98,7 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
   const solution = useSolution();
   const { design, workload } = useSolveInput();
   const findings = useFindings();
+  const ignored = useIgnoredIssues();
 
   if (hovered?.kind !== "badgeGroup") return null;
 
@@ -136,7 +137,10 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
       shedAbove,
       mainErrorSource: errorSources.main,
     }),
-    causeIssues: findings.filter((each) => each.alsoFailing?.includes(hovered.nodeId)),
+    // A switched-off cause too: the status word stays, and this says why.
+    causeIssues: [...findings, ...ignored.findings].filter((each) =>
+      each.alsoFailing?.includes(hovered.nodeId),
+    ),
     errorSources,
     shedAbove,
     hasCeiling,
@@ -282,6 +286,7 @@ const describeBadge = (badge: StatusBadge, context: BadgeContext): ReactNode => 
 function CauseIssues({ issues }: CauseIssuesProps) {
   const interaction = useInteractionStore();
   const show = useShowFinding();
+  const { ruleIds: ignoredRuleIds } = useIgnoredIssues();
 
   return issues.map((issue) => {
     const handlePress = () => {
@@ -298,6 +303,7 @@ function CauseIssues({ issues }: CauseIssuesProps) {
         >
           {issue.title}
         </button>
+        {ignoredRuleIds.has(issue.ruleId) && " (ignored)"}
       </p>
     );
   });
