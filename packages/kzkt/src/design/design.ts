@@ -251,6 +251,10 @@ export const EdgeRoute = z.object({
 });
 export type EdgeRoute = z.infer<typeof EdgeRoute>;
 
+/** A rule that the team of a design switches off: at one node or edge, or with no `at` anywhere. */
+export const IgnoreEntry = z.object({ rule: z.string(), at: z.string().optional() });
+export type IgnoreEntry = z.infer<typeof IgnoreEntry>;
+
 export const Design = SchemaFileBase.omit({ id: true, schema: true }).extend({
   /** Free-form, for attribution. */
   meta: z
@@ -263,6 +267,8 @@ export const Design = SchemaFileBase.omit({ id: true, schema: true }).extend({
     })
     .optional(),
   title: z.string(),
+  /** Absent means none. Kept as `normalizeIgnores` gives it. No figure reads it. */
+  ignore: z.array(IgnoreEntry).optional(),
   nodes: z.array(NodeInstance),
   edges: z.array(Edge),
   groups: z.array(Group).optional(),

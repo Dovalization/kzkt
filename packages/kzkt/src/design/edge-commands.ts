@@ -8,6 +8,7 @@ import {
 } from "./command-result";
 import { type Design, Edge, type EdgePatch, type EdgeRoute } from "./design";
 import { buildDirtySet, buildEdgeDirtySet } from "./dirty-set";
+import { dropIgnoresAt, withIgnores } from "./ignore";
 import { buildProvenanceClearingPatch, withoutEntries } from "./provenance";
 
 import type { Command } from "./history";
@@ -51,20 +52,26 @@ export const removeEdge = (design: Design, command: CommandWithOp<"removeEdge">)
     edge,
     index: design.edges.findIndex((candidate) => candidate.id === command.edgeId),
   };
+  const ignore = dropIgnoresAt(design.ignore ?? [], new Set([command.edgeId]));
+  const isIgnoreDropped = ignore.length < (design.ignore?.length ?? 0);
+  const restoring: Command[] = [
+    ...(route ? [{ op: "setEdgeRoute", edgeId: command.edgeId, route } as const] : []),
+    ...(isIgnoreDropped ? [{ op: "setIgnores", ignore: design.ignore ?? [] } as const] : []),
+  ];
 
   return {
     design: withoutRoutes(
-      { ...design, edges: design.edges.filter((candidate) => candidate.id !== command.edgeId) },
+      withIgnores(
+        { ...design, edges: design.edges.filter((candidate) => candidate.id !== command.edgeId) },
+        ignore,
+      ),
       new Set([command.edgeId]),
     ),
     dirty: buildEdgeDirtySet(edge),
-    inverse: route
-      ? {
-          op: "batch",
-          label: `restored ${command.edgeId}`,
-          commands: [restored, { op: "setEdgeRoute", edgeId: command.edgeId, route }],
-        }
-      : restored,
+    inverse:
+      restoring.length === 0
+        ? restored
+        : { op: "batch", label: `restored ${command.edgeId}`, commands: [restored, ...restoring] },
   };
 };
 

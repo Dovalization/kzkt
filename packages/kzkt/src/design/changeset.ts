@@ -4,6 +4,7 @@ import {
   formatEdgeDisplayName,
   type RequestClassTitle,
 } from "./display-name";
+import { normalizeIgnores, toIgnoreKey } from "./ignore";
 import { getEdge, getGroup, getNode } from "./lookup";
 
 import type { Design, EdgePatch } from "./design";
@@ -336,6 +337,32 @@ export const toChangeset = (
     ...groups,
     ...title,
     ...description,
+    ...buildIgnoreEdit(diff, onto, afterDesign),
+  ];
+};
+
+/**
+ * One edit for the whole list: what this side added goes onto theirs, and what it took out goes
+ * from it. An entry at a node or an edge that neither side still has goes too.
+ */
+const buildIgnoreEdit = (diff: DesignDiff, onto: Design, after: Design): LabelledCommand[] => {
+  if (diff.ignoresAdded.length === 0 && diff.ignoresRemoved.length === 0) return [];
+
+  const removed = new Set(diff.ignoresRemoved.map(toIgnoreKey));
+  const goneIds = new Set([...diff.nodesRemoved, ...diff.edgesRemoved]);
+  const places = new Set(
+    [onto, after].flatMap(({ nodes, edges }) => [...nodes, ...edges].map(({ id }) => id)),
+  );
+  const kept = (onto.ignore ?? []).filter((entry) => !removed.has(toIgnoreKey(entry)));
+  const merged = [...kept, ...diff.ignoresAdded].filter(
+    ({ at }) => at === undefined || (places.has(at) && !goneIds.has(at)),
+  );
+
+  return [
+    {
+      command: { op: "setIgnores" as const, ignore: normalizeIgnores(merged) },
+      label: "changed what is ignored",
+    },
   ];
 };
 
@@ -357,6 +384,9 @@ const buildTouchedKeys = (diff: DesignDiff): Set<string> =>
   new Set([
     ...(diff.titleChanged === undefined ? [] : ["title"]),
     ...(diff.descriptionChanged === undefined ? [] : ["description"]),
+    ...[...diff.ignoresAdded, ...diff.ignoresRemoved].map(
+      (entry) => `ignore:${toIgnoreKey(entry)}`,
+    ),
     ...diff.nodesAdded.map((id) => `node:${id}`),
     ...diff.nodesRemoved.map((id) => `node:${id}`),
     ...diff.componentsChanged.map(({ nodeId }) => `componentId:${nodeId}`),
@@ -407,7 +437,9 @@ const reachesRemoved = (
     (getGroup(design, groupId)?.childIds ?? []).some((child) => removed.has(child)),
   );
 
-  return hasEdgeReaching || hasGroupReaching;
+  const hasIgnoreReaching = diff.ignoresAdded.some(({ at }) => at !== undefined && removed.has(at));
+
+  return hasEdgeReaching || hasGroupReaching || hasIgnoreReaching;
 };
 
 export const isDisjoint = (base: Design, mine: Design, theirs: Design): boolean => {

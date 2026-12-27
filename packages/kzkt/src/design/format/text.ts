@@ -5,7 +5,7 @@ import { DesignDocument } from "./document";
 import { FormatError } from "./errors";
 import { DESIGN_SCHEMA, migrateToLatest } from "./migrate";
 import { buildPositionsIn } from "./positions";
-import { findUnknownEntries, findUnreadKeys } from "./slips";
+import { findUnknownEntries, findUnknownPlaces, findUnreadKeys } from "./slips";
 
 import type { VersionedSchema } from "./migrate";
 import type { PositionMap } from "./positions";
@@ -212,7 +212,14 @@ export const parseVersionedText = <T>(
 export const parseDesignText = (text: string): ParsedDocument<DesignDocument> => {
   const parsed = parseVersionedText(DesignDocument, DESIGN_SCHEMA, text);
   assertNoSecretKeys(parsed.document.nodes);
-  return { ...parsed, slips: [...parsed.slips, ...findUnknownEntries(parsed.document)] };
+  return {
+    ...parsed,
+    slips: [
+      ...parsed.slips,
+      ...findUnknownEntries(parsed.document),
+      ...findUnknownPlaces(parsed.document),
+    ],
+  };
 };
 
 /** A design file read for a person, who needs the reason when it does not parse. */

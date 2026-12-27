@@ -25,11 +25,11 @@ export interface VersionedSchema {
   migrations: Readonly<Record<number, Migration>>;
 }
 
-/** `kzkt/design@1` is the first version of its line, so the chain has no step yet (FORMAT §8.3). */
+/** `@2` adds `ignore`, so its step moves nothing (FORMAT §8.2). */
 export const DESIGN_SCHEMA: VersionedSchema = {
   kind: "design",
-  latestSchemaVersion: 1,
-  migrations: {},
+  latestSchemaVersion: 2,
+  migrations: { 1: (document) => document },
 };
 
 export const buildSchemaLine = (kind: SchemaKind, version: number): string =>

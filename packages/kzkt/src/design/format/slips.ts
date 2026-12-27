@@ -6,7 +6,7 @@ import { z } from "zod";
  * the design does not have. The file is valid, so a slip is named and refuses nothing (FORMAT §4.6).
  */
 export interface FileSlip {
-  kind: "unread-key" | "unknown-entry";
+  kind: "unread-key" | "unknown-entry" | "unknown-place";
   /** Where it is, key by key. An id can have a dot in it, so one string cannot say it. */
   keyPath: readonly string[];
   /** The key, or the id of the node, as it is in the file. */
@@ -87,6 +87,11 @@ const findUnreadKeysIn = (
   keyPath: readonly string[],
 ): FileSlip[] => {
   const shape = withoutWrappers(schema);
+  if (shape instanceof z.ZodArray && Array.isArray(value)) {
+    return value.flatMap((each, index) =>
+      findUnreadKeysIn(shape.element, each, [...keyPath, index.toString()]),
+    );
+  }
   if (!isRecord(value)) return [];
 
   if (shape instanceof z.ZodUnion) {
@@ -150,6 +155,30 @@ export const findUnknownEntries = ({ nodes, workload }: WithEntries): FileSlip[]
       };
     });
 
+interface WithPlaces {
+  nodes: Readonly<Record<string, unknown>>;
+  edges: Readonly<Record<string, unknown>>;
+  ignore?: readonly (string | { rule: string; at?: string | undefined })[] | undefined;
+}
+
+/** Each entry of `ignore` that names a node or an edge which the design does not have. */
+export const findUnknownPlaces = ({ nodes, edges, ignore = [] }: WithPlaces): FileSlip[] =>
+  ignore.flatMap((entry, index): FileSlip[] => {
+    if (typeof entry === "string" || entry.at === undefined) return [];
+    const { at } = entry;
+    if (Object.hasOwn(nodes, at) || Object.hasOwn(edges, at)) return [];
+    return [
+      {
+        kind: "unknown-place",
+        keyPath: ["ignore", index.toString(), "at"],
+        written: at,
+        value: at,
+        nearestName: undefined,
+        isRepairable: false,
+      },
+    ];
+  });
+
 /** What each kind of slip is, for Issues, the command line and `kzkt explain`. */
 export const SLIP_TEXTS: Record<
   FileSlip["kind"],
@@ -165,14 +194,21 @@ export const SLIP_TEXTS: Record<
     meaning: "A request class enters at a node that the design does not have.",
     howToFix: "Choose a node of the design where the request class enters, or remove the class.",
   },
+  "unknown-place": {
+    title: "An ignored place that is not in the design",
+    meaning: "An entry of ignore names a node or an edge that the design does not have.",
+    howToFix: "Name a node or an edge of the design in the entry, or remove the entry.",
+  },
 };
 
 /** One slip in a sentence or two, for the command line and for the app. */
 export const describeSlip = ({ kind, written, nearestName }: FileSlip): string => {
-  const problem =
-    kind === "unread-key"
-      ? `\`${written}\` has no effect.`
-      : `This request class enters at \`${written}\`, which is not in the design.`;
+  const PROBLEMS: Record<FileSlip["kind"], string> = {
+    "unread-key": `\`${written}\` has no effect.`,
+    "unknown-entry": `This request class enters at \`${written}\`, which is not in the design.`,
+    "unknown-place": `\`ignore\` names \`${written}\`, which is not in the design.`,
+  };
+  const problem = PROBLEMS[kind];
   return nearestName === undefined ? problem : `${problem} Did you mean \`${nearestName}\`?`;
 };
 

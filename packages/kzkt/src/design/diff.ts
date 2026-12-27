@@ -1,4 +1,5 @@
 import { toCanonicalJson } from "./canonical-form";
+import { toIgnoreKey } from "./ignore";
 
 import type {
   AutoscalePolicy,
@@ -6,6 +7,7 @@ import type {
   Edge,
   EdgePatch,
   Group,
+  IgnoreEntry,
   NodeInstance,
   ObservedFigures,
 } from "./design";
@@ -135,6 +137,9 @@ export interface DesignDiff {
   titleChanged: { before: string; after: string } | undefined;
   /** Absent reads as "" here, which is what `setDescription` takes to remove it. */
   descriptionChanged: { before: string; after: string } | undefined;
+  /** The switched-off rules that the change adds and takes out. */
+  ignoresAdded: IgnoreEntry[];
+  ignoresRemoved: IgnoreEntry[];
   nodesAdded: string[];
   nodesRemoved: string[];
   componentsChanged: { nodeId: string; before: string; after: string }[];
@@ -193,6 +198,12 @@ export interface DesignDiff {
   groupsRemoved: string[];
   groupsChanged: string[];
 }
+
+/** The entries of a design that the other one does not have. */
+const listIgnoresBeyond = (design: Design, other: Design): IgnoreEntry[] => {
+  const otherKeys = new Set((other.ignore ?? []).map(toIgnoreKey));
+  return (design.ignore ?? []).filter((entry) => !otherKeys.has(toIgnoreKey(entry)));
+};
 
 const findDescriptionChange = (before: Design, after: Design): DesignDiff["descriptionChanged"] => {
   const pair = { before: before.meta?.description ?? "", after: after.meta?.description ?? "" };
@@ -253,6 +264,8 @@ export function diffDesigns(before: Design, after: Design): DesignDiff {
     titleChanged:
       before.title === after.title ? undefined : { before: before.title, after: after.title },
     descriptionChanged: findDescriptionChange(before, after),
+    ignoresAdded: listIgnoresBeyond(after, before),
+    ignoresRemoved: listIgnoresBeyond(before, after),
 
     nodesAdded: findAddedIds(beforeNodes, afterNodes),
     nodesRemoved: findRemovedIds(beforeNodes, afterNodes),
@@ -353,6 +366,8 @@ export function diffDesigns(before: Design, after: Design): DesignDiff {
 export const isEmptyDiff = (diff: DesignDiff): boolean =>
   diff.titleChanged === undefined &&
   diff.descriptionChanged === undefined &&
+  diff.ignoresAdded.length === 0 &&
+  diff.ignoresRemoved.length === 0 &&
   diff.nodesAdded.length === 0 &&
   diff.nodesRemoved.length === 0 &&
   diff.componentsChanged.length === 0 &&

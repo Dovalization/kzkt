@@ -27,6 +27,12 @@ export const SLIP_ISSUES: Record<FileSlip["kind"], IssueText> = {
     severity: "info",
     ...SLIP_TEXTS["unknown-entry"],
   },
+  "unknown-place": {
+    ruleId: "file.unknown-place",
+    isSwitchable: true,
+    severity: "info",
+    ...SLIP_TEXTS["unknown-place"],
+  },
 };
 
 export const FILE_ISSUES: readonly IssueText[] = [UNREADABLE_FILE, ...Object.values(SLIP_ISSUES)];

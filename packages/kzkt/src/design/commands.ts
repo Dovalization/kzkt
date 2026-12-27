@@ -16,6 +16,7 @@ import {
   unsetEdgeRoute,
   withoutRoutes,
 } from "./edge-commands";
+import { dropIgnoresAt, withIgnores } from "./ignore";
 import { getGroup } from "./lookup";
 import { withoutFieldProvenance, withProvenanceRestore } from "./provenance";
 
@@ -113,6 +114,10 @@ const removeNode = (design: Design, command: CommandWithOp<"removeNode">): Comma
       : {}),
   };
 
+  const removedIds = new Set([command.nodeId, ...orphanedIds]);
+  const ignore = dropIgnoresAt(design.ignore ?? [], removedIds);
+  const isIgnoreDropped = ignore.length < (design.ignore?.length ?? 0);
+
   const layout = design.layout?.[command.nodeId];
   const nodeIndex = design.nodes.findIndex((candidate) => candidate.id === command.nodeId);
   const restore: Command[] = [
@@ -127,10 +132,16 @@ const removeNode = (design: Design, command: CommandWithOp<"removeNode">): Comma
       return route ? [{ op: "setEdgeRoute", edgeId: edge.id, route }] : [];
     }),
     ...evicted.map((group): Command => ({ op: "setGroup", group })),
+    ...(isIgnoreDropped
+      ? ([{ op: "setIgnores", ignore: design.ignore ?? [] }] satisfies Command[])
+      : []),
   ];
 
   return {
-    design: withoutLayoutHint(withoutRoutes(withoutNode, orphanedIds), command.nodeId),
+    design: withoutLayoutHint(
+      withoutRoutes(withIgnores(withoutNode, ignore), orphanedIds),
+      command.nodeId,
+    ),
     inverse: { op: "batch", label: `restored ${command.nodeId}`, commands: restore },
     dirty: buildDirtySet({
       // The nodes at the far end of each cascaded edge repaint too — their
@@ -637,6 +648,13 @@ const setTitle = (design: Design, command: CommandWithOp<"setTitle">): CommandRe
   };
 };
 
+/** No node draws the list, so nothing is dirty: the issues are read from the design again. */
+const setIgnores = (design: Design, command: CommandWithOp<"setIgnores">): CommandResult => ({
+  design: withIgnores(design, command.ignore),
+  dirty: buildEmptyDirtySet(),
+  inverse: { op: "setIgnores", ignore: design.ignore ?? [] },
+});
+
 /**
  * Trimmed, and a blank description takes the key out, and `meta` with it when nothing else is
  * in it: a design says what a person wrote, and no more. No node draws it.
@@ -818,6 +836,8 @@ export function applyCommand(design: Design, command: Command): CommandResult {
       return setTitle(design, command);
     case "setDescription":
       return setDescription(design, command);
+    case "setIgnores":
+      return setIgnores(design, command);
     // All-or-nothing for free, from purity: a command that throws halfway
     // leaves the caller holding the design it passed in.
     case "batch":

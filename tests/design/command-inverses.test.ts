@@ -106,6 +106,16 @@ describe("every command's inverse round-trips", () => {
     { op: "setDescription", description: "" },
   );
 
+  itRoundTrips("setIgnores", design(), {
+    op: "setIgnores",
+    ignore: [{ rule: "call.without-timeout", at: "nope" }, { rule: "cache.is-the-store" }],
+  });
+  itRoundTrips(
+    "setIgnores that takes the list out",
+    { ...design(), ignore: [{ rule: "cache.is-the-store" }] },
+    { op: "setIgnores", ignore: [] },
+  );
+
   // The inverse restores the OLD title, so a rename that only changes case or
   // whitespace still has to come back exactly -- `toStrictEqual` on the whole
   // design is what catches a trim leaking into the value being restored.
@@ -677,6 +687,7 @@ describe("coverage", () => {
       reverseEdge: true,
       setTitle: true,
       setDescription: true,
+      setIgnores: true,
       batch: true,
     };
 
