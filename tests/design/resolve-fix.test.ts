@@ -1455,6 +1455,91 @@ describe("a fix for a full thread pool", () => {
   });
 });
 
+describe("a fix for messages that a full target loses", () => {
+  /** The issue of `rule` on one call, and its fix, at `rps` reads a second. */
+  const fixCallOf = (rule: ChangeRule, design: Design, edgeId: string, rps: number) => {
+    const workload: WorkloadInput = {
+      rps,
+      requestClasses: [
+        {
+          id: "all",
+          label: "Requests",
+          entryNodeId: "client",
+          kind: "read",
+          traffic: { share: 1 },
+        },
+      ],
+    };
+    const input: SolveInput = { design, workload, registryVersion: "test", trafficFactor: 1 };
+    const solution = solve(input, { components: COMPONENTS });
+    const context = buildRuleContext(design, solution, COMPONENTS, workload, 1);
+    const finding = evaluateRules([rule], context).find((each) => each.subjects[0]?.id === edgeId);
+    if (!finding) throw new Error(`fixture: expected \`${rule.id}\` on "${edgeId}"`);
+    return {
+      solution,
+      ...resolveFixForFinding(rule, finding, design, COMPONENTS, solution, input),
+    };
+  };
+
+  it("adds replicas to the consumer of a queue, until it loses no messages", () => {
+    const design: Design = {
+      title: "A worker behind a queue",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 2 },
+        { id: "jobs", componentId: "queue", replicas: 2 },
+        { id: "worker", componentId: "worker", replicas: 2 },
+      ],
+      edges: [
+        edge("client-api", "client", "api", { timeoutMs: 2000 }),
+        edge("api-jobs", "api", "jobs", { mode: "async" }),
+        edge("jobs-worker", "jobs", "worker", { mode: "async" }),
+      ],
+    };
+
+    // The worker loses 52.5% of the messages before, and none with 5 replicas.
+    const { command, after } = fixCallOf(
+      ruleFor("queue.consumer-cannot-keep-up"),
+      design,
+      "jobs-worker",
+      2000,
+    );
+
+    expect(command).toMatchObject({ op: "setReplicas", nodeId: "worker", replicas: 5 });
+    expect(after.edges["jobs-worker"]?.errorRate).toBeLessThan(0.01);
+  });
+
+  it("adds replicas to the target of an async call, where the requests fail for another reason", () => {
+    const design: Design = {
+      title: "An audit call beside a full store",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 8 },
+        { id: "db", componentId: "sql-store", replicas: 1 },
+        { id: "audit", componentId: "app-server", replicas: 1 },
+      ],
+      edges: [
+        edge("client-api", "client", "api", { timeoutMs: 5000 }),
+        edge("api-db", "api", "db", { timeoutMs: 2000 }),
+        edge("api-audit", "api", "audit", { mode: "async" }),
+      ],
+    };
+
+    const { command, solution, after } = fixCallOf(
+      ruleFor("async.silent-loss"),
+      design,
+      "api-audit",
+      6000,
+    );
+
+    expect(command).toMatchObject({ op: "setReplicas", nodeId: "audit" });
+    expect(after.edges["api-audit"]?.errorRate).toBeLessThan(0.01);
+    // The store still refuses as many requests: that is an issue of its own.
+    expect(after.system.errorRate).toBeGreaterThan(0.01);
+    expect(after.system.errorRate).toBeCloseTo(solution.system.errorRate, 3);
+  });
+});
+
 describe("a fix for a store that every write fills", () => {
   it("offers no size, so that the preview says to send fewer writes", () => {
     const rule = ruleFor("datastore.writes-fill-every-replica");

@@ -467,15 +467,15 @@ const planRetryBudget = (
   return undefined;
 };
 
-/** The node that a capacity search sizes: the subject itself, or the target of the subject edge. */
+/**
+ * The node that a capacity search sizes: the subject itself, or the target of the subject edge. A
+ * search that reads only the node sizes the target of an edge, as `to.replicas` names it.
+ */
 const requireSizedNode = (context: FixContext, kind: CapacityFixKind): NodeInstance => {
-  const { rule, subject, design } = context;
-  if (CAPACITY_SEARCHES[kind].subjectKind === "edge")
+  const { subject, design } = context;
+  if (CAPACITY_SEARCHES[kind].subjectKind === "edge" || subject.kind === "edge")
     return requireEdgeSubject(context, kind).toNode;
 
-  if (subject.kind !== "node") {
-    throw new Error(`resolveFix: "${rule.id}"'s ${kind} value source needs a node subject`);
-  }
   const node = getNode(design, subject.id);
   if (!node) {
     throw new Error(`resolveFix: node "${subject.id}" named by the issue is not in this design`);

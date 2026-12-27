@@ -128,10 +128,11 @@ const isRefusing = (solution: SolveResult, nodeId: string): boolean => {
  * itself, or queues because it waits on a node that did, or a call that it names timed out as often, it has to
  * halve the share that fails or take it under 1%. Elsewhere it must not raise it.
  *
- * Two fixes that do neither stay. One fills a node that had room, and clearly fewer fail: that
- * node has no issue until this fix is applied, and then it has its own. The other takes the
- * requests past the line and delivers no fewer messages each second, where a larger share of them
- * is lost: the limit moves to what takes the messages.
+ * Three fixes that do neither stay. One fills a node that had room, and clearly fewer fail: that
+ * node has no issue until this fix is applied, and then it has its own. One takes the requests
+ * past the line and delivers no fewer messages each second, where a larger share of them is lost:
+ * the limit moves to what takes the messages. One takes the lost messages past the line and fails
+ * no more requests: those requests fail for another reason, which has an issue of its own.
  */
 export const findRemainingFailure = (
   finding: Pick<Finding, "subjects">,
@@ -169,6 +170,12 @@ export const findRemainingFailure = (
     (deliveredAfterRps >= deliveredBeforeRps ||
       isSameFigure(deliveredAfterRps, deliveredBeforeRps));
   if (isMovedToMessages) return undefined;
+
+  const isMessageLossCleared =
+    beforeShares.messages >= FAILING_ERROR_SHARE &&
+    isFewerFailing(beforeShares.messages, afterShares.messages) &&
+    isNotRaisedOrUnderLine(beforeShares.requests, afterShares.requests);
+  if (isMessageLossCleared) return undefined;
 
   const [subject] = finding.subjects;
   if (subject === undefined) return undefined;
