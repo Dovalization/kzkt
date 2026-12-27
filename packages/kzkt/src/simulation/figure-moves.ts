@@ -75,8 +75,18 @@ export interface FigureMove {
   tone: FigureTone;
 }
 
+/** The share of the messages that the async calls lose, before a change and after it. */
+export interface LostMessageShares {
+  before: number;
+  after: number;
+}
+
 /** The figures that move at the precision that they print with. The others are not listed. */
-export const listFigureMoves = (before: System, after: System): readonly FigureMove[] => {
+export const listFigureMoves = (
+  before: System,
+  after: System,
+  lostMessages?: LostMessageShares,
+): readonly FigureMove[] => {
   const from = readHeadline(before);
   const to = readHeadline(after);
   // A gain that the compact form does not show is none. A drop is always shown, because it is a warning.
@@ -97,6 +107,17 @@ export const listFigureMoves = (before: System, after: System): readonly FigureM
       after: formatErrorRate(to.errorRate),
       tone: to.errorRate < from.errorRate ? "better" : "worse",
     },
+    ...(lostMessages === undefined
+      ? []
+      : [
+          {
+            label: "Messages not delivered",
+            before: formatErrorRate(lostMessages.before),
+            after: formatErrorRate(lostMessages.after),
+            tone:
+              lostMessages.after < lostMessages.before ? ("better" as const) : ("worse" as const),
+          },
+        ]),
     {
       label: "Served",
       before: `${servedBefore} rps`,

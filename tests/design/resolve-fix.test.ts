@@ -14,6 +14,7 @@ import type { Design, Edge } from "kzkt/design/design";
 import type { Command } from "kzkt/design/history";
 import type { ChangeRule, Rule } from "kzkt/registry/rule";
 import type { Finding, SolveInput, SolveResult } from "kzkt/simulation/output";
+import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /**
  * Tier 1a, Phase 12 step 1 — `resolveFix` against the four rules whose
@@ -1356,6 +1357,238 @@ describe("resolveFixForFinding", () => {
         buildRuleContext(repaired, resolved.solution, COMPONENTS, resolved.input.workload),
       ),
     ).toEqual([]);
+  });
+});
+
+describe("a fix for a full thread pool", () => {
+  const rule = ruleFor("service.thread-pool-full");
+
+  /** The issue on one node, and its fix, at `rps` reads a second. */
+  const fixPoolOf = (design: Design, nodeId: string, rps: number, trafficFactor = 1) => {
+    const workload: WorkloadInput = {
+      rps,
+      requestClasses: [
+        {
+          id: "all",
+          label: "Requests",
+          entryNodeId: "client",
+          kind: "read",
+          traffic: { share: 1 },
+        },
+      ],
+    };
+    const input: SolveInput = { design, workload, registryVersion: "test", trafficFactor };
+    const solution = solve(input, { components: COMPONENTS });
+    const context = buildRuleContext(design, solution, COMPONENTS, workload, trafficFactor);
+    const finding = evaluateRules([rule], context).find((each) => each.subjects[0]?.id === nodeId);
+    if (!finding) throw new Error(`fixture: expected the pool of "${nodeId}" to be full`);
+    return () => resolveFixForFinding(rule, finding, design, COMPONENTS, solution, input);
+  };
+
+  const chain = (nodes: Design["nodes"], edges: Edge[]): Design => ({
+    title: "Threads that wait",
+    nodes: [{ id: "client", componentId: "client", replicas: 1 }, ...nodes],
+    edges,
+  });
+
+  it("adds replicas where the threads wait on a provider that is slow and not full", () => {
+    const design = chain(
+      [
+        { id: "api", componentId: "app-server", replicas: 2 },
+        { id: "pay", componentId: "external-api", replicas: 1 },
+      ],
+      [
+        edge("client-api", "client", "api", { timeoutMs: 5000 }),
+        edge("api-pay", "api", "pay", { timeoutMs: 3000 }),
+      ],
+    );
+
+    // 36.4% of the requests fail before, and 0.1% with 4 replicas.
+    const { command, after } = fixPoolOf(design, "api", 1500)();
+
+    expect(command).toMatchObject({ op: "setReplicas", nodeId: "api", replicas: 4 });
+    expect(after.system.errorRate).toBeLessThan(0.01);
+  });
+
+  it("names the full node that the threads wait on, where replicas here leave as many failing", () => {
+    const design = chain(
+      [
+        { id: "web", componentId: "app-server", replicas: 4 },
+        { id: "pricing", componentId: "app-server", replicas: 1 },
+      ],
+      [
+        edge("client-web", "client", "web", { timeoutMs: 5000 }),
+        edge("web-pricing", "web", "pricing"),
+      ],
+    );
+
+    expect(fixPoolOf(design, "web", 4000)).toThrow(
+      expect.objectContaining({
+        reason: "stillFails",
+        remaining: expect.objectContaining({ subject: { kind: "node", id: "pricing" } }),
+      }) as Error,
+    );
+  });
+
+  it("names the full store that the threads wait on, where replicas here change no failure", () => {
+    const design = chain(
+      [
+        { id: "lb", componentId: "load-balancer", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 4 },
+        { id: "db", componentId: "sql-store", replicas: 2 },
+      ],
+      [
+        edge("client-lb", "client", "lb", { timeoutMs: 2000 }),
+        edge("lb-api", "lb", "api", { timeoutMs: 1500 }),
+        edge("api-db", "api", "db", { timeoutMs: 1000 }),
+      ],
+    );
+
+    // 10 replicas of the api leave 10.1% failing at the store, as 4 do. The api refuses 0.15%
+    // itself, so the fix must halve the failures: its threads queue because they wait on the store.
+    expect(fixPoolOf(design, "api", 500, 16)).toThrow(
+      expect.objectContaining({
+        reason: "stillFails",
+        remaining: expect.objectContaining({ subject: { kind: "node", id: "db" } }),
+      }) as Error,
+    );
+  });
+});
+
+describe("a fix for a node with no replicas", () => {
+  it("gives it the replicas that serve its requests", () => {
+    const rule = ruleFor("capacity.no-replicas");
+    const design: Design = {
+      title: "No replicas",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 0 },
+      ],
+      edges: [edge("client-api", "client", "api", { timeoutMs: 2000 })],
+    };
+    const { input, solution } = solveStore(design, 300, 0);
+    const context = buildRuleContext(design, solution, COMPONENTS, input.workload, 1);
+    const [finding] = evaluateRules([rule], context);
+    if (!finding) throw new Error("fixture: expected a node with no replicas");
+
+    const { command, after } = resolveFixForFinding(
+      rule,
+      finding,
+      design,
+      COMPONENTS,
+      solution,
+      input,
+    );
+
+    expect(command).toMatchObject({ op: "setReplicas", nodeId: "api", replicas: 1 });
+    expect(after.system.errorRate).toBeLessThan(0.01);
+  });
+});
+
+describe("a fix for messages that a full target loses", () => {
+  /** The issue of `rule` on one call, and its fix, at `rps` reads a second. */
+  const fixCallOf = (rule: ChangeRule, design: Design, edgeId: string, rps: number) => {
+    const workload: WorkloadInput = {
+      rps,
+      requestClasses: [
+        {
+          id: "all",
+          label: "Requests",
+          entryNodeId: "client",
+          kind: "read",
+          traffic: { share: 1 },
+        },
+      ],
+    };
+    const input: SolveInput = { design, workload, registryVersion: "test", trafficFactor: 1 };
+    const solution = solve(input, { components: COMPONENTS });
+    const context = buildRuleContext(design, solution, COMPONENTS, workload, 1);
+    const finding = evaluateRules([rule], context).find((each) => each.subjects[0]?.id === edgeId);
+    if (!finding) throw new Error(`fixture: expected \`${rule.id}\` on "${edgeId}"`);
+    return {
+      solution,
+      ...resolveFixForFinding(rule, finding, design, COMPONENTS, solution, input),
+    };
+  };
+
+  it("adds replicas to the consumer of a queue, until it loses no messages", () => {
+    const design: Design = {
+      title: "A worker behind a queue",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 2 },
+        { id: "jobs", componentId: "queue", replicas: 2 },
+        { id: "worker", componentId: "worker", replicas: 2 },
+      ],
+      edges: [
+        edge("client-api", "client", "api", { timeoutMs: 2000 }),
+        edge("api-jobs", "api", "jobs", { mode: "async" }),
+        edge("jobs-worker", "jobs", "worker", { mode: "async" }),
+      ],
+    };
+
+    // The worker loses 52.5% of the messages before, and none with 5 replicas.
+    const { command, after } = fixCallOf(
+      ruleFor("queue.consumer-cannot-keep-up"),
+      design,
+      "jobs-worker",
+      2000,
+    );
+
+    expect(command).toMatchObject({ op: "setReplicas", nodeId: "worker", replicas: 5 });
+    expect(after.edges["jobs-worker"]?.errorRate).toBeLessThan(0.01);
+  });
+
+  it("adds replicas to the target of an async call, where the requests fail for another reason", () => {
+    const design: Design = {
+      title: "An audit call beside a full store",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 8 },
+        { id: "db", componentId: "sql-store", replicas: 1 },
+        { id: "audit", componentId: "app-server", replicas: 1 },
+      ],
+      edges: [
+        edge("client-api", "client", "api", { timeoutMs: 5000 }),
+        edge("api-db", "api", "db", { timeoutMs: 2000 }),
+        edge("api-audit", "api", "audit", { mode: "async" }),
+      ],
+    };
+
+    const { command, solution, after } = fixCallOf(
+      ruleFor("async.silent-loss"),
+      design,
+      "api-audit",
+      6000,
+    );
+
+    expect(command).toMatchObject({ op: "setReplicas", nodeId: "audit" });
+    expect(after.edges["api-audit"]?.errorRate).toBeLessThan(0.01);
+    // The store still refuses as many requests: that is an issue of its own.
+    expect(after.system.errorRate).toBeGreaterThan(0.01);
+    expect(after.system.errorRate).toBeCloseTo(solution.system.errorRate, 3);
+  });
+});
+
+describe("a fix for a store that every write fills", () => {
+  it("offers no size, so that the preview says to send fewer writes", () => {
+    const rule = ruleFor("datastore.writes-fill-every-replica");
+    const design: Design = {
+      title: "Writes on every copy",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "db", componentId: "sql-store", replicas: 4 },
+      ],
+      edges: [edge("client-db", "client", "db", { timeoutMs: 1000 })],
+    };
+    const { input, solution } = solveStore(design, 6000, 0.9);
+    const context = buildRuleContext(design, solution, COMPONENTS, input.workload, 1);
+    const [finding] = evaluateRules([rule], context);
+    if (!finding) throw new Error("fixture: expected the writes to fill each copy");
+
+    expect(() => resolveFixForFinding(rule, finding, design, COMPONENTS, solution, input)).toThrow(
+      expect.objectContaining({ reason: "beyondCapacity" }) as Error,
+    );
   });
 });
 

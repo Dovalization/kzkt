@@ -1,5 +1,5 @@
 import { getEdge } from "kzkt/design/lookup";
-import { formatErrorRateOf } from "kzkt/simulation/figure-format";
+import { formatErrorRate, formatErrorRateOf } from "kzkt/simulation/figure-format";
 import { servesLess } from "kzkt/simulation/figure-moves";
 import { TriangleExclamationPoint, X } from "lucide-react";
 
@@ -15,7 +15,8 @@ import type { LargeSize } from "@/simulation/large-sizes";
 import type { MovedLimit } from "@/simulation/moved-limits";
 import type { Design } from "kzkt/design/design";
 import type { MessageLoss } from "kzkt/design/fix-proof";
-import type { Finding, SolveResult } from "kzkt/simulation/output";
+import type { LostMessageShares } from "kzkt/simulation/figure-moves";
+import type { Finding, FindingSubject, SolveResult } from "kzkt/simulation/output";
 import type { FindingsComparison } from "kzkt/simulation/rules/findings-pipeline";
 import type { ReactNode } from "react";
 
@@ -41,6 +42,15 @@ export interface FixEffects {
   largeSizes: readonly LargeSize[];
   /** Where the fix loses a larger share of the messages, though it delivers no fewer. */
   messageLoss: MessageLoss | undefined;
+  /** The share of the messages that the async calls lose, now and with the fix. */
+  lostMessages?: LostMessageShares;
+  /** Where requests still fail with the fix, as often as now, so that no figure shows them. */
+  unmovedFailure?: UnmovedFailure;
+}
+
+export interface UnmovedFailure {
+  share: number;
+  subject: FindingSubject;
 }
 
 type FixMessage =
@@ -50,6 +60,7 @@ type FixMessage =
   | { kind: "losesMessages"; loss: MessageLoss }
   | { kind: "keepsIssue"; issue: Finding }
   | { kind: "makesLarge"; size: LargeSize }
+  | { kind: "failsElsewhere"; failure: UnmovedFailure }
   | { kind: "addsIssues" };
 
 type MessageTone = "warning" | "destructive";
@@ -61,6 +72,7 @@ const MESSAGE_TONE: Record<FixMessage["kind"], MessageTone> = {
   losesMessages: "warning",
   keepsIssue: "warning",
   makesLarge: "warning",
+  failsElsewhere: "warning",
   addsIssues: "warning",
 };
 
@@ -93,12 +105,18 @@ export const findFixMessage = (
   if (effects.messageLoss) return { kind: "losesMessages", loss: effects.messageLoss };
   if (effects.remainingIssue) return { kind: "keepsIssue", issue: effects.remainingIssue };
   if (largeSize) return { kind: "makesLarge", size: largeSize };
+  if (effects.unmovedFailure) return { kind: "failsElsewhere", failure: effects.unmovedFailure };
   return effects.findings.appeared.length > 0 ? { kind: "addsIssues" } : undefined;
 };
 
-/** How the button that applies the fix reads beside the message. A new issue alone is no doubt. */
+const NO_DOUBT_KINDS = new Set<FixMessage["kind"]>(["addsIssues", "failsElsewhere"]);
+
+/**
+ * How the button that applies the fix reads beside the message. A new issue alone is no doubt, and
+ * nor are requests that fail as often with the fix as without it.
+ */
 export const readApplyTone = (message: FixMessage | undefined): MessageTone | "none" =>
-  message === undefined || message.kind === "addsIssues" ? "none" : MESSAGE_TONE[message.kind];
+  message === undefined || NO_DOUBT_KINDS.has(message.kind) ? "none" : MESSAGE_TONE[message.kind];
 
 export const describeHigherLoadLoss = (loss: HigherLoadLoss): string => {
   const percentAtFrom = Math.round(loss.lossShareAtFrom * 100);
@@ -247,8 +265,9 @@ const writeMessage = (
         title: "This moves the limit and does not remove it",
         body: (
           <>
-            <NodeInText nodeId={nodeId} onSelect={onSelect} /> then lose {percent} of the messages (
-            {percentBefore} now). {listFurtherSentences(effects, undefined).join(" ")}
+            Then {percent} of the messages to <NodeInText nodeId={nodeId} onSelect={onSelect} /> are
+            not delivered ({percentBefore} now).{" "}
+            {listFurtherSentences(effects, undefined).join(" ")}
           </>
         ),
       };
@@ -267,6 +286,19 @@ const writeMessage = (
           </>
         ),
         body: `Check first that ${LARGE_SIZE_CAUSE[cause]} is right.`,
+      };
+    }
+    case "failsElsewhere": {
+      const { share, subject } = message.failure;
+      const place = toLinkedSubject(subject.kind, subject.id);
+      return {
+        title: "Requests still fail",
+        body: (
+          <>
+            With this fix, {formatErrorRate(share)} of the requests still fail, most of them at{" "}
+            <SubjectLink subject={place} onSelect={onSelect} className="font-[inherit]" />.
+          </>
+        ),
       };
     }
     case "addsIssues":

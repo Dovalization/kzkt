@@ -601,6 +601,7 @@ function FleetGroup({ node, component, items, figures }: FleetGroupProps) {
               <LinePart index={1}>
                 <LineInput
                   id={ceilingId}
+                  data-node-field="maxReplicas"
                   inputMode="numeric"
                   className="font-mono"
                   aria-label="Max replicas"

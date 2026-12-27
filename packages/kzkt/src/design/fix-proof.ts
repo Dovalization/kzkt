@@ -4,6 +4,7 @@ import { isAwaited } from "kzkt/simulation/solver/edge";
 
 import type { Design } from "./design";
 import type { Command } from "./history";
+import type { LostMessageShares } from "kzkt/simulation/figure-moves";
 import type { Finding, FindingSubject, SolveResult } from "kzkt/simulation/output";
 
 /** Where the requests or the messages still fail after a fix, and what share of them. */
@@ -65,6 +66,15 @@ const getFailedShares = (
   messages: getLostShare(getMessageFlow(design, solution)),
 });
 
+/** The share of the messages that the async calls lose, before a change and after it. */
+export const readLostMessageShares = (
+  before: { design: Design; solution: SolveResult },
+  after: { design: Design; solution: SolveResult },
+): LostMessageShares => ({
+  before: getLostShare(getMessageFlow(before.design, before.solution)),
+  after: getLostShare(getMessageFlow(after.design, after.solution)),
+});
+
 /** Where a change loses a larger share of the messages: the node, and the share before and after. */
 export interface MessageLoss {
   nodeId: string;
@@ -100,7 +110,7 @@ const getWorstShare = (shares: Record<RemainingFailure["of"], number>): number =
   Math.max(shares.requests, shares.messages);
 
 /** Where the most requests fail after a fix: the node that refuses the most, or a call that times out more. */
-const findWorstFailure = (solution: SolveResult): FindingSubject | undefined => {
+export const findWorstFailure = (solution: SolveResult): FindingSubject | undefined => {
   const refusals = Object.entries(solution.nodes).map(([id, state]) => ({
     subject: { kind: "node" as const, id },
     failedRps: state.offeredRps * (state.errorBreakdown?.nodeErrorRate ?? 0),
@@ -124,14 +134,15 @@ const isRefusing = (solution: SolveResult, nodeId: string): boolean => {
 
 /**
  * Where a size that clears the finding leaves as many failures, the share that still fails and
- * where most of it fails. Otherwise nothing. Where a node
- * that it sizes refused 1% or more itself, or a call that it names timed out as often, it has to
+ * where most of it fails. Otherwise nothing. Where a node that it sizes refused 1% or more
+ * itself, or queues because it waits on a node that did, or a call that it names timed out as often, it has to
  * halve the share that fails or take it under 1%. Elsewhere it must not raise it.
  *
- * Two fixes that do neither stay. One fills a node that had room, and clearly fewer fail: that
- * node has no issue until this fix is applied, and then it has its own. The other takes the
- * requests past the line and delivers no fewer messages each second, where a larger share of them
- * is lost: the limit moves to what takes the messages.
+ * Three fixes that do neither stay. One fills a node that had room, and clearly fewer fail: that
+ * node has no issue until this fix is applied, and then it has its own. One takes the requests
+ * past the line and delivers no fewer messages each second, where a larger share of them is lost:
+ * the limit moves to what takes the messages. One takes the lost messages past the line and fails
+ * no more requests: those requests fail for another reason, which has an issue of its own.
  */
 export const findRemainingFailure = (
   finding: Pick<Finding, "subjects">,
@@ -144,11 +155,16 @@ export const findRemainingFailure = (
   const beforeShare = getWorstShare(beforeShares);
   const afterShare = getWorstShare(afterShares);
   const sizedNodeIds = commands.flatMap((each) => (each.op === "setReplicas" ? [each.nodeId] : []));
+  const isRefusingItself = (nodeId: string): boolean =>
+    (before.solution.nodes[nodeId]?.errorBreakdown?.nodeErrorRate ?? 0) >= FAILING_ERROR_SHARE;
+  const waitsOnRefusingNode = (nodeId: string): boolean =>
+    before.solution.nodes[nodeId]?.loadStatus === "queueing" &&
+    before.design.edges.some(
+      (edge) =>
+        edge.from.nodeId === nodeId && edge.mode === "sync" && isRefusingItself(edge.to.nodeId),
+    );
   const wasPartOfFailure =
-    sizedNodeIds.some(
-      (nodeId) =>
-        (before.solution.nodes[nodeId]?.errorBreakdown?.nodeErrorRate ?? 0) >= FAILING_ERROR_SHARE,
-    ) ||
+    sizedNodeIds.some((nodeId) => isRefusingItself(nodeId) || waitsOnRefusingNode(nodeId)) ||
     finding.subjects.some(
       (subject) =>
         subject.kind === "edge" &&
@@ -164,6 +180,12 @@ export const findRemainingFailure = (
     (deliveredAfterRps >= deliveredBeforeRps ||
       isSameFigure(deliveredAfterRps, deliveredBeforeRps));
   if (isMovedToMessages) return undefined;
+
+  const isMessageLossCleared =
+    beforeShares.messages >= FAILING_ERROR_SHARE &&
+    isFewerFailing(beforeShares.messages, afterShares.messages) &&
+    isNotRaisedOrUnderLine(beforeShares.requests, afterShares.requests);
+  if (isMessageLossCleared) return undefined;
 
   const [subject] = finding.subjects;
   if (subject === undefined) return undefined;

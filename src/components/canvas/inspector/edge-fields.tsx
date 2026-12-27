@@ -54,6 +54,8 @@ interface RequestClassField {
   onValueChange: (requestClassId: string, raw: string) => void;
   /** The edge field that holds this number, and so the key of its source. */
   sourceKey: LinkKey;
+  /** The mark of the input, where two numbers share one edge field. The field otherwise. */
+  inputMark?: string;
   /** What the ⋯ menu's Default returns to. */
   defaultText: string;
   /** Whether this class's number is stated, rather than left at its default. */
@@ -147,6 +149,9 @@ export const TIMEOUT_FIELD = "[data-edge-field=timeoutMs]";
 /** The network time of the edge that the inspector shows. */
 export const NETWORK_FIELD = "[data-edge-field=networkMs]";
 
+/** The retry budget of the edge that the inspector shows. */
+export const RETRY_BUDGET_FIELD = "[data-edge-field=retryBudget]";
+
 export function RequestClassCell({
   field,
   requestClass,
@@ -163,7 +168,7 @@ export function RequestClassCell({
   return (
     <LineInput
       id={id}
-      data-edge-field={field.sourceKey}
+      data-edge-field={field.inputMark ?? field.sourceKey}
       type="number"
       className={cn("font-mono placeholder:font-sans", isHighlighted && "border-ring")}
       min={field.min}

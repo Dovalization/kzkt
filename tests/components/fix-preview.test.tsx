@@ -157,6 +157,40 @@ describe("what a fix does to the issue of its window", () => {
     );
   });
 
+  it("says where more messages are not delivered, where the fix moves the limit to them", async () => {
+    const dialog = await openStarter("timeline.fan-out", {
+      ruleId: "scale.fixed-fleet-saturated",
+      trafficFactor: 4,
+    });
+
+    expect(dialog).toHaveTextContent(
+      "This moves the limit and does not remove itThen 26% of the messages to Fan-out workers are not delivered (17% now).",
+    );
+    expect(within(dialog).getByRole("button", { name: "Apply anyway" })).toBeInTheDocument();
+  });
+
+  it("shows the share of the messages not delivered, where the fix gives their consumer room", async () => {
+    const dialog = await openStarter("timeline.fan-out", {
+      ruleId: "queue.consumer-cannot-keep-up",
+      trafficFactor: 2,
+    });
+
+    expect(dialog).toHaveTextContent("Messages not delivered 2.5% to 0.0%");
+    expect(dialog).toHaveTextContent("At this size, Fan-out workers no longer refuses messages.");
+  });
+
+  it("says where the requests still fail, where the fix moves no figure of them", async () => {
+    const dialog = await openStarter("ingest.write-path", {
+      ruleId: "async.silent-loss",
+      trafficFactor: 16,
+    });
+
+    expect(dialog).toHaveTextContent(
+      "Requests still failWith this fix, 86% of the requests still fail, most of them at Event store.",
+    );
+    expect(within(dialog).getByRole("button", { name: "Apply fix" })).toBeInTheDocument();
+  });
+
   it("names a new issue, and offers the fix as usual where nothing else is wrong", async () => {
     const dialog = await openStarter("feed.read-path", {
       ruleId: "capacity.at-limit",
