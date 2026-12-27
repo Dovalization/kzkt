@@ -376,3 +376,119 @@ describe("a node at its limit", () => {
     expect(findingAfter(RULE_ID, loaded, resolveOn(RULE_ID, loaded))).toBeUndefined();
   });
 });
+
+describe("a store that sheds", () => {
+  const AT_LIMIT = "capacity.at-limit";
+  const STORE = { subjects: [{ kind: "node" as const, id: "db" }] };
+  const readsAndWrites = (rps: number, writeShare: number): WorkloadInput => ({
+    rps,
+    requestClasses: [
+      {
+        id: "reads",
+        label: "Reads",
+        entryNodeId: "client",
+        kind: "read",
+        traffic: { share: 1 - writeShare },
+      },
+      {
+        id: "writes",
+        label: "Writes",
+        entryNodeId: "client",
+        kind: "write",
+        traffic: { share: writeShare },
+      },
+    ],
+  });
+  const solveOf = (loaded: Loaded) => {
+    const input: SolveInput = {
+      design: loaded.design,
+      workload: loaded.workload ?? buildDefaultWorkload("client"),
+      registryVersion: "test",
+      trafficFactor: loaded.trafficFactor,
+    };
+    return { input, solution: solve(input, { components: COMPONENTS }) };
+  };
+  const resolveForStore = (loaded: Loaded): Command => {
+    const { input, solution } = solveOf(loaded);
+    return resolveFixForFinding(
+      ruleFor(AT_LIMIT),
+      STORE,
+      loaded.design,
+      COMPONENTS,
+      solution,
+      input,
+    );
+  };
+  const storeAfter = (loaded: Loaded, command: Command) => {
+    const { solution } = solveOf({
+      ...loaded,
+      design: applyCommand(loaded.design, command).design,
+    });
+    return solution.nodes.db;
+  };
+  const reasonForStore = (loaded: Loaded) => {
+    try {
+      resolveForStore(loaded);
+    } catch (error) {
+      if (error instanceof FixUnreachable) return error.reason;
+      throw error;
+    }
+    throw new Error("fixture: expected no fix within reach");
+  };
+
+  it("gets the size that clears it behind a cache with no hits, though it shows the same utilisation at 2 and 4", () => {
+    const loaded: Loaded = {
+      design: designOf(
+        [
+          node("api", "app-server", { replicas: 10 }),
+          node("cache", "cache", { replicas: 2, params: { hitRate: 0 } }),
+          node("db", "sql-store"),
+        ],
+        [
+          edge("client", "api", { timeoutMs: 2000 }),
+          edge("api", "cache", { timeoutMs: 500 }),
+          edge("cache", "db", { timeoutMs: 400 }),
+        ],
+      ),
+      trafficFactor: 1,
+      workload: readsAndWrites(20_000, 0),
+    };
+
+    const command = resolveForStore(loaded);
+
+    expect(command).toEqual({ op: "setReplicas", nodeId: "db", replicas: 6 });
+    expect(storeAfter(loaded, command)?.loadStatus).toBe("healthy");
+  });
+
+  it("gets the size that clears it where reads and writes come on two calls", () => {
+    const loaded: Loaded = {
+      design: designOf(
+        [node("api", "app-server", { replicas: 3 }), node("db", "sql-store", { replicas: 2 })],
+        [
+          edge("client", "api", { timeoutMs: 2000 }),
+          { ...edge("api", "db", { timeoutMs: 800, carries: ["reads"] }), id: "api-db-reads" },
+          { ...edge("api", "db", { timeoutMs: 800, carries: ["writes"] }), id: "api-db-writes" },
+        ],
+      ),
+      trafficFactor: 16,
+      workload: readsAndWrites(500, 0.2),
+    };
+
+    expect(solveOf(loaded).solution.nodes.db?.loadStatus).toBe("shedding");
+    expect(resolveForStore(loaded)).toEqual({ op: "setReplicas", nodeId: "db", replicas: 16 });
+  });
+
+  const writeHeavy: Loaded = {
+    design: designOf(
+      [node("api", "app-server", { replicas: 4 }), node("db", "sql-store", { replicas: 4 })],
+      [edge("client", "api", { timeoutMs: 3000 }), edge("api", "db", { timeoutMs: 1000 })],
+    ),
+    trafficFactor: 1,
+    workload: readsAndWrites(6000, 0.9),
+  };
+
+  it("is out of reach where it sheds and each copy takes each write", () => {
+    expect(solveOf(writeHeavy).solution.nodes.db?.loadStatus).toBe("shedding");
+    expect(reasonForStore(writeHeavy)).toBe("beyondCapacity");
+  });
+});

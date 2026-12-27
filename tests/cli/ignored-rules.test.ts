@@ -1,6 +1,6 @@
 import { resolveIgnoredRules } from "kzkt/cli/ignored-rules";
 import { RULES } from "kzkt/registry/loader";
-import { RENAMED_RULE_IDS } from "kzkt/registry/renamed-rule-ids";
+import { RENAMED_RULE_IDS, RETIRED_RULE_IDS } from "kzkt/registry/renamed-rule-ids";
 import { describe, expect, it } from "vitest";
 
 const current = new Set(["retry.storm", "datastore.hot-shard"]);
@@ -82,5 +82,76 @@ describe("RENAMED_RULE_IDS", () => {
     for (const oldId of Object.keys(RENAMED_RULE_IDS)) {
       expect(ruleIds.has(oldId), oldId).toBe(false);
     }
+  });
+});
+
+/**
+ * Each id that a rule has had. A new rule adds its id, and the line stays when the rule goes,
+ * because a `kzkt.config.yaml` in the wild can still hold it.
+ */
+const EVERY_RULE_ID = [
+  "async.silent-loss",
+  "breaker.would-be-tripping",
+  "cache.is-the-store",
+  "cache.on-write-path",
+  "cache.single-instance",
+  "call.many-calls-add-up",
+  "call.without-timeout",
+  "capacity.at-limit",
+  "capacity.no-replicas",
+  "circuit-breaker.open",
+  "circuit-breaker.would-be-tripping",
+  "datastore.hot-partition",
+  "datastore.hot-shard",
+  "datastore.too-small-without-its-cache",
+  "datastore.writes-fill-every-replica",
+  "fan-out.into-loaded-dependency",
+  "fanout.into-loaded-dependency",
+  "network.cross-zone-sync-call",
+  "network.timeout-inside-the-round-trip",
+  "node.fails-by-its-own-error-rate",
+  "ownership.crosses-into-datastore",
+  "queue.consumer-cannot-keep-up",
+  "queue.no-consumer",
+  "realtime.held-connection-sync",
+  "retry.into-rate-limit",
+  "retry.storm",
+  "retry.storm-can-start",
+  "retry.without-timeout",
+  "scale.autoscaler-at-ceiling",
+  "scale.autoscaler-at-max-replicas",
+  "scale.fixed-fleet-saturated",
+  "scale.little-capacity-left",
+  "service.blocked-not-busy",
+  "service.thread-pool-full",
+  "service.thread-pool-full-near-capacity",
+  "service.thread-pool-full-utilisation-low",
+  "solve.retry-storm",
+  "spof.replicas-share-deployment",
+  "spof.single-instance-store",
+  "sync.no-timeout-into-saturated",
+  "sync.without-timeout-into-saturated",
+  "timeout.close-to-the-response-time",
+  "timeout.shorter-than-the-response-time",
+  "traffic.same-call-twice",
+  "traffic.shares-over-100",
+];
+
+describe("an ignore list from an earlier version", () => {
+  const ruleIds = new Set(RULES.map((rule) => rule.id));
+
+  it("names no id that this build refuses", () => {
+    const resolved = resolveIgnoredRules(
+      EVERY_RULE_ID,
+      ruleIds,
+      RENAMED_RULE_IDS,
+      RETIRED_RULE_IDS,
+    );
+
+    expect(resolved.unknownIds).toEqual([]);
+  });
+
+  it("finds each rule of this build in the list of ids", () => {
+    expect([...ruleIds].filter((id) => !EVERY_RULE_ID.includes(id))).toEqual([]);
   });
 });

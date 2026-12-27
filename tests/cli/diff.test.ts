@@ -437,3 +437,85 @@ describe("the table of a comment", () => {
     expect(written()).not.toContain("| Whole design |");
   });
 });
+
+describe("a change of the workload with no change to the design", () => {
+  const busier = (text: string) => text.replace("rps: 1200", "rps: 2400");
+  const moreWrites = (text: string) =>
+    text.replace("share: 0.65", "share: 0.4").replace("share: 0.35", "share: 0.6");
+  const ordersAsReads = (text: string) => text.replace("kind: write", "kind: read");
+  const otherEntry = (text: string) =>
+    text.replace(
+      "label: Orders\n      entryNodeId: client",
+      "label: Orders\n      entryNodeId: ledger",
+    );
+  const otherLabel = (text: string) =>
+    text.replace("label: Orders\n      entryNodeId", "label: Buy\n      entryNodeId");
+  const withPeak = (rps: number) => (text: string) =>
+    text.replace(
+      "  requestClasses:\n",
+      `  profiles:\n    peak:\n      label: Peak\n      rps: ${String(rps)}\n  requestClasses:\n`,
+    );
+  const compare = (edit: (text: string) => string, format: "human" | "markdown") => {
+    plant("base");
+    plant("head", (text) => {
+      const edited = edit(text);
+      expect(edited).not.toBe(text);
+      return edited;
+    });
+    output.length = 0;
+    diff(`--format=${format}`);
+    return written().replaceAll(/\n +/g, " ");
+  };
+
+  it.each([
+    ["the rate", busier],
+    ["the shares of the request classes", moreWrites],
+    ["a request class from write to read", ordersAsReads],
+    ["the node where a request class enters", otherEntry],
+  ])("is not unchanged: %s", (_what, edit) => {
+    const sentence = compare(edit, "human");
+    expect(sentence).not.toContain("unchanged");
+    expect(sentence).toContain("(the workload changed, and the design did not)");
+
+    const comment = compare(edit, "markdown");
+    expect(comment).toContain("workload changed, and the design did not");
+    expect(comment).not.toContain("Nothing in this pull request");
+  });
+
+  it("gives the figures before and after a change of the rate", () => {
+    expect(compare(busier, "markdown")).toMatch(/\| Served \| [\d.]+k? rps \|/);
+  });
+
+  it("says that a new label of a request class moves nothing", () => {
+    expect(compare(otherLabel, "human")).toContain(
+      "changed, and it moves nothing a solver can see",
+    );
+  });
+
+  it("says that only the profiles changed, and that it does not compare them", () => {
+    expect(compare(withPeak(5000), "human")).toContain(
+      "only its workload profiles changed, and diff does not compare them",
+    );
+    expect(compare(withPeak(5000), "markdown")).not.toContain("Nothing in this pull request");
+  });
+
+  it("names the profiles beside a change that it compares", () => {
+    const sentence = compare((text) => withPeak(5000)(busier(text)), "human");
+    expect(sentence).toContain("(the workload changed, and the design did not)");
+    expect(sentence).toContain("(the workload profiles changed, and diff does not compare them)");
+  });
+
+  it("stays unchanged where only a card moved", () => {
+    expect(compare((text) => text.replace("x: -672", "x: -900"), "human")).toContain("unchanged");
+  });
+
+  it("stays unchanged where only the config file is new", () => {
+    plant("base");
+    plant("head");
+    writeFileSync(join(sandbox.root, "head", "kzkt.config.yaml"), "failOn: warn\n", "utf8");
+
+    diff("--format=human");
+
+    expect(written()).toContain("unchanged");
+  });
+});
