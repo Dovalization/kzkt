@@ -1,5 +1,6 @@
 import { findParamKeyFor } from "kzkt/registry/component";
 import { buildColdCacheDesigns, REFUSING_STATUSES } from "kzkt/simulation/rules/empty-caches";
+import { getBreakerThresholdShare } from "kzkt/simulation/rules/predicates";
 import { solveWithRetryStorm } from "kzkt/simulation/solver";
 import {
   isByRequestClassWrapped,
@@ -321,7 +322,11 @@ interface CapacitySearch {
   subjectKind: FindingSubject["kind"];
   /** The figure that the rule states a boundary for, where it states one. */
   read: (solution: SolveResult, subjectId: string) => number | undefined;
-  isCleared: (trial: Pick<Trial, "reading" | "hasRoom" | "canStartStorm">, rule: Rule) => boolean;
+  isCleared: (
+    trial: Pick<Trial, "reading" | "hasRoom" | "canStartStorm">,
+    rule: Rule,
+    subject: { design: Design; id: string },
+  ) => boolean;
   /** Each candidate is solved once for each cache, with that cache empty. */
   isWithoutCaches?: boolean;
   /** The search reads whether a call can start a retry storm, which needs the burst check. */
@@ -340,7 +345,12 @@ const CAPACITY_SEARCHES: Record<CapacityFixKind, CapacitySearch> = {
   replicasForTimeoutRate: {
     subjectKind: "edge",
     read: ({ edges }, edgeId) => edges[edgeId]?.timeoutRate,
-    isCleared: ({ reading }, rule) => isUnderThreshold(reading, "timeoutRate", rule),
+    isCleared: ({ reading }, _rule, { design, id }) => {
+      const edge = getEdge(design, id);
+      return (
+        reading !== undefined && edge !== undefined && reading < getBreakerThresholdShare(edge)
+      );
+    },
   },
   replicasThatRefuseNothing: {
     subjectKind: "node",
@@ -540,7 +550,10 @@ const findClearingCapacity = (context: FixContext, kind: CapacityFixKind): Capac
       solution,
       clears:
         solution.status === "converged" &&
-        search.isCleared({ reading, hasRoom, canStartStorm }, rule),
+        search.isCleared({ reading, hasRoom, canStartStorm }, rule, {
+          design: candidate,
+          id: subject.id,
+        }),
       hasRoom,
       replicas: sized?.replicas ?? replicas,
       shards: atShards,

@@ -32,7 +32,7 @@ const design: Design = {
       mode: "sync",
       fanout: 1,
       timeoutMs: 300,
-      circuitBreaker: { errorRateThreshold: 0.5, openMs: 5000 },
+      circuitBreaker: { openMs: 5000 },
     },
   ],
 };

@@ -97,7 +97,7 @@ describe("a size that clears the issue and leaves the requests failing", () => {
   });
 
   it("leads to the timeout of the call where most of them time out", async () => {
-    const breaker = { timeoutMs: 12, circuitBreaker: { errorRateThreshold: 0.5 } };
+    const breaker = { timeoutMs: 12, circuitBreaker: { openMs: 5000 } };
     const dialog = await previewOn(
       storeBehindAFleet(breaker),
       7000,

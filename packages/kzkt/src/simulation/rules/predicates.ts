@@ -312,6 +312,18 @@ const getManyCallsFailureShare = (
   return shares.length === 0 ? undefined : Math.max(...shares);
 };
 
+/** The breaker threshold that a rule reads where the edge states none. ADR-058. */
+export const DEFAULT_BREAKER_THRESHOLD_SHARE = 0.2;
+
+/** The share of failed calls at which the edge's breaker opens, as a rule reads it. */
+export const getBreakerThresholdShare = (edge: Edge): number =>
+  edge.circuitBreaker?.errorRateThreshold ?? DEFAULT_BREAKER_THRESHOLD_SHARE;
+
+const isBreakerThresholdReached = (edge: Edge, timeoutRate: number | undefined): boolean =>
+  edge.circuitBreaker !== undefined &&
+  timeoutRate !== undefined &&
+  timeoutRate >= getBreakerThresholdShare(edge);
+
 export const matchesEdge = (
   edge: Edge,
   predicate: EdgePredicate,
@@ -336,6 +348,10 @@ export const matchesEdge = (
     isClauseMet(where.hasCircuitBreaker, (want) => (edge.circuitBreaker !== undefined) === want) &&
     isClauseMet(where.breakerOpenShare, (want) =>
       matchesPredicate(edge.circuitBreaker?.openShare, want),
+    ) &&
+    isClauseMet(
+      where.breakerThresholdReached,
+      (want) => isBreakerThresholdReached(edge, state?.timeoutRate) === want,
     ) &&
     isClauseMet(where.hasNetworkTime, (want) => (edge.networkMs !== undefined) === want) &&
     isClauseMet(where.amplification, (want) => matchesPredicate(state?.amplification, want)) &&

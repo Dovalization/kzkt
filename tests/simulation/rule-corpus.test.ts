@@ -201,7 +201,7 @@ const PAYMENTS: WorkloadInput = {
   requestClasses: [{ id: "pay", label: "Pay", entryNodeId: "client", traffic: { share: 1 } }],
 };
 
-const BREAKER = { errorRateThreshold: 0.5, openMs: 5000 };
+const BREAKER = { openMs: 5000 };
 
 /**
  * A buffer with a consumer behind it: client to app server, handed over async,

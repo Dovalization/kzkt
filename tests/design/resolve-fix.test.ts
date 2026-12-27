@@ -624,7 +624,7 @@ describe("resolveFix", () => {
     });
   });
 
-  const BREAKER = { errorRateThreshold: 0.5, openMs: 5000 };
+  const BREAKER = { openMs: 5000 };
 
   it("circuit-breaker.would-be-tripping: bumps replicas alone, no downstream dependency", () => {
     const rule = ruleFor("circuit-breaker.would-be-tripping");

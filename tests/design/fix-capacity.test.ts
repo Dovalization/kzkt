@@ -26,7 +26,7 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
 
 const COMPONENTS = buildComponentRegistry();
 const RULES = buildRuleRegistry();
-const BREAKER = { errorRateThreshold: 0.5, openMs: 5000 };
+const BREAKER = { openMs: 5000 };
 
 const ruleFor = (ruleId: string) => {
   const rule = RULES.find((candidate) => candidate.id === ruleId);
@@ -565,7 +565,7 @@ describe("a fix that sets a count proves itself", () => {
         [node("api", "app-server", { replicas: 6 }), node("db", "sql-store", { replicas: 2 })],
         [
           edge("client", "api", { timeoutMs: 3000 }),
-          edge("api", "db", { timeoutMs: 12, circuitBreaker: { errorRateThreshold: 0.5 } }),
+          edge("api", "db", { timeoutMs: 12, circuitBreaker: { openMs: 5000 } }),
         ],
       ),
       trafficFactor: 1,

@@ -5,6 +5,11 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ## Unreleased
 
+- **"Too many timeouts for a breaker" reads the threshold of the breaker.** Before, it fired where
+  20% of the calls on an edge time out. Now it fires at the `errorRateThreshold` of the breaker on
+  that edge, and at 20% where the design states none. A breaker that states 50% loses the warning
+  between 20% and 50%, and one that states 10% gets it sooner. A build can go red or green with no
+  change to the design. The message no longer gives the line.
 - **"Consumer slower than its queue" fires on more consumers.** Before, it fired only where the
   consumer was saturated. Now it also fires where the consumer refuses 1% or more of what the queue
   or stream gives it: a full thread pool, a rate limit, no replicas, or a node that sheds load. A
