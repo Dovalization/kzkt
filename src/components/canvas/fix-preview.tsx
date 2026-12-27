@@ -3,8 +3,9 @@
 import { cloneElement, useMemo, useRef, useState } from "react";
 
 import { applyCommand } from "kzkt/design/commands";
-import { findMessageLoss, readLostMessageShares } from "kzkt/design/fix-proof";
+import { findMessageLoss, findWorstFailure, readLostMessageShares } from "kzkt/design/fix-proof";
 import { type FigureMove, listFigureMoves } from "kzkt/simulation/figure-moves";
+import { FAILING_ERROR_SHARE } from "kzkt/simulation/node-status";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings, compareFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { Check, Wrench } from "lucide-react";
@@ -145,12 +146,20 @@ const buildOutcome = (pending: PendingFix, work: FixWork): Outcome | undefined =
   const current = { design: input.design, solution };
   const resulting = { design: candidate, solution: after };
   const lostMessages = readLostMessageShares(current, resulting);
+  const moves = listFigureMoves(solution.system, after.system, lostMessages);
+  const isErrorsShown = moves.some((move) => move.label === "Errors");
+  const worstFailure = findWorstFailure(after);
+  const isFailureHidden = !isErrorsShown && after.system.errorRate >= FAILING_ERROR_SHARE;
+  const unmovedFailure =
+    isFailureHidden && worstFailure
+      ? { share: after.system.errorRate, subject: worstFailure }
+      : undefined;
   return {
     kind: "preview",
     preview: {
       command,
       changes: listSubjectChanges(command, input.design, components),
-      moves: listFigureMoves(solution.system, after.system, lostMessages),
+      moves,
       after,
       effects: {
         design: input.design,
@@ -163,6 +172,7 @@ const buildOutcome = (pending: PendingFix, work: FixWork): Outcome | undefined =
         largeSizes: findLargeSizes(input.design, candidate, after, input.workload, components),
         messageLoss: findMessageLoss(current, resulting),
         lostMessages,
+        ...(unmovedFailure === undefined ? {} : { unmovedFailure }),
       },
       loadCheck: { current: input, candidate: { ...input, design: candidate } },
     },

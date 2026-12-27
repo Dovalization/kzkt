@@ -110,7 +110,7 @@ const getWorstShare = (shares: Record<RemainingFailure["of"], number>): number =
   Math.max(shares.requests, shares.messages);
 
 /** Where the most requests fail after a fix: the node that refuses the most, or a call that times out more. */
-const findWorstFailure = (solution: SolveResult): FindingSubject | undefined => {
+export const findWorstFailure = (solution: SolveResult): FindingSubject | undefined => {
   const refusals = Object.entries(solution.nodes).map(([id, state]) => ({
     subject: { kind: "node" as const, id },
     failedRps: state.offeredRps * (state.errorBreakdown?.nodeErrorRate ?? 0),
