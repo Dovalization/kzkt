@@ -315,10 +315,10 @@ describe("a call between two nodes", () => {
       return { mode: edge?.mode, isAwaited: edge?.awaited === true };
     };
     const choose = async (current: string, next: string) => {
-      await frame.user.click(screen.getByRole("button", { name: `Call: ${current}` }));
-      const kinds = await screen.findAllByRole("menuitemradio");
+      await frame.user.click(screen.getByRole("combobox", { name: `Call: ${current}` }));
+      const kinds = await screen.findAllByRole("option");
       expect(kinds).toHaveLength(3);
-      await frame.user.click(screen.getByRole("menuitemradio", { name: next }));
+      await frame.user.click(screen.getByRole("option", { name: next }));
     };
 
     await choose("Synchronous", "Asynchronous");

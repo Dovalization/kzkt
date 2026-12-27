@@ -208,6 +208,14 @@ function isOnOwnTooltip(target: EventTarget | null): boolean {
  * send it to the top of the page, since a panel on the grid has a measured anchor and no element.
  * Escape in the field closes the panel.
  */
+const OPEN_MENU_TRIGGER = '[role="combobox"][aria-expanded="true"]';
+
+/** The keys that open a select's menu from its trigger. */
+const MENU_OPENING_KEYS = new Set(["Enter", " ", "ArrowDown", "ArrowUp"]);
+
+const isMenuTrigger = (target: EventTarget): boolean =>
+  target instanceof Element && target.closest('[role="combobox"]') !== null;
+
 export function SettingLine({
   label,
   isWide = false,
@@ -274,6 +282,12 @@ export function SettingLine({
   const openForFocus = (event: FocusEvent<HTMLDivElement>): void => {
     // React passes focus up from a portalled popup, as a select's list, which is not this line.
     if (!lineRef.current?.contains(event.target)) return;
+    // A press on a select opens its menu, and the panel would cover it.
+    if (isPressedRef.current && isMenuTrigger(event.target)) {
+      window.clearTimeout(timerRef.current);
+      isPressedRef.current = false;
+      return;
+    }
 
     window.clearTimeout(timerRef.current);
     if (isOnOwnTooltip(event.target)) {
@@ -304,7 +318,18 @@ export function SettingLine({
 
   // Every move starts the wait again, so the panel opens once the pointer rests, and a pointer that
   // crosses the line on its way elsewhere opens nothing.
+  const handleLinePress = (event: PointerEvent<HTMLDivElement>): void => {
+    isPressedRef.current = true;
+    if (isMenuTrigger(event.target)) window.clearTimeout(timerRef.current);
+  };
+
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>): void => {
+    const isOverOwnLine = lineRef.current?.contains(event.target as Node) === true;
+    const hasOpenMenu = lineRef.current?.querySelector(OPEN_MENU_TRIGGER) != null;
+    if (!isOverOwnLine || hasOpenMenu) {
+      window.clearTimeout(timerRef.current);
+      return;
+    }
     if (isOnOwnTooltip(event.target)) {
       window.clearTimeout(timerRef.current);
       setOpen(false);
@@ -316,6 +341,9 @@ export function SettingLine({
 
   const handleLineKey = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (!lineRef.current?.contains(event.target as Node)) return;
+
+    const isOpeningMenu = isMenuTrigger(event.target) && MENU_OPENING_KEYS.has(event.key);
+    if (isOpen && isOpeningMenu) setOpen(false);
 
     if (event.key === "Escape" && isOpen) {
       event.preventDefault();
@@ -389,9 +417,7 @@ export function SettingLine({
         onBlur={handleBlur}
         onKeyDown={handleLineKey}
         onPointerMove={handlePointerMove}
-        onPointerDown={() => {
-          isPressedRef.current = true;
-        }}
+        onPointerDown={handleLinePress}
         onPointerLeave={handleLineLeave}
       >
         {isAbove ? (

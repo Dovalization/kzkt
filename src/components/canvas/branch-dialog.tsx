@@ -7,6 +7,7 @@ import { GitBranchPlus } from "lucide-react";
 import { openGitPanel } from "@/components/canvas/git-panel-request";
 import { BranchName } from "@/components/ui/branch-name";
 import { Button } from "@/components/ui/button";
+import { ChooseMenu } from "@/components/ui/choose-menu";
 import {
   Dialog,
   DialogClose,
@@ -20,18 +21,13 @@ import {
 import { FailureMessage } from "@/components/ui/failure-message";
 import { FieldLabel } from "@/components/ui/field-label";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { SelectTrigger, SelectValue } from "@/components/ui/select";
 import { FailureAction } from "@/components/workspace/failure-action";
 import { showFailure } from "@/components/workspace/show-failure";
 import { toBranchName } from "@/git-provider/commit-message";
 import { readCaughtError } from "@/shared/errors/to-app-error";
 
+import type { ChooseEntry } from "@/components/ui/choose-menu";
 import type { AppError } from "@/shared/errors/app-error";
 import type { KeyboardEvent, ReactElement } from "react";
 
@@ -149,13 +145,14 @@ export function BranchDialog({
       });
   };
 
-  const onFromChange = (next: unknown) => {
-    setFrom(String(next));
+  const onFromChange = (next: string) => {
+    setFrom(next);
   };
   // The name that the list and the closed field show, with "(here)" on the current branch.
-  const branchItems = Object.fromEntries(
-    branches.map((branch) => [branch, branch === current ? `${branch} (here)` : branch]),
-  );
+  const branchEntries = branches.map((branch): ChooseEntry<string> => ({
+    value: branch,
+    name: branch === current ? `${branch} (here)` : branch,
+  }));
 
   /** Return submits, so the suggested name is one keystroke away. */
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -239,9 +236,9 @@ export function BranchDialog({
           */}
           <div className="flex flex-col gap-1">
             <FieldLabel id={fromLabelId}>From</FieldLabel>
-            <Select
-              items={branchItems}
+            <ChooseMenu
               value={from}
+              entries={branchEntries}
               disabled={branches.length <= 1 || isDirty}
               onValueChange={onFromChange}
             >
@@ -251,14 +248,7 @@ export function BranchDialog({
               >
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent>
-                {Object.entries(branchItems).map(([branch, name]) => (
-                  <SelectItem key={branch} value={branch}>
-                    {name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            </ChooseMenu>
             {branches.length > 1 && isDirty && (
               <span className="text-xs text-muted-foreground-subtle">
                 Commit first to start from another branch — a checkout would overwrite these files.

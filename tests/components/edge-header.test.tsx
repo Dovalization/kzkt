@@ -71,7 +71,7 @@ const kindLineOf = (title: string): HTMLElement => {
 };
 
 const callOf = (title: string): string | null =>
-  within(kindLineOf(title)).getByRole("button", { name: /^Call: / }).textContent;
+  within(kindLineOf(title)).getByRole("combobox", { name: /^Call: / }).textContent;
 
 describe("the edge inspector's header", () => {
   it("titles an edge with no label by its ends, with its call and an offer of a label under it", () => {
@@ -84,17 +84,17 @@ describe("the edge inspector's header", () => {
   it("closes the list of calls once a call is chosen, so the pill opens it again", async () => {
     const user = userEvent.setup();
     open("query");
-    const pill = within(kindLineOf("Checkout API to Orders")).getByRole("button", {
+    const pill = within(kindLineOf("Checkout API to Orders")).getByRole("combobox", {
       name: /^Call: /,
     });
 
     await user.click(pill);
-    await user.click(await screen.findByRole("menuitemradio", { name: "Asynchronous" }));
+    await user.click(await screen.findByRole("option", { name: "Asynchronous" }));
     expect(pill).toHaveAccessibleName("Call: Asynchronous");
     expect(pill).toHaveAttribute("aria-expanded", "false");
 
     await user.click(pill);
-    await user.click(await screen.findByRole("menuitemradio", { name: "Awaited" }));
+    await user.click(await screen.findByRole("option", { name: "Awaited" }));
     expect(pill).toHaveAccessibleName("Call: Awaited");
   });
 

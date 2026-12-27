@@ -456,13 +456,11 @@ const FALLBACK_OPTIONS = [
     value: "stale-cache",
     label: "Stale cache",
     help: "A failure becomes a response with old data.",
-    caveat: "Not counted: how old the data is.",
   },
   {
     value: "default-value",
     label: "Default value",
     help: "A failure becomes a response with a default.",
-    caveat: "Not counted: what a wrong default costs.",
   },
   {
     value: "fail",
@@ -470,6 +468,9 @@ const FALLBACK_OPTIONS = [
     help: "A failure comes at once, with no wait for the timeout.",
   },
 ] as const;
+
+const FALLBACK_NOTE =
+  "Not counted for stale cache and default value: how old the data is, and what a wrong default costs.";
 
 const FALLBACK_HELP =
   "Stale cache and default value count a failed call as one with a response. The model does not judge how good that response is. Fail fast changes the wait, not the errors.";
@@ -517,6 +518,7 @@ export function EdgeFallbackField({ edge }: EdgeFallbackFieldProps) {
         value={fallbackValue}
         options={FALLBACK_OPTIONS}
         onValueChange={setFallback}
+        note={FALLBACK_NOTE}
         ariaLabel="Fallback"
       />
     </SettingLine>

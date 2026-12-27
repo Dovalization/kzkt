@@ -5,6 +5,7 @@ import { FileText } from "lucide-react";
 import { useStore } from "zustand";
 
 import { Button } from "@/components/ui/button";
+import { ChooseMenu } from "@/components/ui/choose-menu";
 import {
   Dialog,
   DialogContent,
@@ -13,17 +14,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { SelectTrigger, SelectValue } from "@/components/ui/select";
 
 import { components } from "./registry";
 import { buildSlipRepair, formatSlipLine, getSlipPlace, isDroppedOnSave } from "./slip-repair";
 
+import type { ChooseEntry } from "@/components/ui/choose-menu";
 import type { DesignStore, DesignStoreState } from "@/design/store";
 import type { FileSlip } from "kzkt/design/format/slips";
 
@@ -128,25 +124,19 @@ export function SlipRow({ slip, board, onRepair, onEntryChange }: SlipRowProps) 
 }
 
 export function EntrySelect({ slip, board, place, onEntryChange }: EntrySelectProps) {
-  const names = Object.fromEntries(
-    board.design.nodes.map(({ id }) => [id, getNodeDisplayName(id, board.design, components)]),
-  );
-  const handleChange = (nodeId: unknown) => {
-    onEntryChange(slip, String(nodeId));
+  const entries = board.design.nodes.map(({ id }): ChooseEntry<string> => ({
+    value: id,
+    name: getNodeDisplayName(id, board.design, components),
+  }));
+  const handleChange = (nodeId: string) => {
+    onEntryChange(slip, nodeId);
   };
 
   return (
-    <Select items={names} value={null} onValueChange={handleChange}>
+    <ChooseMenu value={null} entries={entries} onValueChange={handleChange}>
       <SelectTrigger aria-label={`Entry point of ${place}`} className="w-48 shrink-0">
         <SelectValue placeholder="Choose the entry point" />
       </SelectTrigger>
-      <SelectContent>
-        {Object.entries(names).map(([id, name]) => (
-          <SelectItem key={id} value={id} label={name}>
-            {name}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    </ChooseMenu>
   );
 }

@@ -67,8 +67,8 @@ const written = (): Edge => JSON.parse(screen.getByLabelText("written").textCont
 /** The call is a pill in the header, and its list names each call with one line under it. */
 const chooseCall = async (option: RegExp) => {
   const user = userEvent.setup();
-  await user.click(screen.getByRole("button", { name: /^Call: / }));
-  await user.click(await screen.findByRole("menuitemradio", { name: option }));
+  await user.click(screen.getByRole("combobox", { name: /^Call: / }));
+  await user.click(await screen.findByRole("option", { name: option }));
 };
 
 const choose = async (select: string, option: RegExp) => {
@@ -174,6 +174,18 @@ describe("the fallback of a call (A13)", () => {
     await choose("Fallback", /^None$/);
 
     expect(written()).not.toHaveProperty("fallback");
+  });
+
+  it("opens the list on a press, with what is not counted under it, and no panel over it", async () => {
+    const user = userEvent.setup();
+    open();
+
+    await user.click(screen.getByRole("combobox", { name: "Fallback" }));
+
+    expect(await screen.findByRole("listbox")).toHaveAccessibleDescription(
+      "Not counted for stale cache and default value: how old the data is, and what a wrong default costs.",
+    );
+    expect(screen.queryByRole("dialog", { name: "Fallback" })).toBeNull();
   });
 
   it("undoes a chosen fallback", async () => {
