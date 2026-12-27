@@ -569,6 +569,32 @@ describe("resolveFix", () => {
     });
   });
 
+  it("capacity.at-limit: sizes a store with a shard count that nobody could type", () => {
+    // The inspector stops at 4,096. A file does not, and the search listed each size up to it.
+    const rule = ruleFor("capacity.at-limit");
+    const shards = 1_000_000_000;
+    const design: Design = {
+      title: "A billion shards",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "db", componentId: "nosql-store", replicas: 1, params: { shards } },
+      ],
+      edges: [edge("client-db", "client", "db")],
+    };
+    const { input, solution } = solveDesign(design, 15);
+    const [subject] = findingsAt(rule, design, 15)[0]?.subjects ?? [];
+    if (!subject) throw new Error("fixture: expected the full store to fire");
+
+    const repaired = applyFix(
+      design,
+      resolveFix(rule, subject, design, COMPONENTS, solution, input),
+    );
+
+    const replicas = repaired.nodes.find((node) => node.id === "db")?.replicas ?? 0;
+    expect(shards % replicas).toBe(0);
+    expect(findingsAt(rule, repaired, 15)).toEqual([]);
+  });
+
   it("datastore.hot-shard: adds a whole copy of every shard, because a machine past one holds a single shard", () => {
     const rule = ruleFor("datastore.hot-shard");
     const design: Design = {

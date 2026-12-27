@@ -794,6 +794,25 @@ describe("getEdgeWaitMs", () => {
     expect(waitAt(0.2)).toBeCloseTo(0, 4);
   });
 
+  it("reads the wait of an almost constant target as that of a constant one", () => {
+    // MODEL.md §8 item 59: on a narrow step of the distribution the search stopped before it.
+    const waitAt = (p99Ms: number, errorRate: number, quantile: number) =>
+      getEdgeWaitMs(edge({ retry: { attempts: 3 } }), "default", {
+        target: { p50Ms: 10, p99Ms },
+        errorRate,
+        quantile,
+        parallelCalls: 1,
+      });
+
+    for (const errorRate of [0.02, 0.2, 0.6]) {
+      for (const quantile of [0.5, 0.9, 0.97, P99]) {
+        const constant = waitAt(10, errorRate, quantile);
+        expect(waitAt(10.00001, errorRate, quantile)).toBeCloseTo(constant, 2);
+        expect(waitAt(10.0001, errorRate, quantile)).toBeCloseTo(constant, 2);
+      }
+    }
+  });
+
   it("reads a shed fallback's wait the same under a timeout that cannot fire", () => {
     // MODEL.md §8 item 48: a 10⁹ ms timeout made the search stop at a bracket of
     // about a second, and the wait read 0.

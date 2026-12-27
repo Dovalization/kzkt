@@ -17,6 +17,9 @@ rule fires on says so here, because a build can go red with no change to the des
 - **`kzkt/design@2` is the version of a file with `ignore`.** A file without the key stays at
   `kzkt/design@1`. 0.3.0 refuses a file at `@2` by name, so upgrade the gate before a design switches
   a rule off. In a file at `@1`, 0.3.0 drops the key, and `kzkt fmt` removes it.
+- **A very long service time no longer holds the solve.** A node with millions of servers at work,
+  as one mistyped `serviceTimeP99Ms` gives, held `kzkt check` for minutes in a design with a
+  retried call. It answers at once now.
 - **A thread pool counts a call by the share of the requests that make it.** The change is for a
   call with a `trafficShare` below 1, from a service with a thread pool. Before, such a call held
   a thread in each request above a share of one half, and in almost none below. Now it holds a
@@ -236,6 +239,9 @@ rule fires on says so here, because a build can go red with no change to the des
 - **A fleet with a scaler that is declared at 0 replicas is not `down` while it answers.** Its status
   now comes from the replicas that the scaler runs. A rule that asks for a status can change its
   answer for such a node.
+- **The wait of a retried call is right where the target takes almost the same time for each
+  request.** The search for it could stop before the answer, too high or too low. No design that
+  ships with kzkt changes.
 
 ## 0.3.0 (2026-12-16)
 
