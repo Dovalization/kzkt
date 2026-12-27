@@ -71,7 +71,7 @@ const openPreview = async (
   );
   await userEvent.click(await screen.findByRole("button", { name: "Preview fix" }));
   const dialog = await screen.findByRole("dialog");
-  await within(dialog).findByRole("button", { name: /^Apply/ });
+  await within(dialog).findByRole("button", { name: /^(Apply|Show)/ });
   return dialog;
 };
 
@@ -123,7 +123,7 @@ describe("what a fix does to the issue of its window", () => {
     );
   });
 
-  it("says so in red where the design serves less, with the new issues", async () => {
+  it("offers no fix where the design would serve less, and names where the requests fail", async () => {
     const dialog = await openStarter(
       "checkout.fan-out",
       { ruleId: FULL_TARGET, trafficFactor: 4 },
@@ -131,8 +131,9 @@ describe("what a fix does to the issue of its window", () => {
     );
 
     expect(dialog).toHaveTextContent(
-      "Serves fewer requests than nowOrder records is full next and refuses ≈65% of its requests. 1 other node is full too. This adds 4 issues.",
+      /More replicas do not help.*of the requests still fail, most of them at Order records\./,
     );
+    expect(within(dialog).queryByRole("button", { name: /^Apply/ })).toBeNull();
   });
 
   it("says why the new size is enough, at the foot of the window", async () => {
@@ -157,13 +158,13 @@ describe("what a fix does to the issue of its window", () => {
   });
 
   it("names a new issue, and offers the fix as usual where nothing else is wrong", async () => {
-    const dialog = await openStarter("timeline.fan-out", {
-      ruleId: FULL_TARGET,
-      trafficFactor: 4,
+    const dialog = await openStarter("feed.read-path", {
+      ruleId: "capacity.at-limit",
+      trafficFactor: 8,
     });
 
     expect(dialog).toHaveTextContent(
-      "This adds 2 issuesMany calls into a nearly full node and Little capacity left.",
+      "This adds 2 issuesEmpty cache overloads the database and Little capacity left.",
     );
     expect(within(dialog).getByRole("button", { name: "Apply fix" })).toBeInTheDocument();
   });
