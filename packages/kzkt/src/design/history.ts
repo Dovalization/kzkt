@@ -8,7 +8,6 @@ import {
   EdgePatch,
   EdgeRoute,
   Group,
-  IgnoreEntry,
   LayoutHint,
   NodeInstance,
   ObservedFigures,
@@ -133,8 +132,17 @@ export type Command =
    */
   | { op: "setTitle"; title: string }
   | { op: "setDescription"; description: string }
-  /** The whole list of switched-off rules. An empty list takes the key out. */
-  | { op: "setIgnores"; ignore: IgnoreEntry[] }
+  /**
+   * One entry of `ignore` on or off, so that a replay adds to the list of the other side.
+   * `isRestore` puts back an entry that the design held, also one whose place it does not have.
+   */
+  | {
+      op: "setIgnore";
+      rule: string;
+      at?: string | undefined;
+      isIgnored: boolean;
+      isRestore?: boolean | undefined;
+    }
   | { op: "batch"; label: string; commands: Command[] };
 
 /**
@@ -204,7 +212,13 @@ export const Command: z.ZodType<Command> = z.lazy(() =>
     z.object({ op: z.literal("reverseEdge"), edgeId: z.string() }),
     z.object({ op: z.literal("setTitle"), title: z.string() }),
     z.object({ op: z.literal("setDescription"), description: z.string() }),
-    z.object({ op: z.literal("setIgnores"), ignore: z.array(IgnoreEntry) }),
+    z.object({
+      op: z.literal("setIgnore"),
+      rule: z.string(),
+      at: z.string().optional(),
+      isIgnored: z.boolean(),
+      isRestore: z.boolean().optional(),
+    }),
     z.object({ op: z.literal("batch"), label: z.string(), commands: z.array(Command) }),
   ]),
 );

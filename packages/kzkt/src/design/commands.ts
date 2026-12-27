@@ -16,11 +16,18 @@ import {
   unsetEdgeRoute,
   withoutRoutes,
 } from "./edge-commands";
-import { withIgnores, withoutIgnoresAt } from "./ignore";
+import {
+  buildIgnoreList,
+  buildIgnoreSwitches,
+  dropIgnoresAt,
+  listPlaceIds,
+  toIgnoreKey,
+  withIgnores,
+} from "./ignore";
 import { getGroup } from "./lookup";
 import { withoutFieldProvenance, withProvenanceRestore } from "./provenance";
 
-import type { Design, Group, LayoutHint, NodeInstance } from "./design";
+import type { Design, Group, IgnoreEntry, LayoutHint, NodeInstance } from "./design";
 import type { Command } from "./history";
 
 const mapNode = (
@@ -114,10 +121,6 @@ const removeNode = (design: Design, command: CommandWithOp<"removeNode">): Comma
       : {}),
   };
 
-  const removedIds = new Set([command.nodeId, ...orphanedIds]);
-  const ignore = withoutIgnoresAt(design.ignore ?? [], removedIds);
-  const isIgnoreDropped = ignore.length < (design.ignore?.length ?? 0);
-
   const layout = design.layout?.[command.nodeId];
   const nodeIndex = design.nodes.findIndex((candidate) => candidate.id === command.nodeId);
   const restore: Command[] = [
@@ -132,16 +135,12 @@ const removeNode = (design: Design, command: CommandWithOp<"removeNode">): Comma
       return route ? [{ op: "setEdgeRoute", edgeId: edge.id, route }] : [];
     }),
     ...evicted.map((group): Command => ({ op: "setGroup", group })),
-    ...(isIgnoreDropped
-      ? ([{ op: "setIgnores", ignore: design.ignore ?? [] }] satisfies Command[])
-      : []),
   ];
+  const dropped = dropIgnoresAt(withoutNode, new Set([command.nodeId, ...orphanedIds]));
+  restore.push(...dropped.restore);
 
   return {
-    design: withoutLayoutHint(
-      withoutRoutes(withIgnores(withoutNode, ignore), orphanedIds),
-      command.nodeId,
-    ),
+    design: withoutLayoutHint(withoutRoutes(dropped.design, orphanedIds), command.nodeId),
     inverse: { op: "batch", label: `restored ${command.nodeId}`, commands: restore },
     dirty: buildDirtySet({
       // The nodes at the far end of each cascaded edge repaint too — their
@@ -649,11 +648,28 @@ const setTitle = (design: Design, command: CommandWithOp<"setTitle">): CommandRe
 };
 
 /** No node draws the list, so nothing is dirty: the issues are read from the design again. */
-const setIgnores = (design: Design, command: CommandWithOp<"setIgnores">): CommandResult => ({
-  design: withIgnores(design, command.ignore),
-  dirty: buildEmptyDirtySet(),
-  inverse: { op: "setIgnores", ignore: design.ignore ?? [] },
-});
+const setIgnore = (design: Design, command: CommandWithOp<"setIgnore">): CommandResult => {
+  const { rule, at, isIgnored, isRestore = false } = command;
+  const entry: IgnoreEntry = at === undefined ? { rule } : { rule, at };
+  const isMissingPlace = at !== undefined && !listPlaceIds(design).has(at);
+  if (isIgnored && !isRestore && isMissingPlace) {
+    throw new CommandError("setIgnore", `no node and no edge is \`${at}\``);
+  }
+
+  const before = design.ignore ?? [];
+  const next = isIgnored
+    ? buildIgnoreList([...before, entry])
+    : before.filter((each) => toIgnoreKey(each) !== toIgnoreKey(entry));
+  return {
+    design: withIgnores(design, next),
+    dirty: buildEmptyDirtySet(),
+    inverse: {
+      op: "batch",
+      label: "restored the ignored rules",
+      commands: buildIgnoreSwitches(next, before),
+    },
+  };
+};
 
 /**
  * Trimmed, and a blank description takes the key out, and `meta` with it when nothing else is
@@ -836,8 +852,8 @@ export function applyCommand(design: Design, command: Command): CommandResult {
       return setTitle(design, command);
     case "setDescription":
       return setDescription(design, command);
-    case "setIgnores":
-      return setIgnores(design, command);
+    case "setIgnore":
+      return setIgnore(design, command);
     // All-or-nothing for free, from purity: a command that throws halfway
     // leaves the caller holding the design it passed in.
     case "batch":

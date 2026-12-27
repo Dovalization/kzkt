@@ -1,4 +1,5 @@
 import type { Design, IgnoreEntry } from "./design";
+import type { Command } from "./history";
 
 /** One key for each rule and place, so that two entries of the same are one. */
 export const toIgnoreKey = ({ rule, at }: IgnoreEntry): string =>
@@ -26,11 +27,71 @@ export const buildIgnoreList = (entries: readonly IgnoreEntry[]): IgnoreEntry[] 
   );
 };
 
-/** The list with no entry that names one of these nodes or edges. */
-export const withoutIgnoresAt = (
-  entries: readonly IgnoreEntry[],
-  removedIds: ReadonlySet<string>,
-): IgnoreEntry[] => entries.filter(({ at }) => at === undefined || !removedIds.has(at));
+/** The ids that an entry can name in this design. */
+export const listPlaceIds = ({ nodes, edges }: Pick<Design, "nodes" | "edges">): Set<string> =>
+  new Set([...nodes, ...edges].map(({ id }) => id));
+
+export interface DroppedIgnores {
+  design: Design;
+  /** What puts the entries back, in the undo of the command that dropped them. */
+  restore: Command[];
+}
+
+const dropWhere = (design: Design, isGone: (at: string) => boolean): DroppedIgnores => {
+  const isDropped = ({ at }: IgnoreEntry) => at !== undefined && isGone(at);
+  const dropped = (design.ignore ?? []).filter(isDropped);
+  if (dropped.length === 0) return { design, restore: [] };
+
+  return {
+    design: withIgnores(
+      design,
+      (design.ignore ?? []).filter((entry) => !isDropped(entry)),
+    ),
+    restore: dropped.map((entry) => ({
+      op: "setIgnore" as const,
+      ...entry,
+      isIgnored: true,
+      isRestore: true,
+    })),
+  };
+};
+
+/**
+ * The design with no entry at these nodes and edges, which are gone from it. An id that another
+ * node or edge still has keeps its entry, because a node and a call can have the same id.
+ */
+export const dropIgnoresAt = (design: Design, ids: ReadonlySet<string>): DroppedIgnores => {
+  const kept = listPlaceIds(design);
+  return dropWhere(design, (at) => ids.has(at) && !kept.has(at));
+};
+
+/** A call that moves is another connection. A node that has the same id keeps the entry. */
+export const dropIgnoresOfMovedCall = (design: Design, edgeId: string): DroppedIgnores => {
+  const isNodeToo = design.nodes.some(({ id }) => id === edgeId);
+  return dropWhere(design, (at) => at === edgeId && !isNodeToo);
+};
+
+/** The commands that turn one list into the other: first what goes off, then what comes on. */
+export const buildIgnoreSwitches = (
+  from: readonly IgnoreEntry[],
+  to: readonly IgnoreEntry[],
+): Command[] => {
+  const fromKeys = new Set(from.map(toIgnoreKey));
+  const toKeys = new Set(to.map(toIgnoreKey));
+  return [
+    ...from
+      .filter((entry) => !toKeys.has(toIgnoreKey(entry)))
+      .map((entry) => ({ op: "setIgnore" as const, ...entry, isIgnored: false })),
+    ...to
+      .filter((entry) => !fromKeys.has(toIgnoreKey(entry)))
+      .map((entry) => ({
+        op: "setIgnore" as const,
+        ...entry,
+        isIgnored: true,
+        isRestore: true,
+      })),
+  ];
+};
 
 /** The design with the list, or with no key where the list is empty. */
 export const withIgnores = (design: Design, entries: readonly IgnoreEntry[]): Design => {

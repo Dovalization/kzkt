@@ -8,7 +8,7 @@ import {
 } from "./command-result";
 import { type Design, Edge, type EdgePatch, type EdgeRoute } from "./design";
 import { buildDirtySet, buildEdgeDirtySet } from "./dirty-set";
-import { withIgnores, withoutIgnoresAt } from "./ignore";
+import { dropIgnoresAt, dropIgnoresOfMovedCall } from "./ignore";
 import { buildProvenanceClearingPatch, withoutEntries } from "./provenance";
 
 import type { Command } from "./history";
@@ -52,21 +52,17 @@ export const removeEdge = (design: Design, command: CommandWithOp<"removeEdge">)
     edge,
     index: design.edges.findIndex((candidate) => candidate.id === command.edgeId),
   };
-  const ignore = withoutIgnoresAt(design.ignore ?? [], new Set([command.edgeId]));
-  const isIgnoreDropped = ignore.length < (design.ignore?.length ?? 0);
+  const dropped = dropIgnoresAt(
+    { ...design, edges: design.edges.filter((candidate) => candidate.id !== command.edgeId) },
+    new Set([command.edgeId]),
+  );
   const restoring: Command[] = [
     ...(route ? [{ op: "setEdgeRoute", edgeId: command.edgeId, route } as const] : []),
-    ...(isIgnoreDropped ? [{ op: "setIgnores", ignore: design.ignore ?? [] } as const] : []),
+    ...dropped.restore,
   ];
 
   return {
-    design: withoutRoutes(
-      withIgnores(
-        { ...design, edges: design.edges.filter((candidate) => candidate.id !== command.edgeId) },
-        ignore,
-      ),
-      new Set([command.edgeId]),
-    ),
+    design: withoutRoutes(dropped.design, new Set([command.edgeId])),
     dirty: buildEdgeDirtySet(edge),
     inverse:
       restoring.length === 0
@@ -135,15 +131,29 @@ export const patchEdge = (design: Design, command: CommandWithOp<"patchEdge">): 
     Object.keys(patch).map((key) => [key, before[key]]),
   ) as EdgePatch;
 
+  const patched: Design = {
+    ...design,
+    edges: design.edges.map((candidate) => (candidate.id === command.edgeId ? next : candidate)),
+  };
+  const isMoved = next.from.nodeId !== edge.from.nodeId || next.to.nodeId !== edge.to.nodeId;
+  const dropped = isMoved
+    ? dropIgnoresOfMovedCall(patched, command.edgeId)
+    : { design: patched, restore: [] };
+  const undoPatch: Command = { op: "patchEdge", edgeId: command.edgeId, patch: restore };
+
   return {
-    design: {
-      ...design,
-      edges: design.edges.map((candidate) => (candidate.id === command.edgeId ? next : candidate)),
-    },
+    design: dropped.design,
     // Rewiring dirties four nodes, not two: the ends it left as well as the
     // ends it arrived at.
     dirty: buildEdgeDirtySet(edge, next),
-    inverse: { op: "patchEdge", edgeId: command.edgeId, patch: restore },
+    inverse:
+      dropped.restore.length === 0
+        ? undoPatch
+        : {
+            op: "batch",
+            label: `restored ${command.edgeId}`,
+            commands: [undoPatch, ...dropped.restore],
+          },
   };
 };
 
@@ -219,23 +229,30 @@ export const reverseEdge = (
   };
   const swapBack: Command = { op: "reverseEdge", edgeId: command.edgeId };
 
-  return {
-    design: {
+  const dropped = dropIgnoresOfMovedCall(
+    {
       ...design,
       edges: design.edges.map((each) => (each.id === command.edgeId ? reversed : each)),
       ...(reversedRoute ? { routes: { ...design.routes, [command.edgeId]: reversedRoute } } : {}),
     },
+    command.edgeId,
+  );
+  const restoring: Command[] = [
+    ...(isLosingAnEntry || isLosingAPort
+      ? [{ op: "patchEdge", edgeId: command.edgeId, patch: lost } as const]
+      : []),
+    ...dropped.restore,
+  ];
+
+  return {
+    design: dropped.design,
     dirty: buildDirtySet({
       edges: new Set([command.edgeId]),
       nodes: new Set([edge.from.nodeId, edge.to.nodeId]),
     }),
     inverse:
-      isLosingAnEntry || isLosingAPort
-        ? {
-            op: "batch",
-            label: `restored ${command.edgeId}`,
-            commands: [swapBack, { op: "patchEdge", edgeId: command.edgeId, patch: lost }],
-          }
-        : swapBack,
+      restoring.length === 0
+        ? swapBack
+        : { op: "batch", label: `restored ${command.edgeId}`, commands: [swapBack, ...restoring] },
   };
 };

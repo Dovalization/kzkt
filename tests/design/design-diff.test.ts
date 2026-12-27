@@ -303,7 +303,7 @@ describe("completeness against the canonical form", () => {
     removeGroup: { op: "removeGroup", groupId: "existing" },
     setTitle: { op: "setTitle", title: "Renamed" },
     setDescription: { op: "setDescription", description: "What this is for." },
-    setIgnores: { op: "setIgnores", ignore: [{ rule: "cache.is-the-store" }] },
+    setIgnore: { op: "setIgnore", rule: "cache.is-the-store", isIgnored: true },
   };
 
   it.each(Object.entries(EVERY_COMMAND))(

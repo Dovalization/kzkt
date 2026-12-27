@@ -1,10 +1,11 @@
+import { applyCommand } from "./commands";
 import { diffDesigns } from "./diff";
 import {
   buildEdgeDisplayName,
   formatEdgeDisplayName,
   type RequestClassTitle,
 } from "./display-name";
-import { buildIgnoreList, toIgnoreKey } from "./ignore";
+import { listPlaceIds, toIgnoreKey } from "./ignore";
 import { getEdge, getGroup, getNode } from "./lookup";
 
 import type { Design, EdgePatch } from "./design";
@@ -327,7 +328,7 @@ export const toChangeset = (
           },
         ];
 
-  return [
+  const edits = [
     ...additions,
     ...moves,
     ...removals,
@@ -337,32 +338,53 @@ export const toChangeset = (
     ...groups,
     ...title,
     ...description,
-    ...buildIgnoreEdit(diff, onto, afterDesign),
   ];
+  return [...edits, ...buildIgnoreEdits(diff, onto, afterDesign, edits)];
+};
+
+/** What the edits leave of a design, where one that cannot be made is left out as a replay does. */
+const applyWhatFits = (design: Design, edits: readonly LabelledCommand[]): Design =>
+  edits.reduce((current, { command }) => {
+    try {
+      return applyCommand(current, command).design;
+    } catch {
+      return current;
+    }
+  }, design);
+
+/** A call that goes between other nodes now is another connection than the one that was meant. */
+const isSamePlace = (at: string, meant: Design, result: Design): boolean => {
+  const edge = getEdge(result, at);
+  const meantEdge = getEdge(meant, at);
+  if (edge === undefined || meantEdge === undefined) return listPlaceIds(result).has(at);
+  return edge.from.nodeId === meantEdge.from.nodeId && edge.to.nodeId === meantEdge.to.nodeId;
 };
 
 /**
- * One edit for the whole list: what this side added goes onto theirs, and what it took out goes
- * from it. An entry at a node or an edge that neither side still has goes too.
+ * One edit for each entry, after the other edits: an entry at a place that the result does not
+ * have, or at a call that the other side moved, is not added.
  */
-const buildIgnoreEdit = (diff: DesignDiff, onto: Design, after: Design): LabelledCommand[] => {
+const buildIgnoreEdits = (
+  diff: DesignDiff,
+  onto: Design,
+  after: Design,
+  edits: readonly LabelledCommand[],
+): LabelledCommand[] => {
   if (diff.ignoresAdded.length === 0 && diff.ignoresRemoved.length === 0) return [];
 
-  const removed = new Set(diff.ignoresRemoved.map(toIgnoreKey));
-  const goneIds = new Set([...diff.nodesRemoved, ...diff.edgesRemoved]);
-  const places = new Set(
-    [onto, after].flatMap(({ nodes, edges }) => [...nodes, ...edges].map(({ id }) => id)),
+  const result = applyWhatFits(onto, edits);
+  const added = diff.ignoresAdded.filter(
+    ({ at }) => at === undefined || isSamePlace(at, after, result),
   );
-  const kept = (onto.ignore ?? []).filter((entry) => !removed.has(toIgnoreKey(entry)));
-  const merged = [...kept, ...diff.ignoresAdded].filter(
-    ({ at }) => at === undefined || (places.has(at) && !goneIds.has(at)),
-  );
-
   return [
-    {
-      command: { op: "setIgnores" as const, ignore: buildIgnoreList(merged) },
-      label: "changed what is ignored",
-    },
+    ...diff.ignoresRemoved.map((entry) => ({
+      command: { op: "setIgnore" as const, ...entry, isIgnored: false },
+      label: "stopped ignoring a rule",
+    })),
+    ...added.map((entry) => ({
+      command: { op: "setIgnore" as const, ...entry, isIgnored: true },
+      label: "ignored a rule",
+    })),
   ];
 };
 
@@ -442,6 +464,10 @@ const reachesRemoved = (
   return hasEdgeReaching || hasGroupReaching || hasIgnoreReaching;
 };
 
+/** Whether one side switched a rule off at a place that the other side removed or moved. */
+const ignoresAGonePlace = (diff: DesignDiff, side: Design, other: Design): boolean =>
+  diff.ignoresAdded.some(({ at }) => at !== undefined && !isSamePlace(at, side, other));
+
 export const isDisjoint = (base: Design, mine: Design, theirs: Design): boolean => {
   const mineDiff = diffDesigns(base, mine);
   const theirsDiff = diffDesigns(base, theirs);
@@ -451,6 +477,8 @@ export const isDisjoint = (base: Design, mine: Design, theirs: Design): boolean 
   if (hasSharedElement) return false;
 
   return !(
+    ignoresAGonePlace(mineDiff, mine, theirs) ||
+    ignoresAGonePlace(theirsDiff, theirs, mine) ||
     reachesRemoved(new Set(mineDiff.nodesRemoved), theirsDiff, theirs) ||
     reachesRemoved(new Set(theirsDiff.nodesRemoved), mineDiff, mine)
   );
