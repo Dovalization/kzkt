@@ -15,6 +15,7 @@ import type { LargeSize } from "@/simulation/large-sizes";
 import type { MovedLimit } from "@/simulation/moved-limits";
 import type { Design } from "kzkt/design/design";
 import type { MessageLoss } from "kzkt/design/fix-proof";
+import type { LostMessageShares } from "kzkt/simulation/figure-moves";
 import type { Finding, SolveResult } from "kzkt/simulation/output";
 import type { FindingsComparison } from "kzkt/simulation/rules/findings-pipeline";
 import type { ReactNode } from "react";
@@ -41,6 +42,8 @@ export interface FixEffects {
   largeSizes: readonly LargeSize[];
   /** Where the fix loses a larger share of the messages, though it delivers no fewer. */
   messageLoss: MessageLoss | undefined;
+  /** The share of the messages that the async calls lose, now and with the fix. */
+  lostMessages?: LostMessageShares;
 }
 
 type FixMessage =

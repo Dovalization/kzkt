@@ -3,7 +3,7 @@
 import { cloneElement, useMemo, useRef, useState } from "react";
 
 import { applyCommand } from "kzkt/design/commands";
-import { findMessageLoss } from "kzkt/design/fix-proof";
+import { findMessageLoss, readLostMessageShares } from "kzkt/design/fix-proof";
 import { type FigureMove, listFigureMoves } from "kzkt/simulation/figure-moves";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings, compareFindings } from "kzkt/simulation/rules/findings-pipeline";
@@ -96,9 +96,13 @@ interface Preview {
  * not show.
  */
 export const describeFixMoves = (
-  preview: Pick<FixEffects, "currentSystem" | "resultingSystem">,
+  preview: Pick<FixEffects, "currentSystem" | "resultingSystem" | "lostMessages">,
 ): string | undefined => {
-  const moved = listFigureMoves(preview.currentSystem, preview.resultingSystem)
+  const moved = listFigureMoves(
+    preview.currentSystem,
+    preview.resultingSystem,
+    preview.lostMessages,
+  )
     .filter((move) => move.label !== "Cost")
     .map((move) => `${move.label.toLowerCase()} ${move.before} → ${move.after}`);
   return moved.length > 0 ? `${moved.join(", ")}.` : undefined;
@@ -138,12 +142,15 @@ const buildOutcome = (pending: PendingFix, work: FixWork): Outcome | undefined =
     buildRuleContext(candidate, after, components, input.workload, input.trafficFactor),
   ).filter((each) => !pending.ignoredRuleIds.has(each.ruleId));
   const sizedNodeIds = listSizedNodeIds(command);
+  const current = { design: input.design, solution };
+  const resulting = { design: candidate, solution: after };
+  const lostMessages = readLostMessageShares(current, resulting);
   return {
     kind: "preview",
     preview: {
       command,
       changes: listSubjectChanges(command, input.design, components),
-      moves: listFigureMoves(solution.system, after.system),
+      moves: listFigureMoves(solution.system, after.system, lostMessages),
       after,
       effects: {
         design: input.design,
@@ -154,10 +161,8 @@ const buildOutcome = (pending: PendingFix, work: FixWork): Outcome | undefined =
         sizedNodeIds,
         movedLimits: findMovedLimits(solution, after, sizedNodeIds),
         largeSizes: findLargeSizes(input.design, candidate, after, input.workload, components),
-        messageLoss: findMessageLoss(
-          { design: input.design, solution },
-          { design: candidate, solution: after },
-        ),
+        messageLoss: findMessageLoss(current, resulting),
+        lostMessages,
       },
       loadCheck: { current: input, candidate: { ...input, design: candidate } },
     },

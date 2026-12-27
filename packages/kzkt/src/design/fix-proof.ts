@@ -4,6 +4,7 @@ import { isAwaited } from "kzkt/simulation/solver/edge";
 
 import type { Design } from "./design";
 import type { Command } from "./history";
+import type { LostMessageShares } from "kzkt/simulation/figure-moves";
 import type { Finding, FindingSubject, SolveResult } from "kzkt/simulation/output";
 
 /** Where the requests or the messages still fail after a fix, and what share of them. */
@@ -63,6 +64,15 @@ const getFailedShares = (
 ): Record<RemainingFailure["of"], number> => ({
   requests: solution.system.errorRate,
   messages: getLostShare(getMessageFlow(design, solution)),
+});
+
+/** The share of the messages that the async calls lose, before a change and after it. */
+export const readLostMessageShares = (
+  before: { design: Design; solution: SolveResult },
+  after: { design: Design; solution: SolveResult },
+): LostMessageShares => ({
+  before: getLostShare(getMessageFlow(before.design, before.solution)),
+  after: getLostShare(getMessageFlow(after.design, after.solution)),
 });
 
 /** Where a change loses a larger share of the messages: the node, and the share before and after. */

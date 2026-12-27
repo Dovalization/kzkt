@@ -169,6 +169,15 @@ describe("what a fix does to the issue of its window", () => {
     expect(within(dialog).getByRole("button", { name: "Apply anyway" })).toBeInTheDocument();
   });
 
+  it("shows the share of the messages lost, where the fix gives their consumer room", async () => {
+    const dialog = await openStarter("timeline.fan-out", {
+      ruleId: "queue.consumer-cannot-keep-up",
+      trafficFactor: 2,
+    });
+
+    expect(dialog).toHaveTextContent("Messages lost 2.5% to 0.0%");
+  });
+
   it("names a new issue, and offers the fix as usual where nothing else is wrong", async () => {
     const dialog = await openStarter("feed.read-path", {
       ruleId: "capacity.at-limit",
