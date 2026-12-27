@@ -765,7 +765,7 @@ export const toModelLimits = (edge: Edge): ModelLimit[] => [
           caption:
             edge.awaited === true
               ? "Async, and awaited — this edge's latency and failure ARE in the caller's call wait, modelled exactly as a synchronous downstream call's would be. What stays unmodelled is what a steady-state walk was never going to reach: backlog as a bursty buffer, consistency lag, message ordering."
-              : "Async, so the caller does not wait on this. What it does add — backlog, consistency lag, load on the consumer — is real and is not modelled.",
+              : "Async, so the caller does not wait on this. The consumer still gets its load. What stays unmodelled is what a steady-state walk was never going to reach: backlog as a bursty buffer, consistency lag, message ordering.",
         },
       ]
     : []),
