@@ -3,7 +3,8 @@ import { formatPath, tryParseDesignText } from "kzkt/design/format/text";
 import { listFigureMoves } from "kzkt/simulation/figure-moves";
 import { compareSolves } from "kzkt/simulation/solve-diff";
 
-import { solveSource } from "./check";
+import { readSource, solveSource } from "./check";
+import { listIgnoreChanges } from "./diff-ignores";
 import { buildNodeNames } from "./solve-report";
 
 import type { CheckOptions, DesignSource, SolvedSource } from "./check";
@@ -42,7 +43,7 @@ export interface ChangedParts {
 
 export type DesignComparison =
   /** Not in the base at all. Every number is new, so there is nothing to subtract. */
-  | { kind: "added"; path: string }
+  | { kind: "added"; path: string; ignores: string[] }
   /** In the base and gone from the head. */
   | { kind: "removed"; path: string }
   /**
@@ -53,7 +54,7 @@ export type DesignComparison =
   /** Only the named profiles of the workload differ, and `diff` solves none of them. */
   | { kind: "profiles-only"; path: string }
   /** The document changed and moved nothing that the comparison reads. A cost can still differ. */
-  | { kind: "quiet"; path: string; board: BoardChange; changed: ChangedParts }
+  | { kind: "quiet"; path: string; board: BoardChange; changed: ChangedParts; ignores: string[] }
   | {
       kind: "moved";
       path: string;
@@ -66,6 +67,8 @@ export type DesignComparison =
        * systems and nothing about the edit.
        */
       changed: ChangedParts;
+      /** What the change switches off or on again, one line for each entry. */
+      ignores: string[];
     }
   /** One side would not parse or does not hold together. A comparison needs both. */
   | { kind: "unreadable"; path: string; reason: string };
@@ -148,6 +151,15 @@ const toBoardChange = (
   };
 };
 
+/** What a design that the base does not have switches off, so that its list is seen. */
+const listIgnoresOfNewDesign = (source: DesignSource, options: CheckOptions): string[] => {
+  const read = readSource(source, options.components);
+  if (read.kind !== "read") return [];
+  const nodeNames = buildNodeNames(read.design, options.components);
+  const { ignore: _ignored, ...bare } = read.design;
+  return listIgnoreChanges({ design: bare, nodeNames }, { design: read.design, nodeNames });
+};
+
 /**
  * Every design on either side, paired by the path it sits at.
  *
@@ -170,7 +182,9 @@ export const diffDesigns = (
   const compared = head.map((source): DesignComparison => {
     const path = source.design.designPath;
     const before = baseByPath.get(path);
-    if (before === undefined) return { kind: "added", path };
+    if (before === undefined) {
+      return { kind: "added", path, ignores: listIgnoresOfNewDesign(source, options) };
+    }
 
     const after = solveSource(source, options);
     const previous = solveSource(before, options);
@@ -189,9 +203,14 @@ export const diffDesigns = (
 
     const comparison = compareSolves(previous.solution, after.solution);
     const board = toBoardChange(previous, after, comparison, options.components);
+    const toSide = ({ design }: Solved) => ({
+      design,
+      nodeNames: buildNodeNames(design, options.components),
+    });
+    const ignores = listIgnoreChanges(toSide(previous), toSide(after));
     return isQuiet(comparison)
-      ? { kind: "quiet", path, board, changed }
-      : { kind: "moved", path, comparison, board, changed };
+      ? { kind: "quiet", path, board, changed, ignores }
+      : { kind: "moved", path, comparison, board, changed, ignores };
   });
 
   const slipsByFile = head

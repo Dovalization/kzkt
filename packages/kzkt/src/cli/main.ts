@@ -303,6 +303,7 @@ const runCheck = (
       components: COMPONENT_REGISTRY,
       rules: RULES,
       gateProfiles: config.gateProfiles,
+      ignoredRules: ignored,
     });
   });
 
@@ -328,6 +329,7 @@ const runCheck = (
     report.annotations.some(
       (each) =>
         blocking.has(each.severity) &&
+        !each.isIgnored &&
         !ignored.has(each.ruleId) &&
         !reportOnly.includes(each.ruleId),
     );
@@ -465,11 +467,23 @@ const withFileStamp = (document: DesignDocument, file: DesignDocument): DesignDo
   };
 };
 
-/** The path, the line it came from, and one line for each value the reading wrote. */
-const describeRewrite = (designPath: string, parsed: ParsedDocument<DesignDocument>): string => {
+/** The path, the line it came from, and each entry of `ignore` that the rewrite takes out. */
+const describeRewrite = (
+  designPath: string,
+  parsed: ParsedDocument<DesignDocument>,
+  /** "is removed", or what a check says of a file that it does not write. */
+  fate: string,
+): string => {
   const origin =
     parsed.migratedFromSchemaLine === undefined ? "" : ` (from ${parsed.migratedFromSchemaLine})`;
-  return `  ${designPath}${origin}`;
+  const removed = parsed.slips
+    .filter(({ kind }) => kind === "refused-entry")
+    .map(({ keyPath, written }) => {
+      const line = parsed.positions?.get(`ignore[${keyPath[1] ?? ""}]`)?.line;
+      const where = line === undefined ? "" : `line ${line.toString()}: `;
+      return `\n    ${where}an entry of \`ignore\` with \`${written}\`, which switches nothing off, ${fate}`;
+    });
+  return `  ${designPath}${origin}${removed.join("")}`;
 };
 
 const LINK_LEADS_OUTSIDE =
@@ -506,7 +520,8 @@ const runFmt = (root: string, args: Args, write: (text: string) => void): number
       refused.push(`  ${source.design.designPath}: ${LINK_LEADS_OUTSIDE}`);
       return;
     }
-    changed.push(describeRewrite(source.design.designPath, read));
+    const fate = isCheckOnly ? "would be removed" : "is removed";
+    changed.push(describeRewrite(source.design.designPath, read, fate));
     if (!isCheckOnly) writeFileSync(path, formatted, "utf8");
   });
 

@@ -26,6 +26,7 @@ interface SlipRepair {
 /** What is wrong and where, in the names that the board has. */
 export const getSlipPlace = ({ keyPath }: FileSlip, { design, workload }: Board): string => {
   const [section, id = "", ...inner] = keyPath;
+  if (section === "ignore") return "ignore";
   const formatPlace = (name: string, rest: readonly string[]) =>
     [name, ...rest.slice(0, -1)].join(" › ");
 
@@ -97,6 +98,10 @@ export const isSameBoard = (board: Board, other: Board): boolean =>
  * value. The next change of the design writes the file again, and a line that nothing reads goes.
  */
 export const isSlipOpen = (slip: FileSlip, board: Board, boardAsRead: Board): boolean => {
+  // The entry stays in the file, so the line has something to say while the design holds it.
+  if (slip.kind === "unknown-place") {
+    return board.design.ignore?.some(({ at }) => at === slip.written) ?? false;
+  }
   if (slip.kind === "unknown-entry") {
     const [, , classId] = slip.keyPath;
     return board.workload.requestClasses.some(
@@ -106,8 +111,18 @@ export const isSlipOpen = (slip: FileSlip, board: Board, boardAsRead: Board): bo
   return isSameBoard(board, boardAsRead) || buildSlipRepair(slip, board) !== undefined;
 };
 
+/** Whether the next change of the design takes what was written out of the file. */
+export const isDroppedOnSave = ({ kind }: FileSlip): boolean =>
+  kind === "unread-key" || kind === "refused-entry";
+
 /** The line as the file has it, in short. */
-export const formatSlipLine = ({ keyPath, value }: FileSlip): string => {
+export const formatSlipLine = ({ kind, keyPath, value }: FileSlip): string => {
+  if (kind === "refused-entry") {
+    return Object.entries(value as object)
+      .map(([key, written]) => `${key}: ${String(written)}`)
+      .join(", ");
+  }
+  if (keyPath[0] === "ignore") return `at: ${String(value)}`;
   const isLong = typeof value === "object" && value !== null;
   return `${keyPath.at(-1) ?? ""}: ${isLong ? "…" : String(value)}`;
 };
@@ -146,6 +161,20 @@ const buildOneSlipMessage = (slip: FileSlip, board: Board): SlipMessage => {
       repairLabel: canRepair && nodeName !== undefined ? `Use ${nodeName}` : undefined,
     };
   }
+  if (kind === "refused-entry") {
+    return {
+      title: "An ignore entry switches nothing off",
+      description: `It has ${written}, and an entry takes rule and at. ${LINE_GOES}`,
+      repairLabel: undefined,
+    };
+  }
+  if (kind === "unknown-place") {
+    return {
+      title: "An ignored place is not in the design",
+      description: `ignore names ${toShortId(written)}, which is no node and no edge of this design.`,
+      repairLabel: undefined,
+    };
+  }
   return {
     title: `“${written}” has no effect`,
     description: `It is in the file, at ${place}.${askAbout(nearestName)} ${LINE_GOES}`,
@@ -167,12 +196,16 @@ export const buildSlipMessage = (slips: readonly FileSlip[], board: Board): Slip
   const [first, ...others] = slips;
   if (first !== undefined && others.length === 0) return buildOneSlipMessage(first, board);
 
-  const unreadCount = slips.filter(({ kind }) => kind === "unread-key").length;
+  const unreadCount = slips.filter(isDroppedOnSave).length;
+  const isOnlyEntries = slips.every(({ kind }) => kind === "unknown-entry");
+  const unread = isOnlyEntries
+    ? "Requests enter at nodes that are not in the design."
+    : "Lines of it name nodes that are not in the design.";
   return {
     title: "Check the design file",
     description:
       unreadCount === 0
-        ? "Requests enter at nodes that are not in the design."
+        ? unread
         : `${plural(unreadCount, "line", "lines")} of it ${unreadCount === 1 ? "has" : "have"} no effect. Your next change removes ${unreadCount === 1 ? "it" : "them"}.`,
     repairLabel: undefined,
   };

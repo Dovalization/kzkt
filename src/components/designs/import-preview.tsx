@@ -7,6 +7,7 @@ import { MIN_TAIL_REQUEST_COUNT } from "kzkt/design/otel-import/timing";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 
 import { SlipRow } from "@/components/canvas/file-slips-dialog";
+import { isDroppedOnSave } from "@/components/canvas/slip-repair";
 import { buildInferredRows, buildSkippedGroups } from "@/components/designs/import-counts";
 import { EdgeIcon, InferredIcon, NodeIcon, SkippedIcon } from "@/components/ui/icons";
 import { InfoPopover } from "@/components/ui/info-hint";
@@ -88,7 +89,7 @@ function PreviewSlips({ preview, onSlipRepair }: ImportPreviewProps) {
   const entryNodeId = design.nodes[0]?.id ?? "";
   const board = { design, workload: preview.workload ?? buildDefaultWorkload(entryNodeId) };
   const rows = slips.map((slip) => ({ key: slip.keyPath.join("/"), slip }));
-  const hasUnreadKey = slips.some(({ kind }) => kind === "unread-key");
+  const hasUnreadKey = slips.some(isDroppedOnSave);
   const handleRepair = (slip: FileSlip) => {
     onSlipRepair(slip, slip.nearestName ?? slip.written);
   };

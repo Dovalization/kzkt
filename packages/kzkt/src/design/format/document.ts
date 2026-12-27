@@ -2,8 +2,10 @@ import { NumericValue, Provenance } from "kzkt/primitives";
 import { RequestClass } from "kzkt/simulation/workload";
 import { z } from "zod";
 
-import { Design, Edge, EdgeRoute, Group, LayoutHint, NodeInstance } from "../design";
+import { Design, Edge, EdgeRoute, Group, IgnoreEntry, LayoutHint, NodeInstance } from "../design";
+import { buildIgnoreList } from "../ignore";
 import { assertFiniteNumbers, assertNoSecretKeys } from "./checks";
+import { listRefusedKeys } from "./slips";
 
 import type { RetryPolicy } from "../design";
 import type { WorkloadInput } from "kzkt/simulation/workload";
@@ -12,7 +14,9 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
  * The FILE's version. The model carries no version tag: `Design` has no `schema` field, because
  * nothing read it and the version that `migrate.ts` walks is this one.
  */
-const DESIGN_SCHEMA_LINE = "kzkt/design@1";
+const FIRST_SCHEMA_LINE = "kzkt/design@1";
+/** The first version with `ignore`. A writer declares it only for a document that has the key. */
+const IGNORE_SCHEMA_LINE = "kzkt/design@2";
 
 /** An element's value once its `id` has become the key it is filed under. */
 const NodeValue = NodeInstance.omit({ id: true });
@@ -53,15 +57,23 @@ type DocumentMeta = z.infer<typeof DocumentMeta>;
  * cannot be silently absent from the file: a new REQUIRED field stops
  * `toDesignDocument` compiling until it is given a position in the order.
  */
+/**
+ * A string is the rule for the whole design. A mapping keeps the keys that nothing reads, so that
+ * the entry is seen to be refused: without them it would be wider than what was written.
+ */
+const IgnoreValue = z.union([z.string(), z.looseObject(IgnoreEntry.shape)]);
+
 export const DesignDocument = Design.omit({
+  ignore: true,
   nodes: true,
   edges: true,
   groups: true,
   layout: true,
   routes: true,
 }).extend({
-  schema: z.literal(DESIGN_SCHEMA_LINE),
+  schema: z.enum([FIRST_SCHEMA_LINE, IGNORE_SCHEMA_LINE]),
   meta: DocumentMeta.optional(),
+  ignore: z.array(IgnoreValue).optional(),
   nodes: z.record(z.string(), NodeValue),
   edges: z.record(z.string(), EdgeValue),
   groups: z.record(z.string(), GroupValue).optional(),
@@ -311,11 +323,15 @@ export function toDesignDocument(design: Design, workload?: WorkloadInput): Desi
   const nodes = buildRecordById(design.nodes, buildNodeValue);
   const edges = buildRecordById(design.edges, buildEdgeValue);
   const section = workload === undefined ? undefined : buildWorkloadSection(workload);
+  const ignore = buildIgnoreList(design.ignore ?? []).map((entry) =>
+    entry.at === undefined ? entry.rule : entry,
+  );
   const document: DesignDocument = {
-    schema: DESIGN_SCHEMA_LINE,
+    schema: ignore.length === 0 ? FIRST_SCHEMA_LINE : IGNORE_SCHEMA_LINE,
     ...(design.meta === undefined ? {} : { meta: design.meta }),
     title: design.title,
     ...(design.scenarioId === undefined ? {} : { scenarioId: design.scenarioId }),
+    ...(ignore.length === 0 ? {} : { ignore }),
     nodes,
     edges,
     ...(design.groups === undefined
@@ -375,8 +391,22 @@ const moveParamNotes = (node: NodeInstance): NodeInstance => {
  * The design half, with no workload in it — invariant 4, at the one boundary
  * where a file could have smuggled one in.
  */
+/** The entry as written, or nothing for one with a key besides `rule` and `at`. */
+export const readIgnoreValue = (
+  value: NonNullable<DesignDocument["ignore"]>[number],
+): IgnoreEntry | undefined => {
+  if (typeof value === "string") return { rule: value };
+  if (listRefusedKeys(value).length > 0) return undefined;
+  const { rule, at } = value;
+  return at === undefined ? { rule } : { rule, at };
+};
+
 export function fromDesignDocument(document: DesignDocument): Design {
+  const ignore = buildIgnoreList(
+    (document.ignore ?? []).flatMap((entry) => readIgnoreValue(entry) ?? []),
+  );
   return {
+    ...(ignore.length === 0 ? {} : { ignore }),
     ...(document.meta === undefined ? {} : { meta: buildDesignMeta(document.meta) }),
     title: document.title,
     nodes: buildElementList(document.nodes, (id, value) => moveParamNotes({ id, ...value })),

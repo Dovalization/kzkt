@@ -31,12 +31,14 @@ const toSolverDesign = (
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
 ): Design => {
-  const nodes = design.nodes.map((node) => withoutNotes(withoutTextParams(node, components)));
-  const edges = design.edges.map(withoutNotes);
+  // What a team switches off changes which issues count, and no figure.
+  const { ignore: _ignore, ...solved } = design;
+  const nodes = solved.nodes.map((node) => withoutNotes(withoutTextParams(node, components)));
+  const edges = solved.edges.map(withoutNotes);
   const isUnchanged =
-    nodes.every((node, index) => node === design.nodes[index]) &&
-    edges.every((edge, index) => edge === design.edges[index]);
-  return isUnchanged ? design : { ...design, nodes, edges };
+    nodes.every((node, index) => node === solved.nodes[index]) &&
+    edges.every((edge, index) => edge === solved.edges[index]);
+  return isUnchanged ? solved : { ...solved, nodes, edges };
 };
 
 /** Notes are text for people, and a solve never reads them (invariant 10). */

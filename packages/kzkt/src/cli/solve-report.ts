@@ -1,9 +1,11 @@
 import { APPROXIMATE_SIGN, formatPastBreakErrorRate } from "kzkt/simulation/figure-format";
 import { toPastBreakFigure } from "kzkt/simulation/past-the-break";
+import { splitFinding } from "kzkt/simulation/rules/findings-pipeline";
 import { STATUS_LABEL } from "kzkt/simulation/status-label";
 import { findUnsettledNodes } from "kzkt/simulation/unsettled-nodes";
 
 import { getNodeDisplayName } from "../design/display-name";
+import { resolveDesignIgnores } from "./design-ignores";
 import {
   type Paint,
   plain,
@@ -473,7 +475,10 @@ export const formatSolvedDesign = (
 ): string => {
   const { design, workload, solution } = solved;
   const isConverged = solution.status === "converged";
-  const solverFindings = solution.findings.filter((finding) => finding.ruleId.startsWith("solve."));
+  const { entries } = resolveDesignIgnores(design.ignore);
+  const solverFindings = solution.findings
+    .filter((finding) => finding.ruleId.startsWith("solve."))
+    .flatMap((finding) => splitFinding(finding, entries).counted ?? []);
   const unsettled = solverFindings.filter((finding) => UNSETTLED_FINDINGS.has(finding.ruleId));
   const others = solverFindings.filter((finding) => !UNSETTLED_FINDINGS.has(finding.ruleId));
   const rows = buildNodeRows(solved, components);

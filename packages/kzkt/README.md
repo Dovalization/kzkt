@@ -43,7 +43,8 @@ fails a build. `kzkt check` is the command with a verdict.
 
 It compares each design and the workload that the file declares, and it says where only the
 workload changed. It does not solve the workload profiles: where they change, it says so. It reads
-no rules and no `ignore` list.
+no rules. It says what a change of the `ignore` list of a design switches off, and it reads no
+`ignore` list of the config file.
 
 With `--format markdown`, it writes a comment for a pull request. Each design that changed has a
 table: the figures of the whole design before and after, then each node whose status changes. A

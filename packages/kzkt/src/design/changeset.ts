@@ -1,12 +1,14 @@
+import { applyCommand } from "./commands";
 import { diffDesigns } from "./diff";
 import {
   buildEdgeDisplayName,
   formatEdgeDisplayName,
   type RequestClassTitle,
 } from "./display-name";
+import { isOtherCall, listPlaceIds, toIgnoreKey } from "./ignore";
 import { getEdge, getGroup, getNode } from "./lookup";
 
-import type { Design, EdgePatch } from "./design";
+import type { Design, EdgePatch, IgnoreEntry } from "./design";
 import type { DesignDiff } from "./diff";
 import type { Command, LabelledCommand } from "./history";
 
@@ -326,7 +328,7 @@ export const toChangeset = (
           },
         ];
 
-  return [
+  const edits = [
     ...additions,
     ...moves,
     ...removals,
@@ -336,6 +338,73 @@ export const toChangeset = (
     ...groups,
     ...title,
     ...description,
+  ];
+  const getPlaceName = (design: Design, at: string): string =>
+    getNode(design, at) === undefined ? formatEdgeName(design, at) : nodeLabel(at, design);
+  return [...edits, ...buildIgnoreEdits(diff, onto, afterDesign, edits, getPlaceName)];
+};
+
+/** What the edits leave of a design, where one that cannot be made is left out as a replay does. */
+const applyWhatFits = (design: Design, edits: readonly LabelledCommand[]): Design =>
+  edits.reduce((current, { command }) => {
+    try {
+      return applyCommand(current, command).design;
+    } catch {
+      return current;
+    }
+  }, design);
+
+/** The two nodes of the call that an entry is at, or nothing where it is at a node. */
+const getEnds = (design: Design, at: string | undefined) => {
+  const edge = at === undefined ? undefined : getEdge(design, at);
+  return edge === undefined ? undefined : { from: edge.from.nodeId, to: edge.to.nodeId };
+};
+
+/**
+ * One edit for each entry, after the other edits, against the list that those leave. An entry for a
+ * call carries the two nodes that it was made for, so a replay onto another connection does not take
+ * it, and names it. An entry that both sides hold comes back where a replayed move took it out. An
+ * entry of the other side that the edits take out is given an edit too, which fails and names it.
+ */
+const buildIgnoreEdits = (
+  diff: DesignDiff,
+  onto: Design,
+  after: Design,
+  edits: readonly LabelledCommand[],
+  getPlaceName: (design: Design, at: string) => string,
+): LabelledCommand[] => {
+  const left = new Set((applyWhatFits(onto, edits).ignore ?? []).map(toIgnoreKey));
+  const held = new Set((onto.ignore ?? []).map(toIgnoreKey));
+  const added = new Set(diff.ignoresAdded.map(toIgnoreKey));
+  const taken = (after.ignore ?? []).filter((entry) => {
+    const key = toIgnoreKey(entry);
+    return added.has(key) || (held.has(key) && !left.has(key));
+  });
+
+  const removed = new Set(diff.ignoresRemoved.map(toIgnoreKey));
+  const again = new Set(taken.map(toIgnoreKey));
+  const lost = (onto.ignore ?? []).filter((entry) => {
+    const key = toIgnoreKey(entry);
+    return !left.has(key) && !removed.has(key) && !again.has(key);
+  });
+
+  const describe = (verb: string, { rule, at }: IgnoreEntry, design: Design) =>
+    at === undefined ? `${verb} ${rule}` : `${verb} ${rule} at ${getPlaceName(design, at)}`;
+  const toIgnoring = (entry: IgnoreEntry, design: Design): LabelledCommand => {
+    const between = getEnds(design, entry.at);
+    return {
+      command: { op: "setIgnore", ...entry, between, isIgnored: true },
+      label: describe("ignored", entry, design),
+    };
+  };
+
+  return [
+    ...diff.ignoresRemoved.map((entry) => ({
+      command: { op: "setIgnore" as const, ...entry, isIgnored: false },
+      label: describe("stopped ignoring", entry, after),
+    })),
+    ...taken.map((entry) => toIgnoring(entry, after)),
+    ...lost.map((entry) => toIgnoring(entry, onto)),
   ];
 };
 
@@ -357,6 +426,9 @@ const buildTouchedKeys = (diff: DesignDiff): Set<string> =>
   new Set([
     ...(diff.titleChanged === undefined ? [] : ["title"]),
     ...(diff.descriptionChanged === undefined ? [] : ["description"]),
+    ...[...diff.ignoresAdded, ...diff.ignoresRemoved].map(
+      (entry) => `ignore:${toIgnoreKey(entry)}`,
+    ),
     ...diff.nodesAdded.map((id) => `node:${id}`),
     ...diff.nodesRemoved.map((id) => `node:${id}`),
     ...diff.componentsChanged.map(({ nodeId }) => `componentId:${nodeId}`),
@@ -407,7 +479,20 @@ const reachesRemoved = (
     (getGroup(design, groupId)?.childIds ?? []).some((child) => removed.has(child)),
   );
 
-  return hasEdgeReaching || hasGroupReaching;
+  const hasIgnoreReaching = diff.ignoresAdded.some(({ at }) => at !== undefined && removed.has(at));
+
+  return hasEdgeReaching || hasGroupReaching || hasIgnoreReaching;
+};
+
+/** Whether one side switched a rule off at a place of the base that the other removed or moved. */
+const ignoresAGonePlace = (diff: DesignDiff, base: Design, other: Design): boolean => {
+  const before = listPlaceIds(base);
+  const after = listPlaceIds(other);
+  return diff.ignoresAdded.some(({ at }) => {
+    if (at === undefined || !before.has(at)) return false;
+    const between = getEnds(base, at);
+    return !after.has(at) || (between !== undefined && isOtherCall(other, at, between));
+  });
 };
 
 export const isDisjoint = (base: Design, mine: Design, theirs: Design): boolean => {
@@ -419,6 +504,8 @@ export const isDisjoint = (base: Design, mine: Design, theirs: Design): boolean 
   if (hasSharedElement) return false;
 
   return !(
+    ignoresAGonePlace(mineDiff, base, theirs) ||
+    ignoresAGonePlace(theirsDiff, base, mine) ||
     reachesRemoved(new Set(mineDiff.nodesRemoved), theirsDiff, theirs) ||
     reachesRemoved(new Set(theirsDiff.nodesRemoved), mineDiff, mine)
   );

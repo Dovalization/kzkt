@@ -137,13 +137,13 @@ describe("a design the gate cannot check", () => {
       // Whatever version the fixture declares, raised past what this build
       // reads — hardcoding the from-side re-broke this every time a version
       // shipped, silently, by replacing nothing.
-      brokenSource((text) => text.replace(/kzkt\/design@\d+/, "kzkt/design@2")),
+      brokenSource((text) => text.replace(/kzkt\/design@\d+/, "kzkt/design@3")),
       { components: COMPONENT_REGISTRY, rules: RULES },
     );
 
     expect(outcome.kind).toBe("unsupported");
     expect(outcome.kind === "unsupported" && outcome.reason).toMatch(
-      /`kzkt\/design@2`.*understands up to.*`kzkt\/design@1`/,
+      /`kzkt\/design@3`.*understands up to.*`kzkt\/design@2`/,
     );
   });
 

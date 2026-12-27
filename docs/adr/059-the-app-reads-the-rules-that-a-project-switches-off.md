@@ -29,7 +29,9 @@ The app reads `kzkt.config.yaml` at the root of the design's working copy. An is
 `ignore` list is in no count and on no mark. It stands in a closed group, "Ignored (n)", at the end
 of the Issues panel. The status of a node does not change, because it is a figure of the solve.
 
-The app writes no config file, and the board has no control that switches a rule off. This changes
+A design can name its own rules under `ignore`, for the whole design or at one node or one edge
+(FORMAT §5.11). The command line reads it now, and the board takes it up with the buttons that write
+it. The app writes no config file, and the board has no control that switches a rule off yet. This changes
 ADR-033 in one part. A list of issues that a project set aside can stay, where the list is a file
 of the project.
 
@@ -38,20 +40,25 @@ of the project.
 - The board and the gate agree on what the project set aside.
 - A node can say "Failing" where the cause is in the closed group. The panel of its badge still
   names the cause, and marks it "(ignored)".
-- A sharper rule that is switched off still takes the place of the general one, as in the command
-  line. Else the board would show an issue that the gate does not have.
+- A sharper rule that is switched off still takes the place of the general one where it stands, as
+  in the command line. Else the board would show an issue that the gate does not have.
+- It covers no other place, in the config file or in a design: an ignored call does not take the
+  issue of the node that it calls with it, so that nothing is hidden without a trace. So a project
+  that switches a sharper rule off can see an issue on a node, and its build can fail for it.
+- An entry at a call is about one connection. A call that moves to another node loses it, and Undo
+  brings it back.
 - The four issues of the solver that cannot be switched off stay on.
 - A file that the app cannot take switches off nothing. The panel gives the reason.
 - A project that runs `kzkt` in a sub-folder has a config that the app does not see.
 
 ## Alternatives considered
 
-| Option                                         | Why it lost                                                            |
-| ---------------------------------------------- | ---------------------------------------------------------------------- |
-| A button on the board that sets an issue aside | It is the dismissible list of ADR-033, with no reviewer and no history |
-| Leave the issues out, with no group            | Nobody sees what the project set aside, or how to get it back          |
-| Keep the marks and dim them                    | A mark that stays is the noise that the project asked to stop          |
-| A dialog for a file with an error              | The board works without the file, so nothing must be answered          |
+| Option                                                | Why it lost                                                            |
+| ----------------------------------------------------- | ---------------------------------------------------------------------- |
+| A button that sets an issue aside in one browser only | It is the dismissible list of ADR-033, with no reviewer and no history |
+| Leave the issues out, with no group                   | Nobody sees what the project set aside, or how to get it back          |
+| Keep the marks and dim them                           | A mark that stays is the noise that the project asked to stop          |
+| A dialog for a file with an error                     | The board works without the file, so nothing must be answered          |
 
 ## Implementation notes
 
