@@ -79,7 +79,7 @@ const withBreakers = (design: Design): Design => ({
   ...design,
   edges: design.edges.map((edge) => ({
     ...edge,
-    circuitBreaker: { errorRateThreshold: 0.5, openMs: 1000 },
+    circuitBreaker: { openMs: 1000 },
     timeoutMs: 40,
   })),
 });

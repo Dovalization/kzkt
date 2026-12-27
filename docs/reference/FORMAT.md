@@ -645,6 +645,9 @@ states that share states no timing.
 timing, and a closed-form steady state with no clock (invariant 1) cannot answer a question
 about a moment. They are carried because they are true of the system being described.
 
+The rule `circuit-breaker.would-be-tripping` reads `errorRateThreshold`. It fires where that
+share of the calls time out, and at 20% where the key is absent (ADR-058).
+
 ---
 
 ## 6. `layout`

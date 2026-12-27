@@ -198,6 +198,11 @@ export const EdgePredicate = z.object({
     /** The share of the time that the edge declares its breaker open. Absent where it declares none. */
     breakerOpenShare: NumericPredicate.optional(),
     /**
+     * Whether the share of the calls that time out reaches the `errorRateThreshold` of the edge's
+     * breaker, or `DEFAULT_BREAKER_THRESHOLD_SHARE` where it states none. Never on an edge with no breaker.
+     */
+    breakerThresholdReached: z.boolean().optional(),
+    /**
      * Whether the edge prices its hop: `networkMs` present. A hop priced at `0` is
      * priced, because the user said that it is free.
      */
