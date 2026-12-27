@@ -148,10 +148,11 @@ rule fires on says so here, because a build can go red with no change to the des
 - **`kzkt check` says how many designs it read**, in the `human` and `github` formats.
 - **A GitHub annotation keeps a title that has a comma.** The `github` format now escapes `%`, `:`
   and `,` where GitHub reads them as its own.
-- **A new rule, `traffic.same-call-twice`, warns where two edges make the same call.** The two
+- **A new rule, `traffic.same-call-twice`, names two edges that make the same call.** The two
   edges join the same nodes in the same direction, for the same request classes and with the same
-  settings, so the target gets the call twice. `kzkt check` reports the rule in this version and
-  does not fail on it.
+  settings, so the target gets the call twice. It is a note.
+- **"Retries into a rate limit" blocks in this version.** 0.3.0 reported it and did not fail on it.
+  It is a warning, so only a build with `--fail-on=warn` can go red.
 - **A thread pool with measured service times can serve more.** The limit of the pool now reads how
   much the measured times vary. The less they vary, the higher the limit, by up to 7.5%. An import
   of traces marks its service times as measured. Other designs do not change, except a pool whose
@@ -162,8 +163,8 @@ rule fires on says so here, because a build can go red with no change to the des
 - **No component declares the text param `notes` now.** The text that a node held in
   `params.notes` moves to the node's `notes` when a file is read, and `kzkt fmt` writes it there.
 - **The rule `service.blocked-not-busy` is now `service.thread-pool-full`.** Its title is now
-  "Thread pool full". A `kzkt.config.yaml` that ignores the old id must name the new id, or the
-  issue comes back.
+  "Thread pool full". An `ignore` list that names the old id keeps its effect, and the command
+  says the new id. So does one that names `solve.retry-storm`, the id of `retry.storm` before 0.3.0.
 - **A finding has two texts in place of one.** `meaning` and `howToFix` replace `explain`, on a rule
   and on a finding, and `kzkt explain` prints them under "What it means" and "How to fix it". The
   texts of all rules and of the solver's findings are new and shorter. A program that reads
@@ -173,8 +174,6 @@ rule fires on says so here, because a build can go red with no change to the des
 - **A rule states the kind of its `fix`.** `change` is a change that the engine works out and the
   app previews. `ask` names a figure that only you know, and the app takes you to its field.
   `network.cross-zone-sync-call` now asks for `networkMs`. It proposed an async call before.
-- **The fix of `sync.without-timeout-into-saturated` adds replicas to the target.** It set a
-  timeout before, which cleared the finding and moved no figure. The rule fires on the same designs.
 - **A retried call with the `fail` fallback keeps its wait under a very long timeout.** A timeout
   of 10⁸ ms or more made the wait of such a call read 0, so a latency figure and a rule that reads
   it could be too low. They now read what the call reads with no timeout.
