@@ -95,7 +95,7 @@ describe("a fix that clears its finding and serves less", () => {
     expect(after.system.p99).toBeLessThan(solution.system.p99);
   });
 
-  it("is not what the ledger offers: its writes fill every replica, so it has no button", () => {
+  it("is not what the ledger offers: its writes fill every replica, so its button finds no size", () => {
     const { design, input, solution } = saturatedCheckout();
     const finding = findByRule(
       "datastore.writes-fill-every-replica",
@@ -104,11 +104,9 @@ describe("a fix that clears its finding and serves less", () => {
       input.workload,
     );
     expect(finding?.subjects).toEqual([{ kind: "node", id: "ledger" }]);
-    expect(rules.filter(hasChangeFix).map((rule) => rule.id)).not.toContain(finding?.ruleId);
 
-    // The button of a full node would find no size for it either.
-    const rule = rules.filter(hasChangeFix).find((each) => each.id === "capacity.at-limit");
-    if (!finding || !rule) throw new Error("the corpus should carry both rules");
+    const rule = rules.filter(hasChangeFix).find((each) => each.id === finding?.ruleId);
+    if (!finding || !rule) throw new Error("the corpus should carry the rule, with its fix");
     expect(() => resolveFixForFinding(rule, finding, design, components, solution, input)).toThrow(
       expect.objectContaining({ reason: "beyondCapacity" }),
     );
