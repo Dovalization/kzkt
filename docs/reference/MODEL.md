@@ -352,6 +352,8 @@ limit too. That wait is the pool wait.
 | `ceiling = threads / (ownWork + callWait + poolWait)`, `threads = concurrency × replicas`                                                                                                                                                                                                                                                                                                                                                                                             | Little's law on the pool: a thread serves one request for the time that it holds it                                                                                                                                                                  | `node-state.ts` `derivePoolCeiling`                              |
 | `ownWork` and `callWait` split the mean holding time. Each part gets the share that its own mean has, and each mean comes from the two quantiles of that part                                                                                                                                                                                                                                                                                                                         | the mean of a sum is not the sum of the two means. So each term is a share of the holding time, not a mean, and neither term is negative                                                                                                             | `walk.ts` `getHoldingTimeSplit`                                  |
 | The mean holding time comes from the p50 and the p99 of each path through the node                                                                                                                                                                                                                                                                                                                                                                                                    | the walk carries two quantiles and no mean. §8 item 21 gives the cost                                                                                                                                                                                | `walk.ts` `getHoldingTimeMeanMs`                                 |
+| Where a share of the requests makes a call, the mean holding time is a mix over the sets of calls that a request can make. A set has its probability, and its two quantiles are the own work plus the longest wait of the set. The calls are independent                                                                                                                                                                                                                              | a request that does not make a call holds no thread for it. One pair for each request gave a step at a share of 50% (§8 item 21)                                                                                                                     | `walk.ts` `toMixedMean`                                          |
+| A node that answers a share of the requests itself, such as a cache, keeps one pair for each request                                                                                                                                                                                                                                                                                                                                                                                  | its hits and its misses are two paths too, but that mix has no check yet (§8 item 21)                                                                                                                                                                | `walk.ts` `walkDownstream`                                       |
 | A call with one attempt counts the share that its target refuses at the wait of the other calls of the request                                                                                                                                                                                                                                                                                                                                                                        | a refused call returns at once, so it holds no thread for the wait of the target (§8 item 26)                                                                                                                                                        | `walk.ts` `buildHoldingTimes`                                    |
 | The search reads the effective holding time: `threads ÷` the most that the closed network of one replica serves                                                                                                                                                                                                                                                                                                                                                                       | the wait for a server is inside the threads, so a pool with few threads above its servers fills below `threads ÷ holdingTimeMean` (§8 item 24)                                                                                                       | `closed-network.ts` `getClosedNetworkRps`                        |
 | The limit of a pool is the larger of the limit for exponential work and a limit from Kingman's wait at `(Ca² + Cs²) / 2`, and never above `threads ÷ holdingTimeMean` or the rate of the servers. `Cs²` is the spread of the own work, and `Ca²` the largest spread of a call. Each counts as 1 unless it is measured, the floor of §2.1. A call counts as 1 where some requests do not make it, where a request can make it more than once, or where the callee waits on such a call | the limit for exponential work is exact for that work and low for work that varies less. Kingman's wait is right as the work becomes constant and too long in a closed loop where the work varies. Each is low where the other is right (§8 item 35) | `closed-network.ts` `getClosedNetworkRps`, `pool-variability.ts` |
@@ -377,6 +379,12 @@ the step of a full store waits more with each replica, because its pool wait is 
 item 39). With enough replicas the store refuses calls at once, so the hold falls, and later the
 pool is free. The event simulation falls the same way, but one replica later than the board
 (`pool-on-a-full-store-10` to `-12` in §9.2, §8 item 40).
+
+**The mean hold counts a call by the share of the requests that make it** _(2026-12-27)_. Before, a
+call that fewer than half of the requests make held no thread at the p50. A call that more than
+half of them make held a thread in each request. So the ceiling of the caller had a step at a
+share of 50%. Now each set of calls that a request can make is one path, with its probability.
+§8 item 21 has the figures.
 
 The step rule changed on 2026-12-07. On `checkout.fan-out` at 16×, the root of orders sat on a
 jump in its hold. The precision of the search then decided its step. It closed on the history
@@ -1058,8 +1066,8 @@ in `docs/evidence/scope-simulation-audit.md`, which also holds the options and t
 for each one that moves a solver number. The standing rule is that a solver number move is
 signed off before it lands. Of the 66 items, 29 have a repair, and the repair of item 12 was
 declined. The other 36 are open. A review of the solver on 2026-12-21 added items 42 to 64, and
-sized items 16, 21, 26 and 33 again. Items 26, 33, 41 and 43 each have a repair for one of their
-forms.
+sized items 16, 21, 26 and 33 again. Items 21, 26, 33, 41 and 43 each have a repair for one of
+their forms.
 
 1. ~~Write cost reaches status only.~~ **Fixed** — §1.4.
 2. ~~The drain plateau fires at the shed threshold.~~ **Fixed** — §2.4.
@@ -1095,6 +1103,9 @@ forms.
     69% high at 51%. Its p50 is low at each share below 50%: the direction that is not safe.
     Sized on 2026-12-21.
 
+    The mean hold of a thread pool had the same step at 50%, and the repair of 2026-12-27 removed
+    it (item 21). The two quantiles of the latency stay as they are.
+
 17. Calls in sequence are read as parallel — §3.4. The slowest call sets the wait, and no edge can
     say that calls run in sequence. For three calls in sequence the p50 is 48% low, and for ten
     calls 74% low: the direction that is not safe. Phase 56, number pass.
@@ -1118,23 +1129,39 @@ forms.
     the ledger refuses half of its calls. There the hold of orders changes by 18% within 0.02% of
     its rate. Found on 2026-12-07, and open: the repair needs a mean in the walk.
 
-    The same mean is wrong where a share of the requests makes a call (item 16). Take a caller
-    with 64 threads, which calls a target that always takes 1 s, at 1,500 rps:
+    ~~The same mean is wrong where a share of the requests makes a call.~~ **Fixed** — §1.7, on
+    2026-12-27. The mean hold is now the mean over the sets of calls that a request can make, each
+    set with its probability. Take a caller with 64 threads, which calls a target that always
+    takes 1 s, at 1,500 rps:
 
-    | Share that calls | Board serves | Limit of the threads | Board ÷ limit |
-    | ---------------: | -----------: | -------------------: | ------------: |
-    |               2% |          812 |                1,500 |          0.54 |
-    |              10% |          812 |                  553 |          1.47 |
-    |              30% |          812 |                  201 |          4.05 |
-    |              50% |          812 |                  123 |          6.62 |
-    |              51% |           63 |                  120 |          0.53 |
-    |             100% |           63 |                   62 |          1.02 |
+    | Share that calls | Served before | Served now | Limit of the threads | Now over the limit |
+    | ---------------: | ------------: | ---------: | -------------------: | -----------------: |
+    |               2% |           844 |      1,500 |                1,500 |               1.00 |
+    |              10% |           844 |        562 |                  553 |               1.02 |
+    |              30% |           844 |        204 |                  201 |               1.02 |
+    |              50% |           844 |        125 |                  123 |               1.01 |
+    |              51% |            63 |        122 |                  120 |               1.02 |
+    |             100% |            63 |         63 |                   62 |               1.02 |
 
-    The served rate is flat on each side of 50%, and it steps there. The true mean hold is the
-    own mean plus the share times the mean of the callee, so it changes smoothly. From 10% to 50%
-    the pool serves 1.5 to 6.6 times what its threads let through: the direction that is not
-    safe.
-    Sized on 2026-12-21, with a probe by hand.
+    Before the repair the served rate was flat on each side of 50%, and it stepped there. From
+    10% to 50% the pool served 1.5 to 6.9 times what its threads let through: the direction
+    that is not safe.
+
+    A second event simulation, which is not in the repository, checked the repair. A design
+    holds where fewer than 1% of its requests fail, and it breaks where more than 5% fail. The
+    last 3 rows are designs that no repair saw.
+
+    | Designs                                                |  Cases | Board holds, simulation breaks | Board breaks, simulation holds |
+    | ------------------------------------------------------ | -----: | -----------------------------: | -----------------------------: |
+    | Random trees                                           |  9,000 |                     141 to 115 |                      108 to 87 |
+    | One caller and one target, 7 kinds of target           | 10,080 |                       28 to 28 |                     216 to 212 |
+    | One caller and one target, 5 kinds of call             |  5,040 |                       35 to 32 |                     107 to 137 |
+    | Random trees, not seen                                 |  3,000 |                       46 to 36 |                       40 to 32 |
+    | One caller and one target, 7 kinds of target, not seen |  3,360 |                         8 to 8 |                       83 to 81 |
+    | One caller and one target, 5 kinds of call, not seen   |  1,680 |                        15 to 2 |                       21 to 31 |
+
+    A design with no call for a share gives the same figures as before: 0 of 20,053 such cases
+    moved.
 
 22. The shared wait counts each call of a caller to the shared node, as if the calls run in
     sequence. Calls in parallel wait together, so for them the hold is too long and the ceiling

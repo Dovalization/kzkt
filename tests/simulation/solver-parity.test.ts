@@ -966,6 +966,39 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * one-edit designs and the bench trees. No shipped design declares 0 replicas.
  *
  * The product owner signed off on 2026-12-25.
+ *
+ * ── A thread pool counts a call by the share of the requests that make it (signed off 2026-12-27) ──
+ *
+ * The mean hold of a thread came from one pair of quantiles for each request. So a
+ * call that fewer than half of the requests make held no thread at the p50, and one
+ * that more than half make held a thread in each request. The mean is now over the
+ * sets of calls that a request can make, each with its probability. MODEL.md §1.7,
+ * and §8 item 21.
+ *
+ * What moved: each design where a service with a thread pool makes a call for a
+ * share of its requests. A caller with 64 threads and a target of 1 s, at 1,500 rps:
+ *   share that calls   served, before / now   limit of the threads
+ *   2%                 844 / 1,500 rps        1,500 rps
+ *   10%                844 / 562              553
+ *   50%                844 / 125              123
+ *   51%                 63 / 122              120
+ *   100%                63 / 63                62
+ * Of 96 solves of the starters and the 27 design files of the repository, at 1, 2
+ * and 4 times the traffic, 4 moved. `product-audit/filler.design.yaml` moved at each
+ * level: a latency of 3 nodes by 1 ms, and no status. `complex/feed.design.yaml`
+ * moved at 4 times: the feed service gets a limit from its threads, the failed share
+ * of the system goes from 8.9% to 13.1%, and its p50 from 126 ms to 23 ms.
+ *
+ * A second event simulation, which is not in the repository, judged 8,040 designs
+ * that no repair saw. The wrong verdicts of 3,000 random trees fell from 86 to 68.
+ * One tree is new where the board holds and that simulation breaks. Of 1,680 pairs
+ * of one caller and one target, 10 are new where the board breaks and it holds.
+ *
+ * Nothing in this file moved, and none of 23,520 solves of the one-edit designs.
+ * No starter and no bench tree moved. A design with no call for a share runs the
+ * code of before: 0 of 20,053 such designs moved.
+ *
+ * The product owner signed off on 2026-12-27.
  */
 
 const REGISTRY = buildComponentRegistry();
