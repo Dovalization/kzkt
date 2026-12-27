@@ -28,6 +28,8 @@ export interface ActionEntry {
   icon?: LucideIcon;
   /** The keys as drawn, and as `aria-keyshortcuts` says them. */
   keys?: { shown: readonly string[]; aria: string };
+  /** A short fact about what the action changes, at the right: "2 bends". */
+  detail?: string;
   disabled?: boolean;
   /** An entry that goes somewhere, such as a `Link`. */
   render?: ReactElement;
@@ -43,17 +45,23 @@ interface ActionMenuContentProps {
   note?: string | undefined;
 }
 
-interface ActionMenuProps extends ActionMenuContentProps {
+interface ActionPopupProps {
+  /** Where the focus goes when the menu closes, where that is not its trigger. */
+  finalFocus?: MenuPrimitive.Popup.Props["finalFocus"];
+}
+
+interface ActionMenuProps extends ActionMenuContentProps, ActionPopupProps {
   /** The button that opens the menu. */
   trigger: ReactElement;
   /** `end` for a trigger at the right end of a bar. */
   align?: "start" | "end";
 }
 
-interface ActionContextMenuProps extends ActionMenuContentProps {
-  /** The area that opens the menu on a right click. */
+interface ActionContextMenuProps extends ActionMenuContentProps, ActionPopupProps {
+  /** The element of the area that opens the menu on a right click. */
+  trigger: ReactElement;
   children: ReactNode;
-  className?: string;
+  onOpenChange?: (open: boolean) => void;
 }
 
 function Entry({ entry, variant }: { entry: ActionEntry; variant: "default" | "destructive" }) {
@@ -73,6 +81,9 @@ function Entry({ entry, variant }: { entry: ActionEntry; variant: "default" | "d
     >
       {Icon !== undefined && <Icon aria-hidden />}
       <EntryText name={entry.name} line={entry.line} lineId={lineId} />
+      {entry.detail !== undefined && (
+        <span className="ml-auto pl-5 text-xs text-muted-foreground">{entry.detail}</span>
+      )}
       {entry.keys !== undefined && <MenuKeys keys={entry.keys.shown} />}
     </MenuPrimitive.Item>
   );
@@ -118,7 +129,7 @@ function ActionMenuContent({
 }
 
 /** Actions, from a button. Every menu that does something is this one or the next. */
-export function ActionMenu({ trigger, align = "start", ...content }: ActionMenuProps) {
+export function ActionMenu({ trigger, align = "start", finalFocus, ...content }: ActionMenuProps) {
   const noteId = useId();
   const describedBy = content.note === undefined ? undefined : noteId;
 
@@ -132,7 +143,11 @@ export function ActionMenu({ trigger, align = "start", ...content }: ActionMenuP
           sideOffset={4}
           className="isolate z-50 outline-none"
         >
-          <MenuPrimitive.Popup className={MENU_POPUP_CLASS} aria-describedby={describedBy}>
+          <MenuPrimitive.Popup
+            className={MENU_POPUP_CLASS}
+            aria-describedby={describedBy}
+            {...(finalFocus !== undefined && { finalFocus })}
+          >
             <ActionMenuContent {...content} noteId={noteId} />
           </MenuPrimitive.Popup>
         </MenuPrimitive.Positioner>
@@ -142,18 +157,26 @@ export function ActionMenu({ trigger, align = "start", ...content }: ActionMenuP
 }
 
 /** Actions, from a right click on an area. */
-export function ActionContextMenu({ children, className, ...content }: ActionContextMenuProps) {
+export function ActionContextMenu({
+  trigger,
+  children,
+  onOpenChange,
+  finalFocus,
+  ...content
+}: ActionContextMenuProps) {
   const noteId = useId();
   const describedBy = content.note === undefined ? undefined : noteId;
 
   return (
-    <ContextMenuPrimitive.Root>
-      <ContextMenuPrimitive.Trigger {...(className !== undefined && { className })}>
-        {children}
-      </ContextMenuPrimitive.Trigger>
+    <ContextMenuPrimitive.Root {...(onOpenChange !== undefined && { onOpenChange })}>
+      <ContextMenuPrimitive.Trigger render={trigger}>{children}</ContextMenuPrimitive.Trigger>
       <ContextMenuPrimitive.Portal>
         <ContextMenuPrimitive.Positioner className="isolate z-50 outline-none">
-          <ContextMenuPrimitive.Popup className={MENU_POPUP_CLASS} aria-describedby={describedBy}>
+          <ContextMenuPrimitive.Popup
+            className={MENU_POPUP_CLASS}
+            aria-describedby={describedBy}
+            {...(finalFocus !== undefined && { finalFocus })}
+          >
             <ActionMenuContent {...content} noteId={noteId} />
           </ContextMenuPrimitive.Popup>
         </ContextMenuPrimitive.Positioner>

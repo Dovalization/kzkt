@@ -12,17 +12,13 @@ import {
   forgetKeysOnceWritten,
   openHomeAfterSignOut,
 } from "@/components/auth/open-home-after-sign-out";
+import { ActionMenu } from "@/components/ui/action-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { toInitials } from "@/shared/lib/initials";
 import { announceSignOut, forgetAccountNames } from "@/workspace/storage/sign-out";
+
+import type { ActionEntry } from "@/components/ui/action-menu";
 
 /** How long the question about the session waits, so that the tab does not hold its keys for ever. */
 const SESSION_ANSWER_LIMIT_MS = 5_000;
@@ -74,56 +70,34 @@ export function AccountMenu({ name, email, image, workspaceId }: AccountMenuProp
     });
   };
 
+  const heading = email ?? displayName;
+  const placeEntries: ActionEntry[] = [
+    { name: "Scenarios", icon: Target, render: <Link href={sceneHref.scenarios()} /> },
+    { name: "Designs", icon: FolderOpen, render: <Link href={sceneHref.designs()} /> },
+    { name: "Connections", icon: Plug, render: <Link href={sceneHref.connections()} /> },
+  ];
+  const signOutEntry: ActionEntry = {
+    name: isSigningOut ? "Signing out…" : "Sign out",
+    icon: LogOut,
+    disabled: isSigningOut,
+    onSelect: handleSignOut,
+  };
+  const trigger = (
+    <Button variant="ghost" size="lg" className="gap-1 px-1" aria-label={`Account: ${displayName}`}>
+      <Avatar>
+        {image && <AvatarImage src={image} alt="" />}
+        <AvatarFallback className="text-foreground">{initials}</AvatarFallback>
+      </Avatar>
+      <ChevronDown aria-hidden data-icon="inline-end" className="text-muted-foreground" />
+    </Button>
+  );
+
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="lg"
-            className="gap-1 px-1"
-            aria-label={`Account: ${displayName}`}
-          />
-        }
-      >
-        <Avatar>
-          {image && <AvatarImage src={image} alt="" />}
-          <AvatarFallback className="text-foreground">{initials}</AvatarFallback>
-        </Avatar>
-        <ChevronDown aria-hidden data-icon="inline-end" className="text-muted-foreground" />
-      </DropdownMenuTrigger>
-
-      <DropdownMenuContent align="end" sideOffset={8} className="w-56">
-        <div className="flex flex-col gap-0.5 px-1.5 py-1.5">
-          <span className="truncate text-sm text-foreground">{displayName}</span>
-          {email && name && <span className="truncate text-xs text-muted-foreground">{email}</span>}
-        </div>
-
-        <DropdownMenuSeparator />
-
-        <DropdownMenuItem render={<Link href={sceneHref.scenarios()} />}>
-          <Target aria-hidden />
-          Scenarios
-        </DropdownMenuItem>
-        {/* One entry, because since Phase 38 there is one place designs are:
-            what this browser holds and every host you can reach, at `/designs`.
-            "Repositories" was a second door to a page that has been folded in. */}
-        <DropdownMenuItem render={<Link href={sceneHref.designs()} />}>
-          <FolderOpen aria-hidden />
-          Designs
-        </DropdownMenuItem>
-        <DropdownMenuItem render={<Link href={sceneHref.connections()} />}>
-          <Plug aria-hidden />
-          Connections
-        </DropdownMenuItem>
-
-        <DropdownMenuSeparator />
-
-        <DropdownMenuItem disabled={isSigningOut} onClick={handleSignOut}>
-          <LogOut aria-hidden />
-          {isSigningOut ? "Signing out…" : "Sign out"}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <ActionMenu
+      trigger={trigger}
+      align="end"
+      heading={heading}
+      groups={[placeEntries, [signOutEntry]]}
+    />
   );
 }
