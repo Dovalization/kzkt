@@ -176,6 +176,7 @@ describe("what a fix does to the issue of its window", () => {
     });
 
     expect(dialog).toHaveTextContent("Messages lost 2.5% to 0.0%");
+    expect(dialog).toHaveTextContent("At this size, Fan-out workers no longer refuses messages.");
   });
 
   it("names a new issue, and offers the fix as usual where nothing else is wrong", async () => {
