@@ -5,6 +5,15 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ## Unreleased
 
+- **A design can switch rules off.** The key `ignore` of a design file names rules, for the whole
+  design or at one node or edge (FORMAT §5.11). `kzkt check` still reports what the list names, marked
+  "(ignored in the design)", does not fail for it, and counts the places at the end. In SARIF they are
+  suppressed results. `kzkt diff` says what a change switches off, and `kzkt solve` leaves out a
+  switched-off note of the solver. An entry that names no rule, or a rule that stays on, is said and
+  the check goes on.
+- **`kzkt/design@2` is the version of a file with `ignore`.** A file without the key stays at
+  `kzkt/design@1`. 0.3.0 refuses a file at `@2` by name, so upgrade the gate before a design switches
+  a rule off. In a file at `@1`, 0.3.0 drops the key, and `kzkt fmt` removes it.
 - **A thread pool counts a call by the share of the requests that make it.** The change is for a
   call with a `trafficShare` below 1, from a service with a thread pool. Before, such a call held
   a thread in each request above a share of one half, and in almost none below. Now it holds a

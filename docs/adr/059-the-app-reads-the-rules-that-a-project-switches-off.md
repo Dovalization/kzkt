@@ -29,7 +29,9 @@ The app reads `kzkt.config.yaml` at the root of the design's working copy. An is
 `ignore` list is in no count and on no mark. It stands in a closed group, "Ignored (n)", at the end
 of the Issues panel. The status of a node does not change, because it is a figure of the solve.
 
-The app writes no config file, and the board has no control that switches a rule off. This changes
+A design can name its own rules under `ignore`, for the whole design or at one node or one edge
+(FORMAT §5.11). The command line reads it now, and the board takes it up with the buttons that write
+it. The app writes no config file, and the board has no control that switches a rule off yet. This changes
 ADR-033 in one part. A list of issues that a project set aside can stay, where the list is a file
 of the project.
 
@@ -46,12 +48,12 @@ of the project.
 
 ## Alternatives considered
 
-| Option                                         | Why it lost                                                            |
-| ---------------------------------------------- | ---------------------------------------------------------------------- |
-| A button on the board that sets an issue aside | It is the dismissible list of ADR-033, with no reviewer and no history |
-| Leave the issues out, with no group            | Nobody sees what the project set aside, or how to get it back          |
-| Keep the marks and dim them                    | A mark that stays is the noise that the project asked to stop          |
-| A dialog for a file with an error              | The board works without the file, so nothing must be answered          |
+| Option                                                | Why it lost                                                            |
+| ----------------------------------------------------- | ---------------------------------------------------------------------- |
+| A button that sets an issue aside in one browser only | It is the dismissible list of ADR-033, with no reviewer and no history |
+| Leave the issues out, with no group                   | Nobody sees what the project set aside, or how to get it back          |
+| Keep the marks and dim them                           | A mark that stays is the noise that the project asked to stop          |
+| A dialog for a file with an error                     | The board works without the file, so nothing must be answered          |
 
 ## Implementation notes
 
