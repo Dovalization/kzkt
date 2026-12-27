@@ -115,6 +115,8 @@
   --place-unavailable: #7f8590;
   --accent: #1e2236;
   --accent-foreground: var(--foreground);
+  /* The name of the current entry in a menu or a list: the cyan of a selected node. */
+  --current-choice: var(--canvas-node-selected);
   /*
    * The ramp's red, not a second one beside it.
    *
@@ -330,6 +332,7 @@
   --color-muted-foreground-subtle: var(--muted-foreground-subtle);
   --color-place-unavailable: var(--place-unavailable);
   --color-accent: var(--accent);
+  --color-current-choice: var(--current-choice);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
