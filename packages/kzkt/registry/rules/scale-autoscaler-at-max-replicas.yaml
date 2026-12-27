@@ -33,3 +33,7 @@ supersededBy:
   - solve.oscillates
   - solve.still-converging
   - solve.sync-cycle-latency-unbounded
+
+fix:
+  kind: ask
+  field: maxReplicas

@@ -1455,6 +1455,36 @@ describe("a fix for a full thread pool", () => {
   });
 });
 
+describe("a fix for a node with no replicas", () => {
+  it("gives it the replicas that serve its requests", () => {
+    const rule = ruleFor("capacity.no-replicas");
+    const design: Design = {
+      title: "No replicas",
+      nodes: [
+        { id: "client", componentId: "client", replicas: 1 },
+        { id: "api", componentId: "app-server", replicas: 0 },
+      ],
+      edges: [edge("client-api", "client", "api", { timeoutMs: 2000 })],
+    };
+    const { input, solution } = solveStore(design, 300, 0);
+    const context = buildRuleContext(design, solution, COMPONENTS, input.workload, 1);
+    const [finding] = evaluateRules([rule], context);
+    if (!finding) throw new Error("fixture: expected a node with no replicas");
+
+    const { command, after } = resolveFixForFinding(
+      rule,
+      finding,
+      design,
+      COMPONENTS,
+      solution,
+      input,
+    );
+
+    expect(command).toMatchObject({ op: "setReplicas", nodeId: "api", replicas: 1 });
+    expect(after.system.errorRate).toBeLessThan(0.01);
+  });
+});
+
 describe("a fix for messages that a full target loses", () => {
   /** The issue of `rule` on one call, and its fix, at `rps` reads a second. */
   const fixCallOf = (rule: ChangeRule, design: Design, edgeId: string, rps: number) => {

@@ -464,6 +464,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         setRetryBudget(requestClassId, raw === "" ? undefined : Number(raw));
       },
       sourceKey: "retry",
+      inputMark: "retryBudget",
       defaultText: "None",
       isStated: (requestClassId) =>
         getRequestClassValue<RetryPolicy>(edge.retry, requestClassId)?.budgetShare !== undefined,
