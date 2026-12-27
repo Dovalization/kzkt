@@ -5,6 +5,12 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ## Unreleased
 
+- **A thread pool counts a call by the share of the requests that make it.** The change is for a
+  call with a `trafficShare` below 1, from a service with a thread pool. Before, such a call held
+  a thread in each request above a share of one half, and in almost none below. Now it holds a
+  thread for the mean over the requests. So the most that the pool serves falls below a share of
+  one half, and it rises above. A build can go red or green with no change to the design, and a
+  design with no `trafficShare` on a call keeps its figures.
 - **"Consumer slower than its queue" fires on more consumers.** Before, it fired only where the
   consumer was saturated. Now it also fires where the consumer refuses 1% or more of what the queue
   or stream gives it: a full thread pool, a rate limit, no replicas, or a node that sheds load. A
