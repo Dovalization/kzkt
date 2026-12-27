@@ -154,6 +154,8 @@ interface Trial {
   replicas: number;
   shards: number;
   utilisation: number | undefined;
+  /** What the node serves at this size. */
+  servedRps: number;
   /** The figure that the rule states a boundary for. */
   reading: number | undefined;
   /** Whether the subject call can still start a retry storm, by ordinary variation or in a burst. */
@@ -172,6 +174,12 @@ const SAME_FIGURE = 1e-3;
 /** Each such solve runs to its iteration limit, so it costs the most and answers nothing. */
 const MAX_UNSETTLED_TRIALS = 3;
 
+/**
+ * Where a larger size still helps a full node, twice the replicas serve far more: a store that sheds
+ * serves twice as much. Where each copy takes each write, they serve a few percent more.
+ */
+const LEAST_GAIN_OF_TWICE_THE_SIZE = 0.1;
+
 const isSameFigure = (left: number | undefined, right: number | undefined): boolean =>
   left !== undefined &&
   right !== undefined &&
@@ -179,8 +187,9 @@ const isSameFigure = (left: number | undefined, right: number | undefined): bool
 
 /**
  * Whether twice the size changed nothing, so twice that cannot either. With room at both sizes the
- * figure itself says so. A full node has to be as full as before, which is a store where each copy
- * takes each write: until then, its figure can stand still far from the size that clears.
+ * figure itself says so. A full node has to be as full as before and serve about as much, which is
+ * a store where each copy takes each write. Utilisation alone cannot say so: a store that sheds
+ * shows the same utilisation at each size while it serves twice as much.
  *
  * Two sizes say nothing where a scaler runs the same fleet at both, or where a hot shard has one
  * machine at both, because a store has a second copy only past one replica for each shard.
@@ -192,7 +201,8 @@ const isPastHelp = (smaller: Trial, larger: Trial): boolean => {
 
   return smaller.hasRoom && larger.hasRoom
     ? isSameFigure(smaller.reading, larger.reading)
-    : isSameFigure(smaller.utilisation, larger.utilisation);
+    : isSameFigure(smaller.utilisation, larger.utilisation) &&
+        larger.servedRps < smaller.servedRps * (1 + LEAST_GAIN_OF_TWICE_THE_SIZE);
 };
 
 /**
@@ -522,6 +532,7 @@ const findClearingCapacity = (context: FixContext, kind: CapacityFixKind): Capac
       replicas: sized?.replicas ?? replicas,
       shards: atShards,
       utilisation: sized?.utilisation,
+      servedRps: sized?.throughputRps ?? 0,
       reading,
       canStartStorm,
     };
