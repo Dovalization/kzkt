@@ -97,7 +97,7 @@ describe("a rule that the project switches off", () => {
 
     expect(issueRow()).toBeInTheDocument();
     expect(screen.getByText(/switches these off/)).toHaveTextContent(
-      "kzkt.config.yaml switches these off. To see one here again, remove its rule from the ignore list.",
+      "kzkt.config.yaml switches these off. To switch one on again, remove its rule from the ignore list.",
     );
   });
 

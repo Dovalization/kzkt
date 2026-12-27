@@ -47,7 +47,7 @@ export function IgnoredGroup({ count, children }: IgnoredGroupProps) {
         <>
           {children}
           <p className="px-3 pt-1 pb-1.5 text-xs text-muted-foreground">
-            <FileName name={CONFIG_FILE} /> switches these off. To see one here again, remove its
+            <FileName name={CONFIG_FILE} /> switches these off. To switch one on again, remove its
             rule from the <FileName name="ignore" /> list.
           </p>
         </>
