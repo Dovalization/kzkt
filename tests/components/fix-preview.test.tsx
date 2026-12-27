@@ -157,6 +157,18 @@ describe("what a fix does to the issue of its window", () => {
     );
   });
 
+  it("says where more messages are lost, where the fix moves the limit to them", async () => {
+    const dialog = await openStarter("timeline.fan-out", {
+      ruleId: "scale.fixed-fleet-saturated",
+      trafficFactor: 4,
+    });
+
+    expect(dialog).toHaveTextContent(
+      "This moves the limit and does not remove itThen 26% of the messages to Fan-out workers are lost (17% now).",
+    );
+    expect(within(dialog).getByRole("button", { name: "Apply anyway" })).toBeInTheDocument();
+  });
+
   it("names a new issue, and offers the fix as usual where nothing else is wrong", async () => {
     const dialog = await openStarter("feed.read-path", {
       ruleId: "capacity.at-limit",
