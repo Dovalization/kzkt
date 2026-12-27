@@ -3,8 +3,9 @@
 import { cloneElement, useMemo, useRef, useState } from "react";
 
 import { applyCommand } from "kzkt/design/commands";
-import { findMessageLoss } from "kzkt/design/fix-proof";
+import { findMessageLoss, findWorstFailure, readLostMessageShares } from "kzkt/design/fix-proof";
 import { type FigureMove, listFigureMoves } from "kzkt/simulation/figure-moves";
+import { FAILING_ERROR_SHARE } from "kzkt/simulation/node-status";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectFindings, compareFindings } from "kzkt/simulation/rules/findings-pipeline";
 import { Check, Wrench } from "lucide-react";
@@ -96,9 +97,13 @@ interface Preview {
  * not show.
  */
 export const describeFixMoves = (
-  preview: Pick<FixEffects, "currentSystem" | "resultingSystem">,
+  preview: Pick<FixEffects, "currentSystem" | "resultingSystem" | "lostMessages">,
 ): string | undefined => {
-  const moved = listFigureMoves(preview.currentSystem, preview.resultingSystem)
+  const moved = listFigureMoves(
+    preview.currentSystem,
+    preview.resultingSystem,
+    preview.lostMessages,
+  )
     .filter((move) => move.label !== "Cost")
     .map((move) => `${move.label.toLowerCase()} ${move.before} → ${move.after}`);
   return moved.length > 0 ? `${moved.join(", ")}.` : undefined;
@@ -138,12 +143,23 @@ const buildOutcome = (pending: PendingFix, work: FixWork): Outcome | undefined =
     buildRuleContext(candidate, after, components, input.workload, input.trafficFactor),
   ).filter((each) => !pending.ignoredRuleIds.has(each.ruleId));
   const sizedNodeIds = listSizedNodeIds(command);
+  const current = { design: input.design, solution };
+  const resulting = { design: candidate, solution: after };
+  const lostMessages = readLostMessageShares(current, resulting);
+  const moves = listFigureMoves(solution.system, after.system, lostMessages);
+  const isErrorsShown = moves.some((move) => move.label === "Errors");
+  const worstFailure = findWorstFailure(after);
+  const isFailureHidden = !isErrorsShown && after.system.errorRate >= FAILING_ERROR_SHARE;
+  const unmovedFailure =
+    isFailureHidden && worstFailure
+      ? { share: after.system.errorRate, subject: worstFailure }
+      : undefined;
   return {
     kind: "preview",
     preview: {
       command,
       changes: listSubjectChanges(command, input.design, components),
-      moves: listFigureMoves(solution.system, after.system),
+      moves,
       after,
       effects: {
         design: input.design,
@@ -154,10 +170,9 @@ const buildOutcome = (pending: PendingFix, work: FixWork): Outcome | undefined =
         sizedNodeIds,
         movedLimits: findMovedLimits(solution, after, sizedNodeIds),
         largeSizes: findLargeSizes(input.design, candidate, after, input.workload, components),
-        messageLoss: findMessageLoss(
-          { design: input.design, solution },
-          { design: candidate, solution: after },
-        ),
+        messageLoss: findMessageLoss(current, resulting),
+        lostMessages,
+        ...(unmovedFailure === undefined ? {} : { unmovedFailure }),
       },
       loadCheck: { current: input, candidate: { ...input, design: candidate } },
     },

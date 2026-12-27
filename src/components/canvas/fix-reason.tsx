@@ -1,4 +1,5 @@
 import { getEdge, getNode } from "kzkt/design/lookup";
+import { isAwaited } from "kzkt/simulation/solver/edge";
 
 import { toLinkedSubject } from "@/board/subject-links";
 
@@ -96,6 +97,8 @@ export const writeFixReason = ({
   const sizedIds = [...listSizedNodeIds(command)];
   const names = listNodeLinks(sizedIds, onSelect);
   const isOne = sizedIds.length === 1;
+  const callsIn = design.edges.filter((edge) => sizedIds.includes(edge.to.nodeId));
+  const isSentOnlyMessages = callsIn.length > 0 && !callsIn.some(isAwaited);
 
   // A budget takes the place of the change that the rule names, and of its reason.
   if (isRetryBudget(command)) return "Past the budget, a failed call is not tried again.";
@@ -110,7 +113,7 @@ export const writeFixReason = ({
       return (
         <>
           {isOne ? "At this size" : "At these sizes"}, {names} no longer{" "}
-          {isOne ? "refuses" : "refuse"} requests.
+          {isOne ? "refuses" : "refuse"} {isSentOnlyMessages ? "messages" : "requests"}.
         </>
       );
     case "replicasForUtilisation":
