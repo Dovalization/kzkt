@@ -13,6 +13,8 @@ export const RENAMED_RULE_IDS: Readonly<Record<string, string>> = {
   "scale.autoscaler-at-ceiling": "scale.autoscaler-at-max-replicas",
   "service.thread-pool-full-near-capacity": "service.thread-pool-full",
   "service.thread-pool-full-utilisation-low": "service.thread-pool-full",
+  "service.blocked-not-busy": "service.thread-pool-full",
+  "solve.retry-storm": "retry.storm",
 };
 
 /**

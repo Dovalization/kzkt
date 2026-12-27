@@ -4,7 +4,7 @@
 
 Version {{VERSION}} of the `kzkt` engine and its command line tool. It is the same engine that runs the board at [kzkt.doval.dev](https://kzkt.doval.dev): it solves a design file, says what saturates, what queues and what cascades, and fails a build on the issues you choose. It needs Node and nothing else: no account, no credentials, no network.
 
-<img src="https://raw.githubusercontent.com/{{REPOSITORY}}/{{TAG}}/docs/media/readme/check-finding.png" width="832" alt="A terminal where kzkt check finds a mailer that is slower than its queue in shop.design.yaml, reports one error and exits with code 1.">
+<img src="https://raw.githubusercontent.com/{{REPOSITORY}}/{{TAG}}/docs/media/readme/check-finding.png" width="832" alt="A terminal. One command raises the traffic of shop.design.yaml, the example of designs-template, from 400 to 8500 requests a second. kzkt check then reports one error and one warning, and exits with code 1.">
 
 ## Run it
 
