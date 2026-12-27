@@ -499,9 +499,18 @@ const readUnreachableReason = (
   return timeoutRate > nodeErrorRate ? "timeoutTooShort" : "failsWithCapacity";
 };
 
+/** A file can state any shard count, and a list of every size up to it would hang the search. */
+const MAX_LISTED_SIZES = 100_000;
+
 /** The fleet sizes up to `shards` at which each machine holds as many shards as the others. */
-const listEvenSizes = (shards: number): readonly number[] =>
-  Array.from({ length: shards }, (_, index) => index + 1).filter((size) => shards % size === 0);
+const listEvenSizes = (shards: number): readonly number[] => {
+  const length = Math.min(Math.floor(Math.sqrt(shards)), MAX_LISTED_SIZES);
+  const small = Array.from({ length }, (_, index) => index + 1).filter(
+    (size) => shards % size === 0,
+  );
+  const large = small.map((size) => shards / size).reverse();
+  return [...new Set([...small, ...large])];
+};
 
 /**
  * The smallest capacity at which the node no longer has what the rule states, from the replicas
