@@ -1,9 +1,24 @@
+import { RULES } from "kzkt/registry/loader";
 import { RENAMED_RULE_IDS, RETIRED_RULE_IDS } from "kzkt/registry/renamed-rule-ids";
+import { SOLVE_FINDING_CATALOGUE } from "kzkt/simulation/solver";
 
 import { listSwitchableIds, REASONS_TO_STAY_ON } from "./config";
+import { FILE_ISSUES } from "./file-issues";
 import { formatRenameNotice, formatRetiredNotice } from "./ignored-rules";
 
 import type { IgnoreEntry } from "kzkt/design/design";
+
+/** The titles of everything that an `ignore` entry can name. */
+const TITLES: ReadonlyMap<string, string> = new Map([
+  ...RULES.map((rule) => [rule.id, rule.title] as const),
+  ...[...SOLVE_FINDING_CATALOGUE, ...FILE_ISSUES].map(
+    (issue) => [issue.ruleId, issue.title] as const,
+  ),
+]);
+
+/** The title of the rule that an entry names, or the id as written where nothing has it. */
+export const getIgnoredTitle = (ruleId: string): string =>
+  TITLES.get(RENAMED_RULE_IDS[ruleId] ?? ruleId) ?? ruleId;
 
 /** Its two calls are one fact, so it takes no place. */
 const WHOLE_DESIGN_ONLY: ReadonlySet<string> = new Set(["traffic.same-call-twice"]);

@@ -196,7 +196,7 @@ export const diffDesigns = (
       design,
       nodeNames: buildNodeNames(design, options.components),
     });
-    const ignores = listIgnoreChanges(toSide(previous), toSide(after), options.rules);
+    const ignores = listIgnoreChanges(toSide(previous), toSide(after));
     return isQuiet(comparison)
       ? { kind: "quiet", path, board, changed, ignores }
       : { kind: "moved", path, comparison, board, changed, ignores };
