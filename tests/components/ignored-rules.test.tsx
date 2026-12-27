@@ -207,3 +207,56 @@ describe("a node that fails because of an ignored cause", () => {
     );
   });
 });
+
+/** A call that does not wait, into a node that is too small, beside a call that waits. */
+const CALLED = `schema: kzkt/design@1
+title: t
+nodes:
+  client:
+    componentId: client
+    replicas: 1
+  api:
+    componentId: app-server
+    replicas: 30
+  worker:
+    componentId: app-server
+    replicas: 1
+edges:
+  c-api:
+    from: { nodeId: client }
+    to: { nodeId: api }
+    mode: sync
+    fanout: 1
+    timeoutMs: 2000
+  api-worker:
+    from: { nodeId: api }
+    to: { nodeId: worker }
+    mode: async
+    fanout: 1
+  client-worker:
+    from: { nodeId: client }
+    to: { nodeId: worker }
+    mode: sync
+    fanout: 1
+    timeoutMs: 2000
+workload:
+  rps: 5000
+  requestClasses:
+    all:
+      label: All
+      entryNodeId: client
+      traffic:
+        share: 1
+      kind: read
+`;
+
+describe("a sharper rule that the project switches off", () => {
+  it("covers only its own place, so the issue of the called node is on the board too", async () => {
+    await openProject(CALLED, "ignore:\n  - async.silent-loss\n");
+
+    expect(
+      await screen.findByRole("button", { name: "Full, with no autoscaling" }),
+    ).toBeInTheDocument();
+    expect(ignoredGroup()).toHaveTextContent("Ignored (1)");
+  });
+});

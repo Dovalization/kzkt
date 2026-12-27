@@ -40,10 +40,11 @@ of the project.
 - The board and the gate agree on what the project set aside.
 - A node can say "Failing" where the cause is in the closed group. The panel of its badge still
   names the cause, and marks it "(ignored)".
-- A sharper rule that is switched off still takes the place of the general one, as in the command
-  line. Else the board would show an issue that the gate does not have.
-- An entry for one place covers only that place. An ignored call does not take the issue of the
-  node that it calls with it, so that nothing is hidden without a trace.
+- A sharper rule that is switched off still takes the place of the general one where it stands, as
+  in the command line. Else the board would show an issue that the gate does not have.
+- It covers no other place, in the config file or in a design: an ignored call does not take the
+  issue of the node that it calls with it, so that nothing is hidden without a trace. So a project
+  that switches a sharper rule off can see an issue on a node, and its build can fail for it.
 - An entry at a call is about one connection. A call that moves to another node loses it, and Undo
   brings it back.
 - The four issues of the solver that cannot be switched off stay on.

@@ -11,6 +11,9 @@ rule fires on says so here, because a build can go red with no change to the des
   results at level `note`, marked as suppressed. `kzkt diff` says what a change switches off, and `kzkt solve` leaves out a
   switched-off note of the solver. An entry that names no rule, or a rule that stays on, is said and
   the check goes on. An entry with a key besides `rule` and `at` switches nothing off.
+- **A rule that is switched off covers only its own place.** Before, a sharper rule that
+  `kzkt.config.yaml` switched off also took the issue of the node that its call reaches. That issue
+  is reported now, so a build can go red with no change to the design.
 - **`kzkt/design@2` is the version of a file with `ignore`.** A file without the key stays at
   `kzkt/design@1`. 0.3.0 refuses a file at `@2` by name, so upgrade the gate before a design switches
   a rule off. In a file at `@1`, 0.3.0 drops the key, and `kzkt fmt` removes it.

@@ -4,7 +4,7 @@ import { createContext, useContext, useMemo } from "react";
 
 import { shouldWithholdFindings } from "kzkt/scenario/findings-gate";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
-import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
+import { collectSplitFindings } from "kzkt/simulation/rules/findings-pipeline";
 
 import { useAttempts } from "./attempt-provider";
 import { useRepositoryBinding } from "./design-provider";
@@ -81,35 +81,32 @@ export function FindingsProvider({ children }: FindingsProviderProps) {
   const configText = useRepositoryBinding()?.snapshot.configText;
   const ignoreList = useMemo(() => readIgnoreList(configText), [configText]);
 
-  const allFindings = useMemo(
-    () =>
-      isWithheld
-        ? []
-        : collectFindings(
-            rules,
-            buildRuleContext(
-              design,
-              solution,
-              components,
-              workload,
-              input.trafficFactor,
-              refusingWithoutCaches,
-            ),
-          ),
-    [design, solution, workload, input.trafficFactor, refusingWithoutCaches, isWithheld],
-  );
-
-  /*
-   * Split after the rules ran, as the command line does: a sharper rule that is switched off still
-   * takes the place of the general one, so that the board and the gate list the same issues.
-   */
+  /* Split as the command line splits, so that the board and the gate list the same issues. */
   const { findings, ignored } = useMemo(() => {
-    const isIgnored = ({ ruleId }: Finding) => ignoreList.ruleIds.has(ruleId);
-    return {
-      findings: allFindings.filter((finding) => !isIgnored(finding)),
-      ignored: { ...ignoreList, findings: allFindings.filter(isIgnored) },
-    };
-  }, [allFindings, ignoreList]);
+    if (isWithheld) return { findings: [], ignored: { ...ignoreList, findings: [] } };
+
+    const split = collectSplitFindings(
+      rules,
+      buildRuleContext(
+        design,
+        solution,
+        components,
+        workload,
+        input.trafficFactor,
+        refusingWithoutCaches,
+      ),
+      [...ignoreList.ruleIds].map((rule) => ({ rule })),
+    );
+    return { findings: split.findings, ignored: { ...ignoreList, findings: split.ignored } };
+  }, [
+    design,
+    solution,
+    workload,
+    input.trafficFactor,
+    refusingWithoutCaches,
+    isWithheld,
+    ignoreList,
+  ]);
 
   return (
     <WithheldContext value={isWithheld}>
