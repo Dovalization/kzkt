@@ -1,5 +1,6 @@
 import { applyCommand } from "kzkt/design/commands";
 import { FixUnreachable, resolveFixForFinding } from "kzkt/design/fix";
+import { findMessageLoss } from "kzkt/design/fix-proof";
 import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import {
   buildComponentRegistry,
@@ -8,7 +9,7 @@ import {
 } from "kzkt/registry/loader";
 import { hasChangeFix } from "kzkt/registry/rule";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
-import { evaluateRules } from "kzkt/simulation/rules/findings-pipeline";
+import { collectFindings, evaluateRules } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
@@ -78,7 +79,8 @@ const findingOf = (ruleId: string, loaded: Loaded) => {
 const resolveOn = (ruleId: string, loaded: Loaded): Command => {
   const { finding, input, solution } = findingOf(ruleId, loaded);
   if (!finding) throw new Error(`fixture: expected ${ruleId} to fire`);
-  return resolveFixForFinding(ruleFor(ruleId), finding, loaded.design, COMPONENTS, solution, input);
+  return resolveFixForFinding(ruleFor(ruleId), finding, loaded.design, COMPONENTS, solution, input)
+    .command;
 };
 
 const findingAfter = (ruleId: string, loaded: Loaded, command: Command): Finding | undefined =>
@@ -417,7 +419,7 @@ describe("a store that sheds", () => {
       COMPONENTS,
       solution,
       input,
-    );
+    ).command;
   };
   const storeAfter = (loaded: Loaded, command: Command) => {
     const { solution } = solveOf({
@@ -490,5 +492,126 @@ describe("a store that sheds", () => {
   it("is out of reach where it sheds and each copy takes each write", () => {
     expect(solveOf(writeHeavy).solution.nodes.db?.loadStatus).toBe("shedding");
     expect(reasonForStore(writeHeavy)).toBe("beyondCapacity");
+  });
+});
+
+describe("a fix that sets a count proves itself", () => {
+  const FIXED_FLEET = "scale.fixed-fleet-saturated";
+  const remainingFor = (ruleId: string, loaded: Loaded) => {
+    try {
+      resolveOn(ruleId, loaded);
+    } catch (error) {
+      if (error instanceof FixUnreachable) return { reason: error.reason, ...error.remaining };
+      throw error;
+    }
+    throw new Error("fixture: expected no fix within reach");
+  };
+
+  it("offers no replicas for a fleet that waits on a full store, and names the store", () => {
+    const loaded: Loaded = {
+      design: designOf(
+        [node("api", "app-server", { replicas: 8 }), node("db", "sql-store", { replicas: 2 })],
+        [edge("client", "api"), edge("api", "db", { timeoutMs: 500 })],
+      ),
+      trafficFactor: 4,
+      workload: { ...buildDefaultWorkload("client"), rps: 9000 },
+    };
+
+    expect(remainingFor(FIXED_FLEET, loaded)).toMatchObject({
+      reason: "stillFails",
+      subject: { kind: "node", id: "db" },
+      of: "requests",
+    });
+  });
+
+  it("keeps a fix that clears the requests and delivers more messages, and names where more are lost", () => {
+    const scenario = buildScenarioRegistry().get("timeline.fan-out");
+    if (!scenario) throw new Error("the corpus should carry `timeline.fan-out`");
+    const design = buildScenarioStarterDesign(scenario);
+    const input: SolveInput = {
+      design,
+      workload: scenario.workload,
+      registryVersion: "test",
+      trafficFactor: 4,
+    };
+    const solution = solve(input, { components: COMPONENTS });
+    const context = buildRuleContext(design, solution, COMPONENTS, scenario.workload, 4);
+    // The issue as the panel lists it, which names the fleet that takes the requests.
+    const finding = collectFindings(RULES, context).find((each) => each.ruleId === FIXED_FLEET);
+    if (!finding) throw new Error(`fixture: expected ${FIXED_FLEET} to fire`);
+
+    const { command, after } = resolveFixForFinding(
+      ruleFor(FIXED_FLEET),
+      finding,
+      design,
+      COMPONENTS,
+      solution,
+      input,
+    );
+    const { design: candidate } = applyCommand(design, command);
+
+    // 28.8% of the requests fail before and 0.1% after. 16.7% of the messages are lost before
+    // and 26.3% after, of more messages: 57k delivered a second before and 71k after.
+    expect(after.system.errorRate).toBeLessThan(0.01);
+    const loss = findMessageLoss({ design, solution }, { design: candidate, solution: after });
+    expect(loss?.nodeId).toBe("delivery");
+    expect(loss?.beforeShare).toBeCloseTo(0.167, 2);
+    expect(loss?.share).toBeCloseTo(0.263, 2);
+  });
+
+  it("names the call that times out where that is where the requests fail", () => {
+    const loaded: Loaded = {
+      design: designOf(
+        [node("api", "app-server", { replicas: 6 }), node("db", "sql-store", { replicas: 2 })],
+        [
+          edge("client", "api", { timeoutMs: 3000 }),
+          edge("api", "db", { timeoutMs: 12, circuitBreaker: { errorRateThreshold: 0.5 } }),
+        ],
+      ),
+      trafficFactor: 1,
+      workload: { ...buildDefaultWorkload("client"), rps: 7000 },
+    };
+
+    expect(remainingFor(RULE, loaded)).toMatchObject({
+      reason: "stillFails",
+      subject: { kind: "edge", id: "api-db" },
+    });
+  });
+
+  it("keeps a size that halves the failures", () => {
+    const loaded: Loaded = {
+      design: designOf(
+        [node("api", "app-server", { replicas: 2 })],
+        [edge("client", "api", { timeoutMs: 2000 })],
+      ),
+      trafficFactor: 1,
+      workload: { ...buildDefaultWorkload("client"), rps: 8000 },
+    };
+    const { finding, input, solution } = findingOf(FIXED_FLEET, loaded);
+    if (!finding) throw new Error(`fixture: expected ${FIXED_FLEET} to fire`);
+
+    const { command, after } = resolveFixForFinding(
+      ruleFor(FIXED_FLEET),
+      finding,
+      loaded.design,
+      COMPONENTS,
+      solution,
+      input,
+    );
+
+    expect(command).toMatchObject({ op: "setReplicas", nodeId: "api" });
+    expect(after.system.errorRate).toBeLessThan(solution.system.errorRate / 2);
+  });
+
+  it("keeps the headroom of a node that was not failing, where the design fails elsewhere", () => {
+    const scenario = buildScenarioRegistry().get("region.split");
+    if (!scenario) throw new Error("the corpus should carry `region.split`");
+    const loaded: Loaded = {
+      design: buildScenarioStarterDesign(scenario),
+      trafficFactor: 8,
+      workload: scenario.workload,
+    };
+
+    expect(resolveOn("scale.little-capacity-left", loaded)).toMatchObject({ op: "setReplicas" });
   });
 });

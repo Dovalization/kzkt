@@ -14,6 +14,7 @@ import type { HigherLoadLoss } from "@/simulation/higher-load-check";
 import type { LargeSize } from "@/simulation/large-sizes";
 import type { MovedLimit } from "@/simulation/moved-limits";
 import type { Design } from "kzkt/design/design";
+import type { MessageLoss } from "kzkt/design/fix-proof";
 import type { Finding, SolveResult } from "kzkt/simulation/output";
 import type { FindingsComparison } from "kzkt/simulation/rules/findings-pipeline";
 import type { ReactNode } from "react";
@@ -38,12 +39,15 @@ export interface FixEffects {
   movedLimits: readonly MovedLimit[];
   /** The nodes that the fix makes more than ten times as large. */
   largeSizes: readonly LargeSize[];
+  /** Where the fix loses a larger share of the messages, though it delivers no fewer. */
+  messageLoss: MessageLoss | undefined;
 }
 
 type FixMessage =
   | { kind: "servesLess"; limit: MovedLimit | undefined }
   | { kind: "servesLessAtHigherLoad"; loss: HigherLoadLoss }
   | { kind: "movesLimit"; limit: MovedLimit }
+  | { kind: "losesMessages"; loss: MessageLoss }
   | { kind: "keepsIssue"; issue: Finding }
   | { kind: "makesLarge"; size: LargeSize }
   | { kind: "addsIssues" };
@@ -54,6 +58,7 @@ const MESSAGE_TONE: Record<FixMessage["kind"], MessageTone> = {
   servesLess: "destructive",
   servesLessAtHigherLoad: "destructive",
   movesLimit: "warning",
+  losesMessages: "warning",
   keepsIssue: "warning",
   makesLarge: "warning",
   addsIssues: "warning",
@@ -85,6 +90,7 @@ export const findFixMessage = (
   }
   if (loss) return { kind: "servesLessAtHigherLoad", loss };
   if (limit) return { kind: "movesLimit", limit };
+  if (effects.messageLoss) return { kind: "losesMessages", loss: effects.messageLoss };
   if (effects.remainingIssue) return { kind: "keepsIssue", issue: effects.remainingIssue };
   if (largeSize) return { kind: "makesLarge", size: largeSize };
   return effects.findings.appeared.length > 0 ? { kind: "addsIssues" } : undefined;
@@ -231,6 +237,20 @@ const writeMessage = (
           ...(remainingIssue && !isIssueThere ? ["This issue is not cleared."] : []),
           ...listFurtherSentences(effects, message.limit),
         ].join(" "),
+      };
+    }
+    case "losesMessages": {
+      const { nodeId, share, beforeShare } = message.loss;
+      const percent = `${String(Math.round(share * 100))}%`;
+      const percentBefore = `${String(Math.round(beforeShare * 100))}%`;
+      return {
+        title: "This moves the limit and does not remove it",
+        body: (
+          <>
+            <NodeInText nodeId={nodeId} onSelect={onSelect} /> then lose {percent} of the messages (
+            {percentBefore} now). {listFurtherSentences(effects, undefined).join(" ")}
+          </>
+        ),
       };
     }
     case "keepsIssue":

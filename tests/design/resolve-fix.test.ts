@@ -1137,7 +1137,9 @@ describe("resolveFixForFinding", () => {
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     expect(finding.subjects).toHaveLength(2);
 
-    expect(resolveFixForFinding(rule, finding, design, COMPONENTS, solution, input)).toEqual({
+    expect(
+      resolveFixForFinding(rule, finding, design, COMPONENTS, solution, input).command,
+    ).toEqual({
       op: "setReplicas",
       nodeId: "cache",
       replicas: 2,
@@ -1269,7 +1271,7 @@ describe("resolveFixForFinding", () => {
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     expect(finding.subjects).toHaveLength(2);
 
-    const command = resolveFixForFinding(rule, finding, design, COMPONENTS, solution, input);
+    const { command } = resolveFixForFinding(rule, finding, design, COMPONENTS, solution, input);
     expect(command).toEqual({
       op: "batch",
       label: rule.title,
@@ -1299,7 +1301,7 @@ describe("resolveFixForFinding", () => {
     if (!finding) throw new Error("fixture: expected the hot store to fire");
     expect(finding.subjects).toHaveLength(1);
 
-    const command = resolveFixForFinding(rule, finding, design, COMPONENTS, solution, input);
+    const { command } = resolveFixForFinding(rule, finding, design, COMPONENTS, solution, input);
     expect(command).toEqual({
       op: "batch",
       label: rule.title,

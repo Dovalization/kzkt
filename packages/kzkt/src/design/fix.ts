@@ -9,6 +9,7 @@ import { getEdgeNetworkMs } from "kzkt/simulation/solver/edge";
 import { resolveCapacity } from "kzkt/simulation/solver/node";
 
 import { applyCommands } from "./commands";
+import { findRemainingFailure, isSameFigure, type RemainingFailure } from "./fix-proof";
 import { getEdge, getNode } from "./lookup";
 
 import type { Design, Edge, NodeInstance, RetryPolicy } from "./design";
@@ -25,9 +26,21 @@ import type { Finding, FindingSubject, SolveInput, SolveResult } from "kzkt/simu
  * - `timeoutTooShort`: the node has capacity to spare, and its calls still reach the timeout.
  * - `failsWithCapacity`: the node has capacity to spare, and it still fails its calls.
  * - `unsettled`: with more replicas the solve does not settle, so no size can be checked.
+ * - `stillFails`: a size clears the finding, but as many requests or messages fail with it.
  */
 export type FixUnreachableReason =
-  "beyondCapacity" | "fixedReplicas" | "timeoutTooShort" | "failsWithCapacity" | "unsettled";
+  | "beyondCapacity"
+  | "fixedReplicas"
+  | "timeoutTooShort"
+  | "failsWithCapacity"
+  | "unsettled"
+  | "stillFails";
+
+/** A fix, and the solve of the design with it. */
+export interface ResolvedFix {
+  command: Command;
+  after: SolveResult;
+}
 
 /**
  * Thrown only for a fix that the design puts out of reach. Every other throw here means a rule
@@ -39,11 +52,19 @@ export class FixUnreachable extends Error {
   readonly reason: FixUnreachableReason;
   /** The one subject with no fix, because a finding can name several. */
   readonly subject: FindingSubject;
+  /** Set for `stillFails`. */
+  readonly remaining: RemainingFailure | undefined;
 
-  constructor(message: string, reason: FixUnreachableReason, subject: FindingSubject) {
+  constructor(
+    message: string,
+    reason: FixUnreachableReason,
+    subject: FindingSubject,
+    remaining?: RemainingFailure,
+  ) {
     super(message);
     this.reason = reason;
     this.subject = subject;
+    this.remaining = remaining;
   }
 }
 
@@ -168,9 +189,6 @@ type SearchResult = { size: number } | { last: Trial };
 /** High enough that reaching it means out of capacity's reach, not gave up early. */
 const CAPACITY_SEARCH_GIVE_UP_AT = 100_000;
 
-/** A change below this between two sizes is no change: a figure prints with three digits. */
-const SAME_FIGURE = 1e-3;
-
 /** Each such solve runs to its iteration limit, so it costs the most and answers nothing. */
 const MAX_UNSETTLED_TRIALS = 3;
 
@@ -179,11 +197,6 @@ const MAX_UNSETTLED_TRIALS = 3;
  * serves twice as much. Where each copy takes each write, they serve a few percent more.
  */
 const LEAST_GAIN_OF_TWICE_THE_SIZE = 0.1;
-
-const isSameFigure = (left: number | undefined, right: number | undefined): boolean =>
-  left !== undefined &&
-  right !== undefined &&
-  Math.abs(left - right) <= SAME_FIGURE * Math.max(Math.abs(left), Math.abs(right));
 
 /**
  * Whether twice the size changed nothing, so twice that cannot either. With room at both sizes the
@@ -808,10 +821,12 @@ const resolveSizesTogether = (
 
 /**
  * `resolveFix` for every subject one finding names, as the single `Command`
- * that applying "the fix" for that finding actually is.
+ * that applying "the fix" for that finding actually is, and the solve of the design with it.
  *
  * One rule firing on four edges is one claim, so it is one history entry —
  * `batch`, rather than N edits a single undo would only half reverse.
+ *
+ * A fix that sets a count is proved on that solve: `findRemainingFailure`.
  */
 export const resolveFixForFinding = (
   rule: ChangeRule,
@@ -820,7 +835,7 @@ export const resolveFixForFinding = (
   components: ReadonlyMap<string, ComponentDefinition>,
   solution: SolveResult,
   input: SolveInput,
-): Command => {
+): ResolvedFix => {
   const solveAtTraffic = buildTrafficSolver(design, input, components);
   const resolveOn = (current: Design): readonly Command[] =>
     mergeCommands(
@@ -837,13 +852,32 @@ export const resolveFixForFinding = (
   };
 
   const { valueFrom } = rule.fix;
-  const planChanges = (): readonly Command[] => {
-    const isCapacityFix = valueFrom !== undefined && valueFrom.kind !== "callerWait";
-    return isCapacityFix ? resolveSizesTogether(design, resolveOn) : resolveOn(design);
-  };
-  const commands = planBudgets() ?? planChanges();
+  const isCapacityFix = valueFrom !== undefined && valueFrom.kind !== "callerWait";
+  const budgets = planBudgets();
+  const commands =
+    budgets ?? (isCapacityFix ? resolveSizesTogether(design, resolveOn) : resolveOn(design));
 
   const [only, ...rest] = commands;
   if (!only) throw new Error(`resolveFixForFinding: "${rule.id}"'s issue named no subjects`);
-  return rest.length === 0 ? only : { op: "batch", label: rule.title, commands: [...commands] };
+  const command: Command =
+    rest.length === 0 ? only : { op: "batch", label: rule.title, commands: [...commands] };
+  const { design: candidate } = applyCommands(design, commands);
+  const after = solveWithRetryStorm({ ...input, design: candidate }, { components });
+  if (isCapacityFix && budgets === undefined) {
+    const remaining = findRemainingFailure(
+      finding,
+      commands,
+      { design, solution },
+      { design: candidate, solution: after },
+    );
+    if (remaining) {
+      throw new FixUnreachable(
+        `resolveFix: "${rule.id}" clears its finding and leaves ${String(remaining.share)} failing`,
+        "stillFails",
+        finding.subjects[0] ?? remaining.subject,
+        remaining,
+      );
+    }
+  }
+  return { command, after };
 };

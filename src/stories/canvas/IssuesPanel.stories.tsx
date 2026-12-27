@@ -156,13 +156,17 @@ export const Fixing: Story = {
     await userEvent.click(wrench);
 
     /*
-     * At 12x each copy of the ledger takes each write. More replicas end the storm and leave the
-     * ledger full, and the dialog says so before the change.
+     * At 12x each copy of the ledger takes each write. More replicas end the storm, and nearly as
+     * many requests fail, so the dialog offers no fix and names where they fail.
      */
     const dialog = await screen.findByRole("dialog");
-    await waitFor(() => expect(dialog).toHaveTextContent("Order ledger is still full"), {
-      timeout: 10_000,
-    });
+    await waitFor(
+      () =>
+        expect(dialog).toHaveTextContent(
+          /More replicas do not help.*of the requests still fail, most of them at Checkout API/,
+        ),
+      { timeout: 10_000 },
+    );
   },
 };
 
