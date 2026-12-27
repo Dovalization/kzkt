@@ -90,7 +90,7 @@ export const parseConfig = (text: string): CliConfig => {
 const NO_END_VALUE = "the figures have no end value";
 
 /** Why each issue that cannot be switched off stays on. */
-const REASONS_TO_STAY_ON: Readonly<Record<string, string>> = {
+export const REASONS_TO_STAY_ON: Readonly<Record<string, string>> = {
   "solve.did-not-converge": NO_END_VALUE,
   "solve.oscillates": NO_END_VALUE,
   "solve.sync-cycle-latency-unbounded": NO_END_VALUE,
@@ -107,7 +107,7 @@ const assertCanSwitchOff = (ids: readonly string[]): void => {
 };
 
 /** The ids that the `ignore` list of the config file can name. */
-const listSwitchableIds = (): ReadonlySet<string> =>
+export const listSwitchableIds = (): ReadonlySet<string> =>
   new Set([
     ...RULES.map((rule) => rule.id),
     ...[...SOLVE_FINDING_CATALOGUE, ...FILE_ISSUES]

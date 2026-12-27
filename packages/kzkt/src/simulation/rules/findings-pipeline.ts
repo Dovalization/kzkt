@@ -2,7 +2,7 @@ import { attachFailingNodes } from "./failing-nodes";
 import { isEmpty, matchSubjects } from "./matcher";
 
 import type { RuleContext } from "./context";
-import type { Edge } from "kzkt/design/design";
+import type { Edge, IgnoreEntry } from "kzkt/design/design";
 import type { Rule, Severity } from "kzkt/registry/rule";
 import type { Finding, FindingSubject } from "kzkt/simulation/output";
 
@@ -115,13 +115,59 @@ const compareByRank = (left: Finding, right: Finding): number =>
  * returned a fresh array; `toSorted` would say so more plainly but is ES2023,
  * and this project's lib is ES2022 on purpose.
  */
-export const collectFindings = (rules: readonly Rule[], context: RuleContext): Finding[] => {
-  const ranked = findReportedFindings(
+export const collectFindings = (rules: readonly Rule[], context: RuleContext): Finding[] =>
+  collectSplitFindings(rules, context, []).findings;
+
+/** The part of a finding that `ignore` switches off, and the part that counts. */
+const splitFinding = (
+  finding: Finding,
+  entries: readonly IgnoreEntry[],
+): { counted: Finding | undefined; ignored: Finding | undefined } => {
+  const ofRule = entries.filter((entry) => entry.rule === finding.ruleId);
+  if (ofRule.some(({ at }) => at === undefined)) return { counted: undefined, ignored: finding };
+
+  const places = new Set(ofRule.map(({ at }) => at));
+  const ignored = finding.subjects.filter(({ id }) => places.has(id));
+  if (ignored.length === 0) return { counted: finding, ignored: undefined };
+
+  const counted = finding.subjects.filter(({ id }) => !places.has(id));
+  return {
+    counted: counted.length === 0 ? undefined : { ...finding, subjects: counted },
+    ignored: { ...finding, subjects: ignored },
+  };
+};
+
+export interface SplitFindings {
+  findings: Finding[];
+  ignored: Finding[];
+}
+
+/**
+ * The findings with those that `ignore` names apart. The split is after a sharper rule took its
+ * places, so the general one does not come back, and before the failing nodes are placed, so that a
+ * node goes with its own cause.
+ */
+export const collectSplitFindings = (
+  rules: readonly Rule[],
+  context: RuleContext,
+  ignore: readonly IgnoreEntry[],
+): SplitFindings => {
+  const reported = findReportedFindings(
     [...context.solution.findings, ...evaluateRules(rules, context)],
     rules,
     context.design.edges,
-  ).sort(compareByRank);
-  return attachFailingNodes(ranked, context.design, context.solution, rules);
+  );
+  const parts = reported.map((finding) => splitFinding(finding, ignore));
+  const counted = parts.flatMap((part) => part.counted ?? []).sort(compareByRank);
+  const ignored = parts.flatMap((part) => part.ignored ?? []).sort(compareByRank);
+
+  const placed = attachFailingNodes(
+    [...counted, ...ignored],
+    context.design,
+    context.solution,
+    rules,
+  );
+  return { findings: placed.slice(0, counted.length), ignored: placed.slice(counted.length) };
 };
 
 /**
