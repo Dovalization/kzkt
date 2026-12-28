@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useDesign, useDesignStore } from "@/components/canvas/design-provider";
-import { useIssues } from "@/components/canvas/findings-provider";
+import { useIssues } from "@/components/canvas/issues-provider";
 import { ScenarioPanel } from "@/components/canvas/scenario-panel";
 
 import { FIXTURE_SCENARIO } from "./scenario-fixture";

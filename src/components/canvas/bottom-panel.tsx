@@ -11,9 +11,9 @@ import { cn } from "@/shared/utils/cn";
 import { setBottomPanelOpen, useIsBottomPanelOpen } from "./board-preferences";
 import { useRepositoryBinding } from "./design-provider";
 import { BOTTOM_PANEL_ATTRIBUTE } from "./find-bottom-panel-tab";
-import { useIssues } from "./findings-provider";
 import { HistoryPanel } from "./history-panel";
 import { IssuesPanel } from "./issues-panel";
+import { useIssues } from "./issues-provider";
 import { useFileLinesByIgnore } from "./use-file-lines-by-ignore";
 import { useKeptFocus } from "./use-kept-focus";
 

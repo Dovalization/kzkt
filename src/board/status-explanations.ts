@@ -1,5 +1,5 @@
 import { RULES } from "kzkt/registry/loader";
-import { buildWorstIssueBySubject } from "kzkt/simulation/rules/findings-pipeline";
+import { buildWorstIssueBySubject } from "kzkt/simulation/rules/issues-pipeline";
 
 import type { NodeStatus } from "kzkt/primitives";
 import type { Issue, NodeState, SolveResult } from "kzkt/simulation/output";

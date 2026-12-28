@@ -1,12 +1,12 @@
 import { render, screen } from "@testing-library/react";
 import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
-import { collectIssues } from "kzkt/simulation/rules/findings-pipeline";
+import { collectIssues } from "kzkt/simulation/rules/issues-pipeline";
 import { solve } from "kzkt/simulation/solver";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
-import { useIssues } from "@/components/canvas/findings-provider";
+import { useIssues } from "@/components/canvas/issues-provider";
 
 import {
   COLD_CACHE_DESIGN,

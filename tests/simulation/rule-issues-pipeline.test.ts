@@ -6,7 +6,7 @@ import {
   collectIssues,
   compareIssues,
   evaluateRules,
-} from "kzkt/simulation/rules/findings-pipeline";
+} from "kzkt/simulation/rules/issues-pipeline";
 import { solve } from "kzkt/simulation/solver";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";

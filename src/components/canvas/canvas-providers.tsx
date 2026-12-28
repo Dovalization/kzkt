@@ -2,9 +2,9 @@
 
 import { AttemptProvider } from "./attempt-provider";
 import { DesignProvider } from "./design-provider";
-import { IssuesProvider } from "./findings-provider";
 import { HeadroomProvider } from "./headroom-provider";
 import { InteractionProvider } from "./interaction-provider";
+import { IssuesProvider } from "./issues-provider";
 import { KeptMarkKeeper } from "./kept-mark-keeper";
 import { SelectionKeeper } from "./selection-keeper";
 import { SolutionProvider } from "./solution-provider";

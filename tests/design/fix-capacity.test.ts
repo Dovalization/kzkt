@@ -9,7 +9,7 @@ import {
 } from "kzkt/registry/loader";
 import { hasChangeFix } from "kzkt/registry/rule";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
-import { collectIssues, evaluateRules } from "kzkt/simulation/rules/findings-pipeline";
+import { collectIssues, evaluateRules } from "kzkt/simulation/rules/issues-pipeline";
 import { solve } from "kzkt/simulation/solver";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";

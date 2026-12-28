@@ -1,6 +1,6 @@
 import { APPROXIMATE_SIGN, formatPastBreakErrorRate } from "kzkt/simulation/figure-format";
 import { toPastBreakFigure } from "kzkt/simulation/past-the-break";
-import { splitIssue } from "kzkt/simulation/rules/findings-pipeline";
+import { splitIssue } from "kzkt/simulation/rules/issues-pipeline";
 import { STATUS_LABEL } from "kzkt/simulation/status-label";
 import { findUnsettledNodes } from "kzkt/simulation/unsettled-nodes";
 

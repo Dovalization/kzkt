@@ -2,9 +2,9 @@
 
 import { createContext, useContext, useMemo } from "react";
 
-import { shouldWithholdIssues } from "kzkt/scenario/findings-gate";
+import { shouldWithholdIssues } from "kzkt/scenario/issues-gate";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
-import { collectSplitIssues } from "kzkt/simulation/rules/findings-pipeline";
+import { collectSplitIssues } from "kzkt/simulation/rules/issues-pipeline";
 
 import { useAttempts } from "./attempt-provider";
 import { useRepositoryBinding } from "./design-provider";

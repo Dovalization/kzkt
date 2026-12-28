@@ -7,7 +7,7 @@ import { findMessageLoss, findWorstFailure, readLostMessageShares } from "kzkt/d
 import { type FigureMove, listFigureMoves } from "kzkt/simulation/figure-moves";
 import { FAILING_ERROR_SHARE } from "kzkt/simulation/node-status";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
-import { collectIssues, compareIssues } from "kzkt/simulation/rules/findings-pipeline";
+import { collectIssues, compareIssues } from "kzkt/simulation/rules/issues-pipeline";
 import { Check, Wrench } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -26,12 +26,12 @@ import { findMovedLimits } from "@/simulation/moved-limits";
 
 import { useDesignStore } from "./design-provider";
 import { findShownFocus } from "./find-shown-focus";
-import { useIgnoredIssues, useIssues } from "./findings-provider";
 import { describeApplied, listSubjectChanges, type SubjectChange } from "./fix-changes";
 import { FixLines } from "./fix-lines";
 import { findFixMessage, type FixEffects, FixMessageBox, readApplyTone } from "./fix-message";
 import { describeNoMove } from "./fix-no-move";
 import { listSizedNodeIds, writeFixReason } from "./fix-reason";
+import { useIgnoredIssues, useIssues } from "./issues-provider";
 import { describeNoFix } from "./no-fix";
 import { components, rules } from "./registry";
 import { useSolution, useSolveInput } from "./solution-provider";

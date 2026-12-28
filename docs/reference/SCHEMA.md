@@ -221,7 +221,7 @@ node, so an empty design cannot carry a workload.
 
 **A scenario attempt and a design read the same `Design`.** An attempt takes its workload and its
 SLOs from the scenario, and it holds the issues until the user submits it
-(`scenario/findings-gate.ts`). A design shows its issues at once. The difference is in the
+(`scenario/issues-gate.ts`). A design shows its issues at once. The difference is in the
 session, and not in the document.
 
 Every objective of a scenario design that sends no request class out of an entry node grades as not

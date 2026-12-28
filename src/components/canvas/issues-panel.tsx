@@ -20,11 +20,11 @@ import { cn } from "@/shared/utils/cn";
 
 import { FileGroup, FileRow } from "./file-group";
 import { findBottomPanelTab } from "./find-bottom-panel-tab";
-import { useIgnoredIssues, useIssues, useIssuesWithheld } from "./findings-provider";
 import { FixAction, getFixLabel } from "./fix-action";
 import { ConfigLines, IgnoredGroup } from "./ignored-group";
 import { useInteractionStore } from "./interaction-provider";
 import { IssueExplanation } from "./issue-explanation";
+import { useIgnoredIssues, useIssues, useIssuesWithheld } from "./issues-provider";
 import { rules } from "./registry";
 import { SubjectLink } from "./subject-link";
 import { useFileLinesByIgnore } from "./use-file-lines-by-ignore";

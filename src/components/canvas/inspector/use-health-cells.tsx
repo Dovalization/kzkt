@@ -26,7 +26,6 @@ import {
 } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
-import { useIssues } from "../findings-provider";
 import { useHeadroom } from "../headroom-provider";
 import {
   BASE_FACTOR,
@@ -34,6 +33,7 @@ import {
   formatAtMostBase,
   formatPastCeiling,
 } from "../headroom-range-words";
+import { useIssues } from "../issues-provider";
 import { components } from "../registry";
 import { useSolution, useSolveInput } from "../solution-provider";
 import { SubjectLink } from "../subject-link";

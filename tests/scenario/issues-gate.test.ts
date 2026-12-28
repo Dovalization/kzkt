@@ -1,6 +1,6 @@
 import { buildScenarioStarterDesign, buildSeedDesign } from "kzkt/design/new-design";
 import { buildScenarioRegistry } from "kzkt/registry/loader";
-import { shouldWithholdIssues } from "kzkt/scenario/findings-gate";
+import { shouldWithholdIssues } from "kzkt/scenario/issues-gate";
 import { describe, expect, it } from "vitest";
 
 import type { Design } from "kzkt/design/design";

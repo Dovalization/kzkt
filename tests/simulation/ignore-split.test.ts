@@ -2,7 +2,7 @@ import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 import { COMPONENT_REGISTRY, RULES } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
-import { collectIssues, collectSplitIssues } from "kzkt/simulation/rules/findings-pipeline";
+import { collectIssues, collectSplitIssues } from "kzkt/simulation/rules/issues-pipeline";
 import { solveWithRetryStorm } from "kzkt/simulation/solver";
 import { solveKey } from "kzkt/simulation/solver/solve-key";
 import { readFileSync } from "node:fs";

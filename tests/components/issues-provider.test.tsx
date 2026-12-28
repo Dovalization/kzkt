@@ -4,7 +4,7 @@ import { buildScenarioRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
-import { useIssues } from "@/components/canvas/findings-provider";
+import { useIssues } from "@/components/canvas/issues-provider";
 
 import { FIXTURE_SCENARIO_ID } from "./scenario-fixture";
 
@@ -14,7 +14,7 @@ import type { Design } from "kzkt/design/design";
 /**
  * The gate, through the provider rather than through its predicate.
  *
- * `tests/scenario/findings-gate.test.ts` covers `shouldWithholdIssues` — the decision.
+ * `tests/scenario/issues-gate.test.ts` covers `shouldWithholdIssues` — the decision.
  * What it cannot reach is whether `IssuesProvider` asks it, and whether the
  * answer survives four layers of context to the consumers that read it. That is
  * the half Phase 4.5 step 4 asks for, and the half a pure function cannot

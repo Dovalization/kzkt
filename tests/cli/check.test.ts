@@ -3,7 +3,7 @@ import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 import { COMPONENT_REGISTRY, REGISTRY_VERSION, RULES } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
-import { collectIssues } from "kzkt/simulation/rules/findings-pipeline";
+import { collectIssues } from "kzkt/simulation/rules/issues-pipeline";
 import { solve } from "kzkt/simulation/solver";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -19,7 +19,7 @@ import type { DesignSource } from "kzkt/cli/check";
  * does not assert a list of issues written down here, which would drift the
  * first time a rule changed and pass while both sides were wrong together. It
  * runs the APP's own path — `solve` then `collectIssues(ruleContext(...))`,
- * exactly as `findings-provider.tsx` composes them — and compares.
+ * exactly as `issues-provider.tsx` composes them — and compares.
  */
 
 const GOLDEN = join(import.meta.dirname, "..", "format", "golden");

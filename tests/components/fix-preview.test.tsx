@@ -15,7 +15,7 @@ import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useDesign } from "@/components/canvas/design-provider";
-import { useIssues } from "@/components/canvas/findings-provider";
+import { useIssues } from "@/components/canvas/issues-provider";
 import { listSubjectChanges } from "@/components/canvas/fix-changes";
 import { findFixMessage, type FixEffects, readApplyTone } from "@/components/canvas/fix-message";
 import { FixPreview } from "@/components/canvas/fix-preview";

@@ -17,7 +17,7 @@ import type { Design } from "kzkt/design/design";
 import type { MessageLoss } from "kzkt/design/fix-proof";
 import type { LostMessageShares } from "kzkt/simulation/figure-moves";
 import type { Issue, IssueSubject, SolveResult } from "kzkt/simulation/output";
-import type { IssuesComparison } from "kzkt/simulation/rules/findings-pipeline";
+import type { IssuesComparison } from "kzkt/simulation/rules/issues-pipeline";
 import type { ReactNode } from "react";
 
 /**

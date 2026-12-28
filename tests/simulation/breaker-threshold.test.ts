@@ -2,7 +2,7 @@ import { resolveFixForIssue } from "kzkt/design/fix";
 import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader";
 import { hasChangeFix } from "kzkt/registry/rule";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
-import { evaluateRules } from "kzkt/simulation/rules/findings-pipeline";
+import { evaluateRules } from "kzkt/simulation/rules/issues-pipeline";
 import { DEFAULT_BREAKER_THRESHOLD_SHARE } from "kzkt/simulation/rules/predicates";
 import { solve } from "kzkt/simulation/solver";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";

@@ -9,7 +9,7 @@ import { TEXT_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
 import { useBottomPanel } from "./bottom-panel";
-import { useIssues, useIssuesWithheld } from "./findings-provider";
+import { useIssues, useIssuesWithheld } from "./issues-provider";
 
 import type { Severity } from "kzkt/registry/rule";
 import type { ReactNode } from "react";

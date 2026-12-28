@@ -4,7 +4,7 @@ import { parseDesignText } from "kzkt/design/format/text";
 import { findIntegrityProblems } from "kzkt/design/integrity";
 import { REGISTRY_VERSION } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
-import { collectSplitIssues, type SplitIssues } from "kzkt/simulation/rules/findings-pipeline";
+import { collectSplitIssues, type SplitIssues } from "kzkt/simulation/rules/issues-pipeline";
 import { solveWithRetryStorm } from "kzkt/simulation/solver";
 
 import { getNodeDisplayName } from "../design/display-name";

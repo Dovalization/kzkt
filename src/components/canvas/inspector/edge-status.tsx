@@ -4,7 +4,7 @@ import { toRequestClassKinds } from "kzkt/simulation/workload";
 
 import { LoadBar } from "@/components/ui/load-bar";
 
-import { useIssues, useIssuesWithheld } from "../findings-provider";
+import { useIssues, useIssuesWithheld } from "../issues-provider";
 import { useSolveInput } from "../solution-provider";
 import { SilentCallers } from "./cause-line";
 import { CellIcon } from "./health-card";

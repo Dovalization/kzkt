@@ -5,7 +5,7 @@ import { buildScenarioRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
-import { useIssues } from "@/components/canvas/findings-provider";
+import { useIssues } from "@/components/canvas/issues-provider";
 import { Issues } from "@/components/canvas/inspector/node-status";
 
 const RULE_ID = "retry.without-timeout";

@@ -3,14 +3,14 @@
 import { useEffect } from "react";
 
 import { getEdge } from "kzkt/design/lookup";
-import { buildWorstIssueBySubject } from "kzkt/simulation/rules/findings-pipeline";
+import { buildWorstIssueBySubject } from "kzkt/simulation/rules/issues-pipeline";
 
 import { buildStatusBadgeGroups } from "@/board/node-badges";
 import { buildNodeMarks } from "@/board/status-explanations";
 
 import { hasEdgePanel } from "./edge-panel-overlay";
-import { useIssues } from "./findings-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
+import { useIssues } from "./issues-provider";
 import { useSolution, useSolveInput } from "./solution-provider";
 
 import type { KeptMark } from "@/board/hovered";

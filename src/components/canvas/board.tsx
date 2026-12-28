@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 
 import { getEdge, getNode } from "kzkt/design/lookup";
 import { findCriticalPathEdgeIds } from "kzkt/simulation/critical-path";
-import { buildWorstIssueBySubject } from "kzkt/simulation/rules/findings-pipeline";
+import { buildWorstIssueBySubject } from "kzkt/simulation/rules/issues-pipeline";
 import { toSourceNodeIds } from "kzkt/simulation/workload";
 
 import { zoomCamera } from "@/board/camera";
@@ -57,8 +57,8 @@ import { ComponentPalette } from "./component-palette";
 import { recordAddition, recordInsertion } from "./component-preferences";
 import { useDesignStore } from "./design-provider";
 import { EdgeOverlayPanel } from "./edge-panel-overlay";
-import { useIssues } from "./findings-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
+import { useIssues } from "./issues-provider";
 import { LinkedSubjectOverlay } from "./linked-subject-overlay";
 import { PlacementHint } from "./placement-hint";
 import { getCoveredTopPx, readInspectorCoverPx } from "./read-board-cover";

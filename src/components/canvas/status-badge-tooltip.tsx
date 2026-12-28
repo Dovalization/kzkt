@@ -19,13 +19,13 @@ import { BADGE_LEVEL_COLOUR, type Tone } from "@/shared/lib/colours";
 import { capitaliseLabel, formatUtilisation } from "@/shared/lib/format";
 
 import { findFocusForSelection } from "./find-selection-actions";
-import { useIgnoredIssues, useIssues } from "./findings-provider";
 import { FixAction, getFixLabel } from "./fix-action";
 import { MarkTooltip } from "./hover-panel";
 import { toNodeCauseWords } from "./inspector/cause-line";
 import { describeErrorsOverlap, ErrorsRows } from "./inspector/reading-sources";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { useShowIssue } from "./issues-panel";
+import { useIgnoredIssues, useIssues } from "./issues-provider";
 import { components, rules } from "./registry";
 import { useSolution, useSolveInput } from "./solution-provider";
 import { StatusIcon } from "./status-icon";

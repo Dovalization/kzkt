@@ -13,7 +13,7 @@ vi.stubGlobal("Worker", StandInWorker);
 
 // After the stub, deliberately — see `StandInWorker`.
 const { CanvasProviders } = await import("@/components/canvas/canvas-providers");
-const { useIssues } = await import("@/components/canvas/findings-provider");
+const { useIssues } = await import("@/components/canvas/issues-provider");
 const { FixPreview } = await import("@/components/canvas/fix-preview");
 
 /** A timeout fix solves the design at 8×, so the dialog asks a worker for it (ADR-049). */

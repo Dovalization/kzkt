@@ -2,8 +2,8 @@ import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { hasChangeFix } from "kzkt/registry/rule";
 import { expect, waitFor, within } from "storybook/test";
 
-import { useIssues } from "@/components/canvas/findings-provider";
 import { FixPreview } from "@/components/canvas/fix-preview";
+import { useIssues } from "@/components/canvas/issues-provider";
 import { rules, scenarios } from "@/components/canvas/registry";
 import { useSolveInput } from "@/components/canvas/solution-provider";
 

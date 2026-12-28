@@ -1,7 +1,7 @@
 import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader";
 import { findCriticalPathEdgeIds } from "kzkt/simulation/critical-path";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
-import { buildWorstIssueBySubject, collectIssues } from "kzkt/simulation/rules/findings-pipeline";
+import { buildWorstIssueBySubject, collectIssues } from "kzkt/simulation/rules/issues-pipeline";
 import { solve } from "kzkt/simulation/solver";
 import { toSourceNodeIds } from "kzkt/simulation/workload";
 import { bench, describe } from "vitest";

@@ -4,7 +4,7 @@ import { type ReactNode, type RefObject } from "react";
 
 import { getEdgeDisplayName } from "kzkt/design/display-name";
 import { getEdge } from "kzkt/design/lookup";
-import { buildWorstIssueBySubject } from "kzkt/simulation/rules/findings-pipeline";
+import { buildWorstIssueBySubject } from "kzkt/simulation/rules/issues-pipeline";
 import { Hourglass, Quote, RotateCwFadingClock } from "lucide-react";
 
 import { buildEdgeAnnotations, type EdgeBadgeKind } from "@/board/edge-badges";
@@ -14,10 +14,10 @@ import { cn } from "@/shared/utils/cn";
 
 import { EdgeCardBody } from "./edge-card";
 import { findFocusForSelection } from "./find-selection-actions";
-import { useIssues } from "./findings-provider";
 import { FixAction } from "./fix-action";
 import { MarkTooltip } from "./hover-panel";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
+import { useIssues } from "./issues-provider";
 import { components, rules } from "./registry";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
 import { StatusIcon } from "./status-icon";

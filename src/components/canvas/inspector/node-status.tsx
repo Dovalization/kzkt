@@ -19,8 +19,8 @@ import {
 } from "@/components/ui/panel";
 import { formatCount, formatUtilisation, plural } from "@/shared/lib/format";
 
-import { useIssues, useIssuesWithheld } from "../findings-provider";
 import { IssueRow, SEVERITY_ICON, useShowIssue } from "../issues-panel";
+import { useIssues, useIssuesWithheld } from "../issues-provider";
 import { useSolvedDesign } from "../solution-provider";
 import { placeBesideTheInspector } from "./beside-the-inspector";
 import { SilentCallers } from "./cause-line";
