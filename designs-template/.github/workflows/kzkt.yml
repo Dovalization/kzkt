@@ -1,5 +1,5 @@
 # Checks each design in this repository on each push to main and each pull request.
-# A pull request that makes a design worse fails here, and each finding is an
+# A pull request that makes a design worse fails here, and each issue is an
 # annotation on the changed file. On a pull request, one comment says what the
 # change does to each design.
 #
@@ -15,7 +15,7 @@ on:
 env:
   # A pinned release, so that a new rule cannot fail a pull request that changed
   # nothing. Change it in its own pull request, and read the changelog first.
-  KZKT_VERSION: v0.3.0
+  KZKT_VERSION: v0.4.0
 
 jobs:
   check:
