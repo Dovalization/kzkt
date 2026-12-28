@@ -6,8 +6,8 @@ import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useDesignStore } from "@/components/canvas/design-provider";
-import { useIssues } from "@/components/canvas/issues-provider";
 import { Issues } from "@/components/canvas/inspector/node-status";
+import { useIssues } from "@/components/canvas/issues-provider";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { DesignStore } from "@/design/store";

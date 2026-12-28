@@ -6,8 +6,8 @@ import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
-import { useIssues } from "@/components/canvas/issues-provider";
 import { FixPreview } from "@/components/canvas/fix-preview";
+import { useIssues } from "@/components/canvas/issues-provider";
 
 import type { Design } from "kzkt/design/design";
 import type { WorkloadInput } from "kzkt/simulation/workload";
