@@ -17,9 +17,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useDesign } from "@/components/canvas/design-provider";
-import { useIssues } from "@/components/canvas/issues-provider";
 import { describeApplied, type SubjectChange } from "@/components/canvas/fix-changes";
 import { describeFixMoves, FixPreview } from "@/components/canvas/fix-preview";
+import { useIssues } from "@/components/canvas/issues-provider";
 import { toast } from "@/components/ui/toast";
 
 import type { CanvasScene } from "@/app/scenes";

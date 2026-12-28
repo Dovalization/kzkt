@@ -6,8 +6,8 @@ import { hasChangeFix } from "kzkt/registry/rule";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
-import { useIssues } from "@/components/canvas/issues-provider";
 import { FixPreview } from "@/components/canvas/fix-preview";
+import { useIssues } from "@/components/canvas/issues-provider";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { ChangeRule } from "kzkt/registry/rule";

@@ -6,9 +6,9 @@ import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useDesign } from "@/components/canvas/design-provider";
-import { useIssues } from "@/components/canvas/issues-provider";
 import { FixAction, getFixLabel } from "@/components/canvas/fix-action";
 import { useInteraction } from "@/components/canvas/interaction-provider";
+import { useIssues } from "@/components/canvas/issues-provider";
 
 import type { Design } from "kzkt/design/design";
 import type { Issue } from "kzkt/simulation/output";
