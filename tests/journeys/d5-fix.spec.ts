@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 
 import { test } from "./journey-test";
-import { emptyWorkspace, expectEmptyWorkspace, waitForBoard } from "./workspace";
+import { emptyWorkspace, expectEmptyWorkspace, isWritePending, waitForBoard } from "./workspace";
 
 import type { Page } from "@playwright/test";
 
@@ -59,5 +59,48 @@ test.describe("a visitor with a warning", () => {
 
     await expect(page.getByText(ISSUE_TITLE).first()).toBeVisible();
     expect(await edgesOfTheDesign(page)).toBe(edgesBefore);
+  });
+
+  /** Tab from where the focus is, until it is on a button with this name. */
+  const tabTo = async (page: Page, name: RegExp, pressesLeft = 12): Promise<void> => {
+    if (pressesLeft === 0) throw new Error(`Tab reaches no button named ${String(name)}`);
+    await page.keyboard.press("Tab");
+    const target = page.getByRole("button", { name }).first();
+    if (await target.evaluate((button) => button === document.activeElement)) return;
+    await tabTo(page, name, pressesLeft - 1);
+  };
+
+  // With the keyboard only. The design keeps no reason yet, which the story also asks for.
+  test("D5.3: a warning that I ignore on one call stops for it, also after a reload", async ({
+    page,
+  }) => {
+    // The trigger shows as the keyboard comes to it.
+    await page.getByRole("button", { name: /^Ignore retries with no timeout$/i }).focus();
+    await page.keyboard.press("Enter");
+    // The first entry of the menu opens the calls in the list.
+    await expect(page.getByRole("menuitem", { name: "Choose single calls" })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^2 calls:/ })).toBeFocused();
+
+    await tabTo(page, /^Ignore retries with no timeout at /i);
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menuitem", { name: "Ignore for this call" })).toBeFocused();
+    await page.keyboard.press("Enter");
+
+    // The focus is on the panel's tab, which the press leaves on the screen.
+    await expect(page.getByRole("tab", { name: /^Issues/ })).toBeFocused();
+    await expect(page.getByRole("button", { name: /^Ignored \(1\)/ })).toBeVisible();
+
+    await expect.poll(() => isWritePending(page)).toBe(false);
+    await page.reload();
+    await waitForBoard(page);
+
+    await page.getByRole("button", { name: /^Ignored \(1\)/ }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText("this call")).toBeVisible();
+    await page.getByRole("button", { name: /^Stop ignoring retries/i }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", { name: /^Ignored \(/ })).toHaveCount(0);
   });
 });

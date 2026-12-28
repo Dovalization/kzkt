@@ -73,6 +73,7 @@ export function EdgeStatusSection({
 }: EdgeStatusSectionProps) {
   const { workload } = useSolveInput();
   const issues = useIssues().filter(isOnThisEdge(edge.id));
+  const edgePlace = { kind: "edge", id: edge.id } as const;
   const isWithheld = useIssuesWithheld();
 
   const now = readings.statusCell;
@@ -98,7 +99,7 @@ export function EdgeStatusSection({
     tone: reading.tone,
   }));
 
-  const issueList = issues.length > 0 ? <Issues issues={issues} /> : "no issues";
+  const issueList = issues.length > 0 ? <Issues issues={issues} at={edgePlace} /> : "no issues";
   // In a scenario the issues are the exercise, so the section claims none.
   // Where the second line names a cause or the silent caller, the panel gives the issues after it.
   const hasIssuesBelow = !isWithheld && issues.length > 0 && (isSilent || now.cause != null);
@@ -110,7 +111,11 @@ export function EdgeStatusSection({
 
   const icon = <CellIcon cell={now} className="shrink-0" />;
   const word = (
-    <StatusWord now={now} bar={bar} after={hasIssuesBelow && <IssuesLine issues={issues} />} />
+    <StatusWord
+      now={now}
+      bar={bar}
+      after={hasIssuesBelow && <IssuesLine issues={issues} at={edgePlace} />}
+    />
   );
   if (form === "line") return <StatusLine icon={icon} word={word} bar={bar} />;
 

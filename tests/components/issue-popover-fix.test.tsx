@@ -48,7 +48,7 @@ function NodeIssues() {
     tap.design = design;
   }, [design]);
 
-  return <Issues issues={issues} />;
+  return <Issues issues={issues} at={{ kind: "node", id: "db" }} />;
 }
 
 const replicasOfStore = () =>

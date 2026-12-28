@@ -10,7 +10,7 @@ interface IssueExplanationProps {
   severity: Severity;
   title: string;
   message: string;
-  /** Where the issue is, as a link to the node or the edge. */
+  /** Where the issue is, as links to its nodes and edges. */
   place: ReactNode;
   /** Paragraphs are parted by a line break. */
   meaning: string;
@@ -18,6 +18,8 @@ interface IssueExplanationProps {
   howToFix?: string | undefined;
   /** The button that previews the fix, where the rule has one. */
   fix?: ReactNode;
+  /** A press at the right of the title bar. */
+  titleAction?: ReactNode;
 }
 
 interface ParagraphsProps {
@@ -37,6 +39,7 @@ export function IssueExplanation({
   meaning,
   howToFix,
   fix,
+  titleAction,
 }: IssueExplanationProps) {
   const tone = SEVERITY_COLOUR[severity];
   const icon = <StatusIcon aria-hidden severity={severity} />;
@@ -45,10 +48,11 @@ export function IssueExplanation({
     <>
       <PanelCardHeader tone={tone} icon={icon}>
         <PanelCardTitle>{title}</PanelCardTitle>
+        {titleAction && <span className="-my-1 ml-auto flex">{titleAction}</span>}
       </PanelCardHeader>
       <PanelCardBody>
         <p>{message}</p>
-        <p>{place}</p>
+        <div>{place}</div>
         <div className="flex flex-col gap-3 border-t border-border pt-3">
           <Paragraphs heading="What it means" text={meaning} />
           {howToFix !== undefined && <Paragraphs heading="How to fix it" text={howToFix} />}

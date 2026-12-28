@@ -16,6 +16,7 @@ import { EdgeCardBody } from "./edge-card";
 import { findFocusForSelection } from "./find-selection-actions";
 import { FixAction } from "./fix-action";
 import { MarkTooltip } from "./hover-panel";
+import { IgnoreIssueTrigger } from "./ignore-controls";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { useIssues } from "./issues-provider";
 import { components, rules } from "./registry";
@@ -36,6 +37,11 @@ interface EdgePanelContent {
   body: ReactNode;
   /** The issue of the mark, where the panel is about it and can offer its fix. */
   issue: Issue | undefined;
+}
+
+interface CallIgnoreIssueTriggerProps {
+  issue: Issue;
+  edgeId: string;
 }
 
 interface ModeNoteProps {
@@ -135,7 +141,7 @@ const useEdgePanelContent = (
 
   if (badge === "issue") {
     const issue = buildWorstIssueBySubject(issues, "edge").get(edgeId);
-    return issue && buildIssueContent(issue);
+    return issue && buildIssueContent(issue, edgeId);
   }
   const isModeMark = badge === "async" || badge === "awaited";
   if (isModeMark && edge.mode === "async") {
@@ -152,13 +158,14 @@ const useEdgePanelContent = (
   return { tone: "status-idle", body, issue: undefined };
 };
 
-const buildIssueContent = (issue: Issue): EdgePanelContent => {
+const buildIssueContent = (issue: Issue, edgeId: string): EdgePanelContent => {
   const tone = SEVERITY_COLOUR[issue.severity];
   const icon = <StatusIcon severity={issue.severity} aria-hidden />;
   const body = (
     <>
       <PanelCardHeader tone={tone} icon={icon}>
         <PanelCardTitle>{issue.title}</PanelCardTitle>
+        <CallIgnoreIssueTrigger issue={issue} edgeId={edgeId} />
       </PanelCardHeader>
       {/* `message`, not `meaning`: the texts that teach are in the Issues panel. */}
       <PanelCardBody className="pb-2">
@@ -169,6 +176,26 @@ const buildIssueContent = (issue: Issue): EdgePanelContent => {
 
   return { tone, body, issue };
 };
+
+/** The ignore trigger of a kept panel of a call's issue, which closes the panel once the rule is off. */
+function CallIgnoreIssueTrigger({ issue, edgeId }: CallIgnoreIssueTriggerProps) {
+  const interaction = useInteractionStore();
+  const isKept = useInteraction((state) => state.kept !== undefined);
+  if (!isKept) return null;
+
+  return (
+    <span className="-my-1 ml-auto flex">
+      <IgnoreIssueTrigger
+        issue={issue}
+        place={{ kind: "edge", id: edgeId }}
+        findFocusAfter={findFocusForSelection}
+        onIgnored={() => {
+          interaction.getState().setKept(undefined);
+        }}
+      />
+    </span>
+  );
+}
 
 /** What a mode mark says, on a panel with no colour. */
 function ModeNote({ mode }: ModeNoteProps) {
