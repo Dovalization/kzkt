@@ -1,4 +1,4 @@
-import { expect } from "storybook/test";
+import { expect, waitFor } from "storybook/test";
 
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@/components/ui/tabs";
 
@@ -17,6 +17,9 @@ const meta = {
 export default meta;
 
 type Story = StoryObj<typeof meta>;
+
+/** `--canvas-node-selected`, the colour of the current one. */
+const CURRENT_CHOICE_RGB = "rgb(125, 211, 252)";
 
 export const Default: Story = {
   render: () => (
@@ -43,5 +46,10 @@ export const Default: Story = {
     await expect(canvas.getByRole("tabpanel", { name: "History" })).toHaveTextContent(
       "No commits yet.",
     );
+    // The line under the active tab is in the colour of the current one.
+    const active = canvas.getByRole("tab", { name: "History" });
+    await waitFor(async () => {
+      await expect(getComputedStyle(active).borderBottomColor).toBe(CURRENT_CHOICE_RGB);
+    });
   },
 };

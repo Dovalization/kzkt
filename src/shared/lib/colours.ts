@@ -70,6 +70,9 @@ export const WINDOW_RING_TONE: Record<Tone, string> = {
 /** A place a design cannot go yet: a Git provider that is not connected, or has nowhere to write. */
 export const UNAVAILABLE_PLACE_TEXT = "text-place-unavailable";
 
+/** The name of the current one of several, in a menu or a list. */
+export const CURRENT_CHOICE_TEXT = "text-current-choice";
+
 export const mixColour = (from: number, to: number, amount: number): number => {
   const t = Math.min(1, Math.max(0, amount));
   const channel = (shift: number) => {

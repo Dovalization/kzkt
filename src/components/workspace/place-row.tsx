@@ -1,5 +1,3 @@
-import { Check } from "lucide-react";
-
 import { buttonVariants } from "@/components/ui/button";
 import { UNAVAILABLE_PLACE_TEXT } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
@@ -31,7 +29,7 @@ interface UnavailablePlaceProps extends PlaceTextProps {
 
 const PLACE_ROW = "flex w-full items-center gap-3 px-3.5 py-2.5 text-left";
 
-/** A place the design can go: one radio of a list, with a check at the right while it is chosen. */
+/** A place the design can go: one radio of a list, with the sign of the current one while it is chosen. */
 export function PlaceOption({ isSelected, tabIndex, onSelect, ...text }: PlaceOptionProps) {
   return (
     <button
@@ -42,14 +40,10 @@ export function PlaceOption({ isSelected, tabIndex, onSelect, ...text }: PlaceOp
       onClick={onSelect}
       className={cn(
         PLACE_ROW,
-        "text-foreground transition-colors outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset aria-checked:bg-muted",
+        "group/place text-foreground transition-colors outline-none hover:bg-accent/50 focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset aria-checked:bg-accent",
       )}
     >
       <PlaceText {...text} />
-      <Check
-        aria-hidden
-        className={cn("size-4 shrink-0 text-primary", !isSelected && "invisible")}
-      />
     </button>
   );
 }
@@ -91,7 +85,9 @@ function PlaceText({
     <>
       <span className={cn("shrink-0 [&>svg]:size-4.5", quietText)}>{icon}</span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="truncate text-sm font-medium">{name}</span>
+        <span className="truncate text-sm font-medium group-aria-checked/place:text-current-choice">
+          {name}
+        </span>
         {detail !== undefined && (
           <span className={cn("text-sm leading-snug text-pretty", quietText)}>{detail}</span>
         )}

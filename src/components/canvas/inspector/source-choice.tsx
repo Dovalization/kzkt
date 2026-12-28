@@ -3,6 +3,7 @@
 import { useRef } from "react";
 
 import { Noted } from "@/components/ui/noted";
+import { CURRENT_CHOICE_TEXT } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
 import { isChosenSource, listSources, SOURCE } from "./figure-source";
@@ -99,8 +100,8 @@ export function SourceChoice({
                     className={cn(
                       "focus-ring rounded-md border border-border px-2.5 py-1 text-sm transition-colors",
                       isCurrent
-                        ? "bg-accent text-foreground"
-                        : "text-muted-foreground hover:bg-accent/60",
+                        ? cn("bg-accent", CURRENT_CHOICE_TEXT)
+                        : "text-muted-foreground hover:bg-accent/50",
                       isDimmed && "cursor-default opacity-50 hover:bg-transparent",
                     )}
                   />
