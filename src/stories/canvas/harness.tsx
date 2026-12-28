@@ -201,6 +201,38 @@ export const designScene = (overrides: Partial<Design> = {}): CanvasScene => {
 };
 
 /**
+ * The starter's Checkout API calling `callCount` stores, each call with retries and no timeout:
+ * one issue on that many calls.
+ */
+export const manyCallsScene = (callCount: number): CanvasScene => {
+  const starter = buildScenarioStarterDesign(scenarioOrThrow());
+  const store = starter.nodes.find(({ id }) => id === "records");
+  const call = starter.edges.find(({ id }) => id === "orders-records");
+  if (!store || !call) throw new Error("the starter should call Order records");
+
+  const numbers = Array.from({ length: callCount }, (_, index) => (index + 1).toString());
+  const stores = numbers.map((number) => ({
+    ...store,
+    id: `shard-${number}`,
+    label: `Order shard ${number}`,
+  }));
+  const calls = numbers.map((number) => ({
+    ...call,
+    id: `orders-shard-${number}`,
+    label: undefined,
+    to: { nodeId: `shard-${number}` },
+  }));
+  const isBefore = ({ id }: { id: string }) => ["client", "edge", "orders"].includes(id);
+  const isUpstream = ({ id }: { id: string }) => ["client-edge", "edge-orders"].includes(id);
+
+  return designScene({
+    nodes: [...starter.nodes.filter(isBefore), ...stores],
+    edges: [...starter.edges.filter(isUpstream), ...calls],
+    layout: undefined,
+  });
+};
+
+/**
  * The same design, living in a repository rather than in Postgres.
  *
  * Its presence is what switches the save path and what makes `useRepositoryBinding`

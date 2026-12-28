@@ -8,6 +8,7 @@ import {
   AFTER_THE_SOLVE,
   canvasHarness,
   designScene,
+  manyCallsScene,
   repositoryDesignScene,
   scenarioScene,
 } from "./harness";
@@ -57,6 +58,25 @@ export const OneIssueTwoSubjects: Story = {
       expect(link?.querySelector("svg.lucide-kzkt-edge")).not.toBeNull();
     });
     await expect(canvas.getAllByText("Retries with no timeout")).toHaveLength(1);
+  },
+};
+
+/**
+ * One issue on twelve calls. Its card names five, each on a line, and the last line unfolds the
+ * row's list.
+ */
+export const TwelvePlaces: Story = {
+  decorators: [canvasHarness({ scene: manyCallsScene(12) })],
+  play: async ({ canvas, userEvent }) => {
+    const expander = await canvas.findByRole("button", { name: /^12 calls:/ });
+    await userEvent.click(canvas.getByRole("button", { name: "Why retries with no timeout" }));
+    const card = await screen.findByRole("dialog", { name: "Retries with no timeout" });
+    await expect(within(card).getAllByRole("listitem")).toHaveLength(6);
+
+    await userEvent.click(within(card).getByRole("button", { name: "and 7 more" }));
+
+    await waitFor(() => expect(expander).toHaveFocus());
+    await expect(expander).toHaveAttribute("aria-expanded", "true");
   },
 };
 

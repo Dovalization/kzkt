@@ -38,6 +38,7 @@ import { useDesign } from "./design-provider";
 import { TABBABLE } from "./inspector/beside-the-inspector";
 import { useInteractionStore } from "./interaction-provider";
 import { components } from "./registry";
+import { SUBJECT_ICON_CLASS } from "./subject-icon-classes";
 
 import type { Point } from "@/board/projection";
 import type { Design } from "kzkt/design/design";
@@ -205,8 +206,6 @@ const NAME_UNDERLINE =
  */
 const EDGE_UNDERLINE =
   "border-b border-dotted border-canvas-node-selected/50 group-hover/subject:border-solid group-hover/subject:border-canvas-node-selected group-focus-visible/subject:border-solid group-focus-visible/subject:border-canvas-node-selected";
-
-const SUBJECT_ICON_CLASS = "mr-1 inline size-[0.95em] align-[-0.12em] text-canvas-edge";
 
 const useSubjectNames = (
   subject: LinkedSubject,

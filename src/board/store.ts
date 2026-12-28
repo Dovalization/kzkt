@@ -328,6 +328,8 @@ export interface InteractionState {
    * selection of the same node does not steal focus.
    */
   nameFocusNodeId: string | undefined;
+  /** The rule whose list of places the Issues panel was asked to open, until it has. */
+  placeListRuleId: string | undefined;
   /**
    * A zoom about the middle of the board, asked for by a button or a key. A count beside the
    * factor for the reason `framingRequest` is a counter: two presses are two requests. The board
@@ -455,6 +457,8 @@ export interface InteractionState {
   /** Ask the inspector to focus this node's name field. See `nameFocusNodeId`. */
   requestNameFocus: (nodeId: string) => void;
   clearNameFocus: () => void;
+  requestPlaceList: (ruleId: string) => void;
+  clearPlaceList: () => void;
   /** Ask the board to zoom about its middle by `factor`. See `zoomRequest`. */
   requestZoom: (factor: number) => void;
   setLinked: (subject: LinkedSubject) => void;
@@ -579,6 +583,7 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
       framingRequest: 0,
       deletion: undefined,
       nameFocusNodeId: undefined,
+      placeListRuleId: undefined,
       zoomRequest: { factor: 1, count: 0 },
       linked: undefined,
       secondEdgeOffer: undefined,
@@ -613,6 +618,8 @@ export function createInteractionStore(camera: Camera = DEFAULT_CAMERA): Interac
         set({ deletion: { kind, count: (get().deletion?.count ?? 0) + 1 } }),
       requestNameFocus: (nodeId) => set({ nameFocusNodeId: nodeId }),
       clearNameFocus: () => set({ nameFocusNodeId: undefined }),
+      requestPlaceList: (ruleId) => set({ placeListRuleId: ruleId }),
+      clearPlaceList: () => set({ placeListRuleId: undefined }),
       requestZoom: (factor) => set({ zoomRequest: { factor, count: get().zoomRequest.count + 1 } }),
       setLinked: (subject) => set({ linked: subject }),
       clearLinked: (subject) => {

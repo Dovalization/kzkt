@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, type ReactNode, type Ref, useRef, useState } from "react";
+import { type ReactNode, type Ref, useEffect, useRef, useState } from "react";
 
 import {
   ChevronRight,
@@ -24,10 +24,11 @@ import { findFocusForSelection } from "./find-selection-actions";
 import { FixAction, getFixLabel } from "./fix-action";
 import { IgnoreIssueTrigger, StayReason } from "./ignore-controls";
 import { ConfigLines, IgnoredBy, IgnoredGroup } from "./ignored-group";
-import { useInteractionStore } from "./interaction-provider";
+import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { IssueExplanation } from "./issue-explanation";
 import { useIgnoredIssues, useIssues, useIssuesWithheld } from "./issues-provider";
 import { rules } from "./registry";
+import { PAST_SUBJECT_ICON } from "./subject-icon-classes";
 import { SubjectLink } from "./subject-link";
 import { useFileLinesByIgnore } from "./use-file-lines-by-ignore";
 
@@ -253,6 +254,8 @@ const toIgnoredRows = (issues: readonly Issue[], wholeRuleIds: ReadonlySet<strin
 
 const NO_ISSUES_CLASS = "px-3 py-6 text-sm leading-relaxed text-muted-foreground";
 
+const PLACES_ON_A_CARD = 5;
+
 /** A name beside a title is quieter than the title. */
 const SUBJECT_CLASS = "min-w-0 font-normal text-muted-foreground";
 
@@ -275,9 +278,22 @@ const toSubjectLinks = (subjects: readonly IssueSubject[]) =>
 function IssueLine({ issue, onShow, isIgnored, after }: IssueLineProps) {
   const [isOpen, setIsOpen] = useState(false);
   const expanderRef = useRef<HTMLButtonElement>(null);
+  const lineRef = useRef<HTMLDivElement>(null);
+  const interaction = useInteractionStore();
   const links = toSubjectLinks(issue.subjects);
   const [only] = links;
   const count = countSubjects(issue.subjects);
+  const isAskedToList =
+    useInteraction((state) => state.placeListRuleId === issue.ruleId) && links.length > 1;
+  if (isAskedToList && !isOpen) setIsOpen(true);
+
+  // Once the list is drawn, so that the line can be scrolled to with its places.
+  useEffect(() => {
+    if (!isAskedToList || !isOpen) return;
+    expanderRef.current?.focus({ preventScroll: true });
+    lineRef.current?.scrollIntoView({ block: "nearest" });
+    interaction.getState().clearPlaceList();
+  }, [isAskedToList, isOpen, interaction]);
 
   const toggle = () => {
     setIsOpen((wasOpen) => !wasOpen);
@@ -299,7 +315,7 @@ function IssueLine({ issue, onShow, isIgnored, after }: IssueLineProps) {
   const place = links.length > 1 ? severalSubjects : oneSubject;
 
   return (
-    <div>
+    <div ref={lineRef}>
       <IssueRow
         issue={issue}
         onShow={onShow}
@@ -574,14 +590,43 @@ const buildPlacesInOrder = (
   return [...subjects.filter(isFirst), ...subjects.filter((subject) => !isFirst(subject))];
 };
 
-/** The nodes and edges that an issue is on, each as a link. */
+/**
+ * The nodes and edges that an issue is on, each as a link on a line of its own. A long list stops,
+ * and its last line opens the whole one in the Issues panel.
+ */
 function IssuePlace({ issue, onSelect, first }: IssuePlaceProps) {
+  const interaction = useInteractionStore();
   const links = toSubjectLinks(buildPlacesInOrder(issue.subjects, first));
+  const [only] = links;
+  if (links.length === 1 && only) return <SubjectLink subject={only.linked} onSelect={onSelect} />;
 
-  return links.map(({ key, linked }, index) => (
-    <Fragment key={key}>
-      {index > 0 && ", "}
-      <SubjectLink subject={linked} onSelect={onSelect} />
-    </Fragment>
-  ));
+  // One place over the limit is shown: "and 1 more" would take the same line.
+  const shownLinks = links.length > PLACES_ON_A_CARD + 1 ? links.slice(0, PLACES_ON_A_CARD) : links;
+  const hiddenCount = links.length - shownLinks.length;
+  const listAll = () => {
+    onSelect();
+    interaction.getState().requestPlaceList(issue.ruleId);
+  };
+
+  return (
+    <ul className="flex flex-col items-start gap-1">
+      {shownLinks.map(({ key, linked }) => (
+        <li key={key} className="max-w-full min-w-0 wrap-anywhere">
+          <SubjectLink subject={linked} onSelect={onSelect} />
+        </li>
+      ))}
+      {hiddenCount > 0 && (
+        <li className={PAST_SUBJECT_ICON}>
+          <button
+            type="button"
+            onClick={listAll}
+            className="focus-ring inline-flex items-center gap-1 rounded-sm text-muted-foreground hover:text-foreground"
+          >
+            and {hiddenCount} more
+            <ChevronRight aria-hidden className="size-3.5" />
+          </button>
+        </li>
+      )}
+    </ul>
+  );
 }

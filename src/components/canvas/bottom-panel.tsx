@@ -12,6 +12,7 @@ import { setBottomPanelOpen, useIsBottomPanelOpen } from "./board-preferences";
 import { useRepositoryBinding } from "./design-provider";
 import { BOTTOM_PANEL_ATTRIBUTE } from "./find-bottom-panel-tab";
 import { HistoryPanel } from "./history-panel";
+import { useInteraction } from "./interaction-provider";
 import { IssuesPanel } from "./issues-panel";
 import { useIssues } from "./issues-provider";
 import { useFileLinesByIgnore } from "./use-file-lines-by-ignore";
@@ -114,6 +115,12 @@ export function BottomPanel() {
   const issueCount = issues.length + useFileLinesByIgnore().slips.length;
   const { activeId, select, isCollapsed, toggleCollapsed, setPanelHeight } = usePanelShell();
   const panelRef = useRef<HTMLElement>(null);
+  const isPlaceListAsked = useInteraction((state) => state.placeListRuleId !== undefined);
+
+  // The list is in the Issues tab, which may be behind another one or closed.
+  useEffect(() => {
+    if (isPlaceListAsked) select("issues");
+  }, [isPlaceListAsked, select]);
 
   useEffect(() => {
     const panel = panelRef.current;

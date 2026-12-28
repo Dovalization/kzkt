@@ -10,7 +10,7 @@ interface IssueExplanationProps {
   severity: Severity;
   title: string;
   message: string;
-  /** Where the issue is, as a link to the node or the edge. */
+  /** Where the issue is, as links to its nodes and edges. */
   place: ReactNode;
   /** Paragraphs are parted by a line break. */
   meaning: string;
@@ -52,7 +52,7 @@ export function IssueExplanation({
       </PanelCardHeader>
       <PanelCardBody>
         <p>{message}</p>
-        <p>{place}</p>
+        <div>{place}</div>
         <div className="flex flex-col gap-3 border-t border-border pt-3">
           <Paragraphs heading="What it means" text={meaning} />
           {howToFix !== undefined && <Paragraphs heading="How to fix it" text={howToFix} />}
