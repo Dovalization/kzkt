@@ -136,7 +136,7 @@ rule fires on says so here, because a build can go red with no change to the des
   counts issues and not places. A note
   on the text of a file comes after the errors and warnings. The `github` and `sarif` formats still
   have one entry for each place, and the exit codes do not change.
-- **The command line says "issue" where it said "issue".** `kzkt check` ends with "4 issues", and
+- **The command line says "issue" where it said "finding".** `kzkt check` ends with "4 issues", and
   `kzkt explain` says what an issue means. The exit codes, the rule ids and the SARIF output do not
   change. A script that reads the last line of `kzkt check` must read the new word.
 - **`kzkt solve` and `kzkt diff` give each node one status, the word that the board shows.** A
