@@ -2245,8 +2245,8 @@ The two tests of item 24 were expected failures until the repair. They pass now.
 and much larger for others. The table above shows where the single digit holds today, and where it
 does not.
 
-- **It holds** for the served rate of two full thread pools that share one store, where each call
-  has one attempt and no call is parallel (§9.4). It also holds for the congestion of one node with
+- **It holds** for the served rate of two full thread pools that share one store (§9.4). Each call
+  there has one attempt, and no call is parallel. It also holds for the congestion of one node with
   64 servers, up to ρ = 0.9.
 - **It does not hold** for five kinds of figure:
   - the served rate at a full thread pool that two callers share, or that a retried call reaches
