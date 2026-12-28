@@ -1959,3 +1959,33 @@ to show". Offered, Errors and the Cost in Fleet keep their figures.
 A node that gets no traffic keeps its
 figures too. A fleet with a scaler at zero replicas keeps its figures, because the scaler runs a
 replica that answers.
+
+### 8.13 Two kinds of menu
+
+A menu chooses one of several, or it does something. `ChooseMenu` and `ActionMenu` in
+`src/components/ui` are the two kinds, and every menu of the frame is one of them. The two
+kinds share the popup, the entry, the sizes and the grounds:
+
+- The popup is as wide as its content. It is not narrower than its trigger, and not wider than
+  288 px. It opens under its trigger, and its left edge is on the left edge of the trigger.
+- An entry has a name at 14 px and at most one line under it, at 12 px and quiet. The line is
+  the description of the entry, not a part of its name. An entry is 32 px high, or 48 px with a
+  line. There are 2 px between two entries, so that two grounds do not touch.
+- The pointer and the keyboard give an entry half of the accent ground.
+- A line between two entries separates two groups.
+- A note can come last, behind a line, at 12 px and quiet. It is the description of the menu.
+
+Each kind also has one part that the other does not have:
+
+- `ChooseMenu` shows the current entry. Its ground is the accent ground, and its name is in
+  `--current-choice`, the cyan of a selected node. When the pointer or the keyboard is on the
+  current entry, a thin ring shows it. What the model does not count goes in the note, and never
+  under an entry.
+- `ActionMenu` has an icon on all of its entries or on none, and the keys at the right. The one
+  action that deletes comes last, behind a line, in red. `ActionContextMenu` is the same menu,
+  opened by a right click on an area.
+
+Two lists keep their own shape. "Add a component" is a window with a search field, and the icon
+of each entry is the component. The branch list is in the repository panel, and each row has a
+second button that deletes the branch. Both lists use the sizes, the grounds and the sign of the
+current entry.
