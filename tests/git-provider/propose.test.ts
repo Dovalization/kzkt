@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildProposalUrl, canPropose, toProposal } from "@/git-provider/propose";
+import { buildProposalUrl, canPropose, getProposalNoun, toProposal } from "@/git-provider/propose";
 
 import type { Repository } from "@/workspace/repository";
 
@@ -163,5 +163,16 @@ describe("toProposal", () => {
     expect(
       toProposal({ remote: { ...remote, gitProvider: "bitbucket" }, ...pushed }),
     ).toBeUndefined();
+  });
+});
+
+describe("getProposalNoun", () => {
+  it("has the word of each provider, and none for a design with no remote or an unknown one", () => {
+    expect([getProposalNoun("github"), getProposalNoun("gitlab")]).toEqual([
+      "pull request",
+      "merge request",
+    ]);
+    expect(getProposalNoun(undefined)).toBeUndefined();
+    expect(getProposalNoun("sourcehut")).toBeUndefined();
   });
 });

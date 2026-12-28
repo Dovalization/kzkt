@@ -8,6 +8,7 @@ import {
   AFTER_THE_SOLVE,
   canvasHarness,
   designScene,
+  manyCallsScene,
   repositoryDesignScene,
   scenarioScene,
 } from "./harness";
@@ -57,6 +58,25 @@ export const OneIssueTwoSubjects: Story = {
       expect(link?.querySelector("svg.lucide-kzkt-edge")).not.toBeNull();
     });
     await expect(canvas.getAllByText("Retries with no timeout")).toHaveLength(1);
+  },
+};
+
+/**
+ * One issue on twelve calls. Its card names five, each on a line, and the last line unfolds the
+ * row's list.
+ */
+export const TwelvePlaces: Story = {
+  decorators: [canvasHarness({ scene: manyCallsScene(12) })],
+  play: async ({ canvas, userEvent }) => {
+    const expander = await canvas.findByRole("button", { name: /^12 calls:/ });
+    await userEvent.click(canvas.getByRole("button", { name: "Why retries with no timeout" }));
+    const card = await screen.findByRole("dialog", { name: "Retries with no timeout" });
+    await expect(within(card).getAllByRole("listitem")).toHaveLength(6);
+
+    await userEvent.click(within(card).getByRole("button", { name: "and 7 more" }));
+
+    await waitFor(() => expect(expander).toHaveFocus());
+    await expect(expander).toHaveAttribute("aria-expanded", "true");
   },
 };
 
@@ -257,5 +277,33 @@ export const ConfigWithAnError: Story = {
       await canvas.findByText(/no rule is switched off on the board/i, {}, AFTER_THE_SOLVE),
     ).toBeVisible();
     await expect(canvas.queryByRole("button", { name: /^ignored/i })).toBeNull();
+  },
+};
+
+/**
+ * The ignore trigger of an issue switches its rule off in the design, for one call or for all of them. The
+ * issue then waits in the closed group, where one press switches it on again.
+ */
+export const SwitchedOffFromTheTrigger: Story = {
+  decorators: [canvasHarness({ scene: designScene() })],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole(
+        "button",
+        { name: /^ignore retries with no timeout/i },
+        AFTER_THE_SOLVE,
+      ),
+    );
+    const menu = await screen.findByRole("menu");
+    await expect(menu).toHaveTextContent("Opens the 2 calls in the list");
+    await userEvent.click(within(menu).getByRole("menuitem", { name: "Ignore for this design" }));
+
+    await userEvent.click(
+      await canvas.findByRole("button", { name: /^ignored \(1\)/i }, AFTER_THE_SOLVE),
+    );
+    await expect(
+      await canvas.findByRole("button", { name: /^stop ignoring retries with no timeout/i }),
+    ).toBeInTheDocument();
+    await expect(canvas.getByText("whole design")).toBeVisible();
   },
 };
