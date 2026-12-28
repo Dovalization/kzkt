@@ -247,7 +247,6 @@ export function IgnoreIssueTrigger({
   return (
     <ActionMenu
       trigger={trigger}
-      align="end"
       groups={[[...first, forDesign]]}
       note={note}
       finalFocus={getFinalFocus}
