@@ -25,10 +25,16 @@ With `--fail-on warn`, "Retries into a rate limit" also fails now, and the break
 
 Some builds turn green: a retry with no timeout is a warning now, and five issues are notes. A few builds can change either way, where only some requests make a call into a thread pool, or where the figures never settle.
 
-**New:** a design can switch a rule off, for the whole design or for one node or call. Older versions cannot read such a file, so upgrade your CI first.
-Reports group each issue, pull requests get a comparison table, and nodes and calls can hold notes.
-Errors go to stderr now, and some rules have new titles. Rule ids and exit codes are the same.
-The last line of `kzkt check` says "issues" where it said "findings", and a script that reads that line needs the new word.
+**May need a change in your scripts or code:**
+
+- Errors go to stderr now.
+- The last line of `kzkt check` says "issues" where it said "findings", and a script that reads that line needs the new word.
+- If you import the package: `Finding` is now `Issue`, `FindingSubject` is `IssueSubject`, `collectFindings` is `collectIssues`, and `SolveResult.findings` is `SolveResult.issues`.
+- Older versions cannot read a design that switches a rule off, so upgrade your CI first.
+
+Rule ids and exit codes are the same.
+
+**New:** a design can switch a rule off, for the whole design or for one node or call. Reports group each issue, pull requests get a comparison table, nodes and calls can hold notes, and some rules have new titles.
 
 ## Run it
 
