@@ -529,7 +529,7 @@ export const OutsideClickAbandonsTheEdge: Story = {
  *
  * `accepts` RANKS and never forbids, so everything stays listed and stays
  * selectable — what the second group does is say out loud that a component is
- * unusual here, not unavailable. A user who picks one gets a rule finding
+ * unusual here, not unavailable. A user who picks one gets a rule issue
  * rather than a refusal, which is invariant 7 showing through to the copy.
  *
  * The headings say WHICH and the field says what FOR. They named the source

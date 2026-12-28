@@ -2,9 +2,9 @@
 
 import { createContext, useContext, useMemo } from "react";
 
-import { shouldWithholdFindings } from "kzkt/scenario/findings-gate";
+import { shouldWithholdIssues } from "kzkt/scenario/issues-gate";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
-import { collectSplitFindings } from "kzkt/simulation/rules/findings-pipeline";
+import { collectSplitIssues } from "kzkt/simulation/rules/issues-pipeline";
 
 import { useAttempts } from "./attempt-provider";
 import { useRepositoryBinding } from "./design-provider";
@@ -13,18 +13,18 @@ import { components, rules } from "./registry";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
 import { useRefusingWithoutCaches } from "./use-refusing-without-caches";
 
-import type { Finding } from "kzkt/simulation/output";
+import type { Issue } from "kzkt/simulation/output";
 import type { ReactNode } from "react";
 
 /**
- * Everything the surface has to say, ranked: the solver's findings and the registry's, merged through
+ * Everything the surface has to say, ranked: the solver's issues and the registry's, merged through
  * one comparator.
  *
  * A provider of its own, because `solve()` reports facts about an iteration, rules make claims about a
- * design, and `SolveResult.findings` stays solver-only. Nested inside the solution provider, because
+ * design, and `SolveResult.issues` stays solver-only. Nested inside the solution provider, because
  * rules read the solution and never feed it.
  */
-const FindingsContext = createContext<Finding[] | null>(null);
+const IssuesContext = createContext<Issue[] | null>(null);
 
 /**
  * Whether the list is empty because nothing fired, or because the gate is shut.
@@ -37,23 +37,23 @@ const FindingsContext = createContext<Finding[] | null>(null);
  * evidence the ruleset is weak. Exactly backwards, in the one place the
  * exercise is trying to teach the opposite.
  *
- * A second context rather than a richer `useFindings`, because six callers want
+ * A second context rather than a richer `useIssues`, because six callers want
  * the list and one wants this.
  */
 const WithheldContext = createContext(false);
 
 /** The issues that the project switches off. They are in no count and on no mark. */
 export interface IgnoredIssues extends IgnoreList {
-  findings: readonly Finding[];
+  issues: readonly Issue[];
 }
 
-const IgnoredContext = createContext<IgnoredIssues>({ ...NO_IGNORE_LIST, findings: [] });
+const IgnoredContext = createContext<IgnoredIssues>({ ...NO_IGNORE_LIST, issues: [] });
 
-interface FindingsProviderProps {
+interface IssuesProviderProps {
   children: ReactNode;
 }
 
-export function FindingsProvider({ children }: FindingsProviderProps) {
+export function IssuesProvider({ children }: IssuesProviderProps) {
   const design = useSolvedDesign();
   const solution = useSolution();
   // For `carriesKind` — which request classes are writes. The RESOLVED workload —
@@ -68,12 +68,12 @@ export function FindingsProvider({ children }: FindingsProviderProps) {
    * The gate, and it is here so that it is only here: the board's marks, the bar's badge and both
    * tooltips read this one context, so withholding at the source makes them go quiet together.
    *
-   * Not inside `collectFindings`, which answers what a ruleset says about a design and has other callers
+   * Not inside `collectIssues`, which answers what a ruleset says about a design and has other callers
    * (`tests/simulation/rule-corpus.test.ts` and the checks of the scenario starters) that need the rules to speak.
    */
   const { isRevealed } = useAttempts();
 
-  const isWithheld = shouldWithholdFindings(design, isRevealed);
+  const isWithheld = shouldWithholdIssues(design, isRevealed);
 
   // Asked for the solved input, so the figures are on screen before this second question goes out.
   const refusingWithoutCaches = useRefusingWithoutCaches(input, !isWithheld);
@@ -82,10 +82,10 @@ export function FindingsProvider({ children }: FindingsProviderProps) {
   const ignoreList = useMemo(() => readIgnoreList(configText), [configText]);
 
   /* Split as the command line splits, so that the board and the gate list the same issues. */
-  const { findings, ignored } = useMemo(() => {
-    if (isWithheld) return { findings: [], ignored: { ...ignoreList, findings: [] } };
+  const { issues, ignored } = useMemo(() => {
+    if (isWithheld) return { issues: [], ignored: { ...ignoreList, issues: [] } };
 
-    const split = collectSplitFindings(
+    const split = collectSplitIssues(
       rules,
       buildRuleContext(
         design,
@@ -97,7 +97,7 @@ export function FindingsProvider({ children }: FindingsProviderProps) {
       ),
       [...ignoreList.ruleIds].map((rule) => ({ rule })),
     );
-    return { findings: split.findings, ignored: { ...ignoreList, findings: split.ignored } };
+    return { issues: split.issues, ignored: { ...ignoreList, issues: split.ignored } };
   }, [
     design,
     solution,
@@ -111,19 +111,19 @@ export function FindingsProvider({ children }: FindingsProviderProps) {
   return (
     <WithheldContext value={isWithheld}>
       <IgnoredContext value={ignored}>
-        <FindingsContext value={findings}>{children}</FindingsContext>
+        <IssuesContext value={issues}>{children}</IssuesContext>
       </IgnoredContext>
     </WithheldContext>
   );
 }
 
-export function useFindings(): Finding[] {
-  const findings = useContext(FindingsContext);
-  if (!findings) throw new Error("useFindings must be called inside <FindingsProvider>");
-  return findings;
+export function useIssues(): Issue[] {
+  const issues = useContext(IssuesContext);
+  if (!issues) throw new Error("useIssues must be called inside <IssuesProvider>");
+  return issues;
 }
 
 export const useIgnoredIssues = (): IgnoredIssues => useContext(IgnoredContext);
 
-/** Whether an empty findings list means "withheld" rather than "nothing fired". */
-export const useFindingsWithheld = (): boolean => useContext(WithheldContext);
+/** Whether an empty issues list means "withheld" rather than "nothing fired". */
+export const useIssuesWithheld = (): boolean => useContext(WithheldContext);

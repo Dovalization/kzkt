@@ -86,13 +86,16 @@ describe("the forbidden-synonyms table", () => {
 describe("the glossary of this repository", () => {
   const glossaryPairs = parseForbiddenSynonyms(readFileSync("docs/reference/GLOSSARY.md", "utf8"));
 
-  it("holds the five pairs that the product owner approved", () => {
+  it("holds the pairs that the product owner approved", () => {
     expect(glossaryPairs).toEqual([
       { use: "traffic factor", forbidden: "traffic multiplier" },
       { use: "spare capacity", forbidden: "throughput headroom" },
       { use: "capacity", forbidden: "throughput ceiling" },
       { use: "shed threshold", forbidden: "operating ceiling" },
       { use: "stretch factor", forbidden: "queueing factor" },
+      { use: "issue", forbidden: "findings" },
+      { use: "issue", forbidden: "a finding" },
+      { use: "issue", forbidden: "the finding" },
     ]);
   });
 

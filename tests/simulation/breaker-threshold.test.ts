@@ -1,8 +1,8 @@
-import { resolveFixForFinding } from "kzkt/design/fix";
+import { resolveFixForIssue } from "kzkt/design/fix";
 import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader";
 import { hasChangeFix } from "kzkt/registry/rule";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
-import { evaluateRules } from "kzkt/simulation/rules/findings-pipeline";
+import { evaluateRules } from "kzkt/simulation/rules/issues-pipeline";
 import { DEFAULT_BREAKER_THRESHOLD_SHARE } from "kzkt/simulation/rules/predicates";
 import { solve } from "kzkt/simulation/solver";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
@@ -50,10 +50,10 @@ const solveWith = (design: Design, workload = WORKLOAD) =>
     { components: COMPONENTS },
   );
 
-const findingsOn = (design: Design, workload = WORKLOAD) =>
+const issuesOn = (design: Design, workload = WORKLOAD) =>
   evaluateRules(RULE, buildRuleContext(design, solveWith(design, workload), COMPONENTS, workload));
 
-const firesOn = (design: Design): boolean => findingsOn(design).length > 0;
+const firesOn = (design: Design): boolean => issuesOn(design).length > 0;
 
 /** The solver does not read the threshold, so every breaker below sees this share time out. */
 const TIMEOUT_RATE = solveWith(withBreaker({})).edges["api-db"]?.timeoutRate ?? 0;
@@ -81,15 +81,15 @@ describe("circuit-breaker.would-be-tripping", () => {
     const workload = { ...WORKLOAD, rps: 10_000 };
     const design = withBreaker({ errorRateThreshold: 0.13 }, 12);
     const [rule] = RULE;
-    const [finding] = findingsOn(design, workload);
-    if (rule === undefined || !hasChangeFix(rule) || finding === undefined) {
+    const [issue] = issuesOn(design, workload);
+    if (rule === undefined || !hasChangeFix(rule) || issue === undefined) {
       throw new Error("the rule did not fire, or has no fix to work out");
     }
 
     const input = { design, workload, registryVersion: "test", trafficFactor: 1 };
-    const { command, after } = resolveFixForFinding(
+    const { command, after } = resolveFixForIssue(
       rule,
-      finding,
+      issue,
       design,
       COMPONENTS,
       solveWith(design, workload),

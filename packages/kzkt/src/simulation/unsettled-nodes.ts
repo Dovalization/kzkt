@@ -1,7 +1,7 @@
 import { isAwaited } from "kzkt/simulation/solver/edge";
 
 import type { Design } from "kzkt/design/design";
-import type { Finding } from "kzkt/simulation/output";
+import type { Issue } from "kzkt/simulation/output";
 
 /** A node on a cycle whose load never settles, or a node whose wait includes one. */
 export type Unsettled = "loop" | "waits";
@@ -9,10 +9,10 @@ export type Unsettled = "loop" | "waits";
 export const NEVER_SETTLES_RULE_ID = "solve.did-not-converge";
 
 /** The nodes of the cycle that the solve names when its load never settles. */
-export const findNeverSettlingNodeIds = (findings: readonly Finding[]): readonly string[] =>
-  findings
-    .filter((finding) => finding.ruleId === NEVER_SETTLES_RULE_ID)
-    .flatMap((finding) => finding.subjects)
+export const findNeverSettlingNodeIds = (issues: readonly Issue[]): readonly string[] =>
+  issues
+    .filter((issue) => issue.ruleId === NEVER_SETTLES_RULE_ID)
+    .flatMap((issue) => issue.subjects)
     .flatMap((subject) => (subject.kind === "node" ? [subject.id] : []));
 
 /**
@@ -21,9 +21,9 @@ export const findNeverSettlingNodeIds = (findings: readonly Finding[]): readonly
  */
 export const findUnsettledNodes = (
   edges: Design["edges"],
-  findings: readonly Finding[],
+  issues: readonly Issue[],
 ): ReadonlyMap<string, Unsettled> => {
-  const loopNodeIds = findNeverSettlingNodeIds(findings);
+  const loopNodeIds = findNeverSettlingNodeIds(issues);
   const unsettled = new Map<string, Unsettled>(loopNodeIds.map((nodeId) => [nodeId, "loop"]));
   const awaitedEdges = edges.filter(isAwaited);
 

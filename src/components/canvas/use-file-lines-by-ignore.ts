@@ -1,6 +1,6 @@
 import { SLIP_ISSUES } from "kzkt/cli/file-issues";
 
-import { useIgnoredIssues } from "./findings-provider";
+import { useIgnoredIssues } from "./issues-provider";
 import { useFileLines } from "./use-file-slips";
 
 import type { FileLines } from "./use-file-slips";

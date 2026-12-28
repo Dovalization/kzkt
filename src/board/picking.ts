@@ -22,7 +22,7 @@ import type { EdgeEndNode } from "./edge-geometry";
 import type { Point, Projector, WorldRect } from "./projection";
 import type { Design, EdgeSide } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
-import type { Finding, NodeState } from "kzkt/simulation/output";
+import type { Issue, NodeState } from "kzkt/simulation/output";
 
 /**
  * What the board is currently DRAWING per node, which the pointer has to agree with:
@@ -75,9 +75,9 @@ export interface BoardShowing {
    * mark's slot is its index in this list, and a hit test that saw a different
    * list from the painter would report the wrong disc rather than no disc.
    *
-   * Kinds rather than findings — a hit test decides WHAT was pointed at, and
-   * which finding that is belongs to whoever renders the answer. Passing
-   * `Finding` here would put a rules-layer type in the geometry.
+   * Kinds rather than issues — a hit test decides WHAT was pointed at, and
+   * which issue that is belongs to whoever renders the answer. Passing
+   * `Issue` here would put a rules-layer type in the geometry.
    */
   edgeBadges?: ReadonlyMap<string, readonly EdgeBadgeKind[]>;
   /**
@@ -117,7 +117,7 @@ export const buildBoardShowing = (
   },
   hoveredNodeId: string | undefined,
   nodeStates: Readonly<Record<string, NodeState>>,
-  nodeFindings: ReadonlyMap<string, Finding>,
+  nodeIssues: ReadonlyMap<string, Issue>,
   /** The footers the board draws open — `BoardShowing.openFooterNodeIds`. */
   openFooterNodeIds: ReadonlySet<string>,
   edgeBadges: ReadonlyMap<string, readonly EdgeBadgeKind[]>,
@@ -150,7 +150,7 @@ export const buildBoardShowing = (
   const badgeGroupCounts = new Map(
     Object.entries(nodeStates).map(([id, state]) => [
       id,
-      toBadgeGroupCounts(buildStatusBadgeGroups(state, nodeFindings.get(id))),
+      toBadgeGroupCounts(buildStatusBadgeGroups(state, nodeIssues.get(id))),
     ]),
   );
 
@@ -274,7 +274,7 @@ export type Hit =
       at: Point;
     }
   /**
-   * A disc on an edge's curve: its worst finding, or its mode.
+   * A disc on an edge's curve: its worst issue, or its mode.
    *
    * A KIND rather than an index, unlike a node's badge row. That row is packed,
    * so which fault the third disc shows depends on what is wrong; an edge's
@@ -781,7 +781,7 @@ const toLine = (attachment: EdgeAttachment | undefined): [Point, Point] | undefi
  *
  * Taking the list rather than re-deriving it is what makes the packing safe.
  * Slot 2 only means the third mark if both sides agree on the first two, and
- * two modules each assembling that list from findings, `edge.mode` and traffic
+ * two modules each assembling that list from issues, `edge.mode` and traffic
  * would agree right up until one of them changed.
  */
 const findEdgeBadgeAt = (

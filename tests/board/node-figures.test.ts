@@ -10,7 +10,7 @@ import {
 import { getIconScale, getRowIcon } from "@/render/type-icons";
 
 import type { Archetype } from "kzkt/registry/component";
-import type { Finding, NodeState } from "kzkt/simulation/output";
+import type { Issue, NodeState } from "kzkt/simulation/output";
 
 /**
  * Which figures a card shows, and in what order.
@@ -188,7 +188,7 @@ describe("the figures a card shows", () => {
   });
 
   it("says nothing about skew on an evenly-keyed store", () => {
-    // `skewPenalty` is 1 when the key is even, and `×1.0` is not a finding.
+    // `skewPenalty` is 1 when the key is even, and `×1.0` is not an issue.
     expect(labelsOf(state({ skewPenalty: 1 }), "datastore")).not.toContain("skew penalty");
     expect(labelsOf(state(), "datastore")).not.toContain("skew penalty");
   });
@@ -490,15 +490,15 @@ describe("what a card says when something is wrong", () => {
 });
 
 /**
- * The finding badge, which is the second KIND of mark this row carries.
+ * The issue badge, which is the second KIND of mark this row carries.
  *
- * A fault is a reading about this instant; a finding is a graded claim about the
+ * A fault is a reading about this instant; an issue is a graded claim about the
  * design. They share the row and the tooltip, and `severity` is the only thing
  * separating them — colour and glyph both branch on it, so a rule whose title
  * happens to read like a fault cannot borrow a fault's mark.
  */
-describe("a finding on the badge row", () => {
-  const finding: Finding = {
+describe("an issue on the badge row", () => {
+  const issue: Issue = {
     ruleId: "spof.single-instance-store",
     severity: "warn",
     subjects: [{ kind: "node", id: "db" }],
@@ -509,29 +509,29 @@ describe("a finding on the badge row", () => {
   };
 
   it("leads the row, so the marks beside it append rather than shove", () => {
-    // Everything after a finding comes and goes with the traffic slider. At slot
-    // 0 the finding holds still while a node picks up a status and three faults
+    // Everything after an issue comes and goes with the traffic slider. At slot
+    // 0 the issue holds still while a node picks up a status and three faults
     // on its way to saturation.
     const saturated = state({ status: "saturated", errorRate: 0.4, utilisation: 3 });
-    const badges = buildStatusBadges(saturated, finding);
+    const badges = buildStatusBadges(saturated, issue);
 
     expect(badges[0]?.severity).toBe("warn");
     expect(badges[0]?.label).toBe("One instance holding state");
     expect(badges.length).toBeGreaterThan(1);
   });
 
-  it("carries the finding's own words into the hover", () => {
+  it("carries the issue's own words into the hover", () => {
     // `StatusBadge` already had the shape — label and description — so the
-    // tooltip reads a finding with no branch of its own.
-    const [badge] = buildStatusBadges(state(), finding);
+    // tooltip reads an issue with no branch of its own.
+    const [badge] = buildStatusBadges(state(), issue);
 
-    expect(badge?.description).toBe(finding.message);
+    expect(badge?.description).toBe(issue.message);
   });
 
   it("is the only mark on an otherwise healthy node", () => {
     // A rule can fire on a node that is comfortably inside every limit —
     // `spof.single-instance-store` is exactly that — and the row exists for it.
-    const badges = buildStatusBadges(state(), finding);
+    const badges = buildStatusBadges(state(), issue);
 
     expect(badges).toHaveLength(1);
     expect(badges[0]?.severity).toBe("warn");
@@ -556,11 +556,11 @@ describe("a finding on the badge row", () => {
  * Three reds beside each other say one thing three times, and hovering each in
  * turn to find out which three was the cost of treating every mark as its own
  * target. What is under test is that the grouping is by LEVEL rather than by
- * kind — a finding and a fault of equal severity share a run deliberately — and
+ * kind — an issue and a fault of equal severity share a run deliberately — and
  * that the runs come out worst first.
  */
 describe("badge groups", () => {
-  const warnFinding: Finding = {
+  const warnIssue: Issue = {
     ruleId: "spof.single-instance-store",
     severity: "warn",
     subjects: [{ kind: "node", id: "db" }],
@@ -570,13 +570,13 @@ describe("badge groups", () => {
     howToFix: "Add a replica.",
   };
 
-  it("puts a finding and a fault of equal level in ONE run", () => {
+  it("puts an issue and a fault of equal level in ONE run", () => {
     // The deliberate half. They are different KINDS of claim — one graded, one
     // measured — and a user triaging a node wants everything at a level
     // together. The glyphs still say which is which inside the run.
-    const errorFinding: Finding = { ...warnFinding, severity: "error" };
+    const errorIssue: Issue = { ...warnIssue, severity: "error" };
     const failing = state({ status: "saturated", errorRate: 0.4 });
-    const groups = buildStatusBadgeGroups(failing, errorFinding);
+    const groups = buildStatusBadgeGroups(failing, errorIssue);
     const lost = groups.find((group) => group.level === "lost");
 
     expect(lost?.badges.map((badge) => badge.label)).toContain("One instance holding state");
@@ -585,7 +585,7 @@ describe("badge groups", () => {
 
   it("orders the runs worst first", () => {
     const failing = state({ status: "saturated", errorRate: 0.4, backlog: 12 });
-    const levels = buildStatusBadgeGroups(failing, warnFinding).map((group) => group.level);
+    const levels = buildStatusBadgeGroups(failing, warnIssue).map((group) => group.level);
 
     // The errors and the status are lost, and the warning waits, so both levels are there.
     const lost = levels.indexOf("lost");
@@ -601,9 +601,9 @@ describe("badge groups", () => {
   });
 
   it("gives the geometry the size of each group, worst first", () => {
-    const errorFinding: Finding = { ...warnFinding, severity: "error" };
+    const errorIssue: Issue = { ...warnIssue, severity: "error" };
     const badgeGroupCounts = toBadgeGroupCounts(
-      buildStatusBadgeGroups(state({ status: "saturated", errorRate: 0.4 }), errorFinding),
+      buildStatusBadgeGroups(state({ status: "saturated", errorRate: 0.4 }), errorIssue),
     );
 
     expect(badgeGroupCounts).toEqual([3]);
@@ -611,8 +611,8 @@ describe("badge groups", () => {
 
   it("keeps every mark — grouping reorders, it does not drop", () => {
     const busy = state({ status: "saturated", errorRate: 0.4, backlog: 90 });
-    const flat = buildStatusBadges(busy, warnFinding);
-    const grouped = buildStatusBadgeGroups(busy, warnFinding).flatMap((group) => group.badges);
+    const flat = buildStatusBadges(busy, warnIssue);
+    const grouped = buildStatusBadgeGroups(busy, warnIssue).flatMap((group) => group.badges);
 
     expect(grouped).toHaveLength(flat.length);
     expect(new Set(grouped.map((badge) => badge.label))).toEqual(

@@ -26,7 +26,6 @@ import {
 } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
-import { useFindings } from "../findings-provider";
 import { useHeadroom } from "../headroom-provider";
 import {
   BASE_FACTOR,
@@ -34,6 +33,7 @@ import {
   formatAtMostBase,
   formatPastCeiling,
 } from "../headroom-range-words";
+import { useIssues } from "../issues-provider";
 import { components } from "../registry";
 import { useSolution, useSolveInput } from "../solution-provider";
 import { SubjectLink } from "../subject-link";
@@ -685,8 +685,8 @@ function useCellWaits(work: BlastRadiusWork): { headroomWait: CellWait; diesWait
 /** The cell of the status, for the card of a node link, which has no headroom to work out. */
 export function useNowCell(input: NowCellInput): HealthCellWords {
   const { design } = useSolveInput();
-  const findings = useFindings();
-  const explanation = findStatusExplanation(findings, input.nodeId, input.status)?.message;
+  const issues = useIssues();
+  const explanation = findStatusExplanation(issues, input.nodeId, input.status)?.message;
 
   return withCause(buildNowCell(input), input, design, explanation);
 }

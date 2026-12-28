@@ -87,7 +87,7 @@ disagreement, it's rework.
 6. **Every design is always simulable.** No required fields, no validation gates, no "configure
    this node before continuing." Incompleteness lowers confidence, never availability.
 7. **`accepts` ranks, never forbids.** It sorts the insertion menu. It must not block a
-   connection. Questionable topologies get a Rule finding, not a hard stop.
+   connection. Questionable topologies get a Rule issue, not a hard stop.
 8. **All mutations are serialisable `Command`s.** Undo, diff and run history are one mechanism.
 9. **Component behaviour is archetype-driven.** Contributors set numbers; they never write
    behaviour. Adding an eighth archetype is an engine change and should be rare.
@@ -166,7 +166,7 @@ packages/kzkt/                                     ← the engine, imported as `
   src/
     simulation/  solver/ rules/ workload output solve-diff critical-path observed traffic-sweep
     design/      the document — commands, diff, integrity, canonical form, history, format
-    scenario/    scenario objective submission verdict findings-gate
+    scenario/    scenario objective submission verdict issues-gate
     registry/    ComponentDefinition, Rule + loader yaml validate generated
     cli/         main check diff explain config — the ONE place allowed to touch a disk
     primitives.ts  the shared kernel — Unit, NodeStatus, NumericValue, SchemaFileBase
@@ -260,7 +260,7 @@ context is fenced by default and **fails closed**.
 Don't resolve these silently — flag them. Every question this list has settled is an ADR.
 
 - **Whether a rule's verdict may share an object with the document's own values.** The board's
-  answer today is yes, most stable first: `node-badges.ts` puts `finding.title` in slot 0 of the
+  answer today is yes, most stable first: `node-badges.ts` puts `issue.title` in slot 0 of the
   row of solver-derived status (ADR-021).
 - **Canonicalisation across independent implementations.**
   `packages/kzkt/src/design/canonical-form.ts` settles it for the storage path. What is open is

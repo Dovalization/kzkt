@@ -63,7 +63,7 @@ describe("the issues panel", () => {
    * a withheld mode exists.
    *
    * The reason it did not survive is the rest of the gate. Withholding was
-   * never a blackout — `findings-gate.ts` keeps the objectives grading live and
+   * never a blackout — `issues-gate.ts` keeps the objectives grading live and
    * the faces showing utilisation, precisely so "you can see the store is at
    * 320%". A user already knows something is wrong. Hiding the gate therefore
    * bought no mystery and cost a false sentence: "no rule fired against this
@@ -91,12 +91,12 @@ describe("the issues panel", () => {
     expect(screen.queryByText(/issues are hidden/i)).not.toBeInTheDocument();
   });
 
-  it("names a finding by the rule's own title", () => {
+  it("names an issue by the rule's own title", () => {
     mount(asDraftScene());
 
     // From the registry, not a string this app composes — so a panel that lost
     // its connection to the corpus would fail here. Once: the starter retries
-    // two calls without a timeout, and that is one finding.
+    // two calls without a timeout, and that is one issue.
     expect(screen.getAllByText("Retries with no timeout")).toHaveLength(1);
   });
 

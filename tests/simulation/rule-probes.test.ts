@@ -1,6 +1,6 @@
 import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
-import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
+import { collectIssues } from "kzkt/simulation/rules/issues-pipeline";
 import { solveWithRetryStorm } from "kzkt/simulation/solver";
 import { describe, expect, it } from "vitest";
 
@@ -105,8 +105,8 @@ const firedRuleIds = ({ design: probed, workload }: Harness): string[] => {
     { components: COMPONENTS },
   );
 
-  return collectFindings(RULES, buildRuleContext(probed, solution, COMPONENTS, workload)).map(
-    (finding) => finding.ruleId,
+  return collectIssues(RULES, buildRuleContext(probed, solution, COMPONENTS, workload)).map(
+    (issue) => issue.ruleId,
   );
 };
 
@@ -625,7 +625,7 @@ describe("probe G: where a developer expects a warning", () => {
 
   it("a caller whose threads all wait on a store below its rate", () => {
     // The app refuses first and the store reads "shedding". The caller is the node to
-    // repair, so the finding names it, and the call into a store with room is not one.
+    // repair, so the issue names it, and the call into a store with room is not one.
     const heldPool = saturatingPair({}, 9000);
 
     expect(firedRuleIds(heldPool)).toContain("service.thread-pool-full");
@@ -641,7 +641,7 @@ describe("probe G: where a developer expects a warning", () => {
   ])(
     "a full thread pool across a $networkMs ms hop at $rps rps is $rule, and only that",
     ({ networkMs, rps, rule }) => {
-      // The store has room, so the call into it is not the finding. One rule speaks for the
+      // The store has room, so the call into it is not the issue. One rule speaks for the
       // full pool, below 70% utilisation and above it.
       const fired = firedRuleIds(appAcrossHop(networkMs, rps));
 

@@ -88,7 +88,7 @@ export function TrafficBar() {
   const isAnimating = useInteraction((state) => state.isAnimating);
   const solution = useSolution();
   const { design, workload } = useSolveInput();
-  const unsettledNodes = findUnsettledNodes(design.edges, solution.findings);
+  const unsettledNodes = findUnsettledNodes(design.edges, solution.issues);
   const hasNoEndValue = workload.requestClasses.some((requestClass) =>
     unsettledNodes.has(requestClass.entryNodeId),
   );

@@ -18,7 +18,7 @@ import type { Page } from "@playwright/test";
 
 const SCENARIO = "/scenarios/checkout.fan-out";
 const SCENARIO_TITLE = "The checkout that retries itself down";
-const FINDING_TITLE = "Retries with no timeout";
+const ISSUE_TITLE = "Retries with no timeout";
 
 const firstNodeReplicas = (page: Page): Promise<number | undefined> =>
   page.evaluate(() => window.designStore?.getState().design.nodes[0]?.replicas);
@@ -55,7 +55,7 @@ test.describe("a visitor", () => {
     await waitForBoard(page);
     await expect(page.getByText("Issues are hidden in a scenario")).toBeVisible();
     await expect(page.getByRole("button", { name: /open Issues/i })).toHaveCount(0);
-    await expect(page.getByText(FINDING_TITLE)).toHaveCount(0);
+    await expect(page.getByText(ISSUE_TITLE)).toHaveCount(0);
 
     await page
       .getByRole("button", { name: new RegExp(`^${SCENARIO_TITLE}`), expanded: false })
@@ -66,7 +66,7 @@ test.describe("a visitor", () => {
     await expect(submit).toBeInViewport({ ratio: 1 });
     await submit.click();
 
-    await expect(page.getByText(FINDING_TITLE).first()).toBeVisible();
+    await expect(page.getByText(ISSUE_TITLE).first()).toBeVisible();
   });
 
   test("keeps an attempt across a reload once it is written, and another tab opens it", async ({

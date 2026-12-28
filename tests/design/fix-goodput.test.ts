@@ -1,5 +1,5 @@
 import { applyCommand } from "kzkt/design/commands";
-import { resolveFixForFinding } from "kzkt/design/fix";
+import { resolveFixForIssue } from "kzkt/design/fix";
 import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import {
   buildComponentRegistry,
@@ -9,7 +9,7 @@ import {
 import { hasChangeFix } from "kzkt/registry/rule";
 import { servesLess } from "kzkt/simulation/figure-moves";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
-import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
+import { collectIssues } from "kzkt/simulation/rules/issues-pipeline";
 import { solve } from "kzkt/simulation/solver";
 import { describe, expect, it } from "vitest";
 
@@ -19,7 +19,7 @@ import type { SolveResult } from "kzkt/simulation/output";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /**
- * The case the fix preview's warning exists for: a change that clears a finding and serves less.
+ * The case the fix preview's warning exists for: a change that clears an issue and serves less.
  *
  * The timeout that Phase 12 derived from the downstream's DECLARED p99, 64 ms on each call into
  * the ledger, is that case on a saturated checkout. Every call times out. The rule's own fix is
@@ -69,12 +69,12 @@ const findByRule = (
   workload: WorkloadInput,
 ) => {
   const context = buildRuleContext(design, solution, components, workload, 16);
-  return collectFindings(rules, context).find((each) => each.ruleId === ruleId);
+  return collectIssues(rules, context).find((each) => each.ruleId === ruleId);
 };
 
 const LEDGER_CALL = { kind: "edge", id: "history-ledger" } as const;
 
-describe("a fix that clears its finding and serves less", () => {
+describe("a fix that clears its issue and serves less", () => {
   it("is what Phase 12's declared timeouts do to a saturated checkout", () => {
     const { design, input, solution } = saturatedCheckout();
     expect(
@@ -84,7 +84,7 @@ describe("a fix that clears its finding and serves less", () => {
     const { design: candidate } = applyCommand(design, declaredTimeouts);
     const after = solve({ ...input, design: candidate }, { components });
 
-    // The defect, stated as numbers: the finding clears and nothing comes back.
+    // The defect, stated as numbers: the issue clears and nothing comes back.
     expect(
       findByRule("call.without-timeout", candidate, after, input.workload)?.subjects ?? [],
     ).not.toContainEqual(LEDGER_CALL);
@@ -97,17 +97,17 @@ describe("a fix that clears its finding and serves less", () => {
 
   it("is not what the ledger offers: its writes fill every replica, so its button finds no size", () => {
     const { design, input, solution } = saturatedCheckout();
-    const finding = findByRule(
+    const issue = findByRule(
       "datastore.writes-fill-every-replica",
       design,
       solution,
       input.workload,
     );
-    expect(finding?.subjects).toEqual([{ kind: "node", id: "ledger" }]);
+    expect(issue?.subjects).toEqual([{ kind: "node", id: "ledger" }]);
 
-    const rule = rules.filter(hasChangeFix).find((each) => each.id === finding?.ruleId);
-    if (!finding || !rule) throw new Error("the corpus should carry the rule, with its fix");
-    expect(() => resolveFixForFinding(rule, finding, design, components, solution, input)).toThrow(
+    const rule = rules.filter(hasChangeFix).find((each) => each.id === issue?.ruleId);
+    if (!issue || !rule) throw new Error("the corpus should carry the rule, with its fix");
+    expect(() => resolveFixForIssue(rule, issue, design, components, solution, input)).toThrow(
       expect.objectContaining({ reason: "beyondCapacity" }),
     );
   });

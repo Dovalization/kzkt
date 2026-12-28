@@ -16,8 +16,8 @@ import type { MovedLimit } from "@/simulation/moved-limits";
 import type { Design } from "kzkt/design/design";
 import type { MessageLoss } from "kzkt/design/fix-proof";
 import type { LostMessageShares } from "kzkt/simulation/figure-moves";
-import type { Finding, FindingSubject, SolveResult } from "kzkt/simulation/output";
-import type { FindingsComparison } from "kzkt/simulation/rules/findings-pipeline";
+import type { Issue, IssueSubject, SolveResult } from "kzkt/simulation/output";
+import type { IssuesComparison } from "kzkt/simulation/rules/issues-pipeline";
 import type { ReactNode } from "react";
 
 /**
@@ -31,9 +31,9 @@ export interface FixEffects {
   design: Design;
   currentSystem: SolveResult["system"];
   resultingSystem: SolveResult["system"];
-  findings: FindingsComparison;
+  issues: IssuesComparison;
   /** The issue that the fix is for, where the design still has it after the fix. */
-  remainingIssue: Finding | undefined;
+  remainingIssue: Issue | undefined;
   /** The nodes that the fix gives another size. */
   sizedNodeIds: ReadonlySet<string>;
   /** The nodes that refuse requests after the fix, which is news. */
@@ -50,7 +50,7 @@ export interface FixEffects {
 
 export interface UnmovedFailure {
   share: number;
-  subject: FindingSubject;
+  subject: IssueSubject;
 }
 
 type FixMessage =
@@ -58,7 +58,7 @@ type FixMessage =
   | { kind: "servesLessAtHigherLoad"; loss: HigherLoadLoss }
   | { kind: "movesLimit"; limit: MovedLimit }
   | { kind: "losesMessages"; loss: MessageLoss }
-  | { kind: "keepsIssue"; issue: Finding }
+  | { kind: "keepsIssue"; issue: Issue }
   | { kind: "makesLarge"; size: LargeSize }
   | { kind: "failsElsewhere"; failure: UnmovedFailure }
   | { kind: "addsIssues" };
@@ -76,7 +76,7 @@ const MESSAGE_TONE: Record<FixMessage["kind"], MessageTone> = {
   addsIssues: "warning",
 };
 
-const isIssueAt = (nodeId: string, issue: Finding | undefined, design: Design): boolean =>
+const isIssueAt = (nodeId: string, issue: Issue | undefined, design: Design): boolean =>
   issue?.subjects.some(({ kind, id }) =>
     kind === "node" ? id === nodeId : getEdge(design, id)?.to.nodeId === nodeId,
   ) ?? false;
@@ -106,7 +106,7 @@ export const findFixMessage = (
   if (effects.remainingIssue) return { kind: "keepsIssue", issue: effects.remainingIssue };
   if (largeSize) return { kind: "makesLarge", size: largeSize };
   if (effects.unmovedFailure) return { kind: "failsElsewhere", failure: effects.unmovedFailure };
-  return effects.findings.appeared.length > 0 ? { kind: "addsIssues" } : undefined;
+  return effects.issues.appeared.length > 0 ? { kind: "addsIssues" } : undefined;
 };
 
 const NO_DOUBT_KINDS = new Set<FixMessage["kind"]>(["addsIssues", "failsElsewhere"]);
@@ -147,7 +147,7 @@ interface NodeInTextProps {
 }
 
 interface RemainingPlacesProps {
-  issue: Finding;
+  issue: Issue;
   effects: FixEffects;
   onSelect: () => void;
 }
@@ -188,7 +188,7 @@ function NodeInText({ nodeId, onSelect }: NodeInTextProps) {
 /** The sentences that follow the first one, each of which the fix can have or not. */
 const listFurtherSentences = (effects: FixEffects, limit: MovedLimit | undefined): string[] => {
   const otherFullNodes = effects.movedLimits.length - (limit ? 1 : 0);
-  const newIssues = effects.findings.appeared.length;
+  const newIssues = effects.issues.appeared.length;
   return [
     ...(otherFullNodes > 0
       ? [`${plural(otherFullNodes, "other node is", "other nodes are")} full too.`]
@@ -202,7 +202,7 @@ const writeMessage = (
   effects: FixEffects,
   onSelect: () => void,
 ): { title: ReactNode; body?: ReactNode } => {
-  const { design, remainingIssue, sizedNodeIds, findings } = effects;
+  const { design, remainingIssue, sizedNodeIds, issues } = effects;
 
   switch (message.kind) {
     case "servesLess": {
@@ -303,8 +303,8 @@ const writeMessage = (
     }
     case "addsIssues":
       return {
-        title: `This adds ${plural(findings.appeared.length, "issue", "issues")}`,
-        body: `${NAME_LIST.format(findings.appeared.map((finding) => finding.title))}.`,
+        title: `This adds ${plural(issues.appeared.length, "issue", "issues")}`,
+        body: `${NAME_LIST.format(issues.appeared.map((issue) => issue.title))}.`,
       };
   }
 };

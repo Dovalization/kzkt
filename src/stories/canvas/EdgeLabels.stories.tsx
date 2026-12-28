@@ -79,7 +79,7 @@ export const Crossing: Story = {
 
 /**
  * A label that two lines cannot hold on a short edge becomes an icon on the line, clear of the
- * finding disc beside it. `EdgeOverlayPanel`'s `LabelIcon` story has the hover.
+ * issue disc beside it. `EdgeOverlayPanel`'s `LabelIcon` story has the hover.
  */
 export const Icon: Story = {
   args: {

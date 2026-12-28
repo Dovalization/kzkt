@@ -57,7 +57,7 @@ const argsFor = (id: string, trafficFactor: number) => ({
 /**
  * The corpus's flawed edge: three attempts, no timeout — which is what
  * `retry.without-timeout` fires on, and what makes this the one starter
- * that produces a finding without anybody breaking it.
+ * that produces an issue without anybody breaking it.
  */
 export const RetriesWithoutATimeout: Story = { args: argsFor(EDGE.ordersToRecords, 1) };
 

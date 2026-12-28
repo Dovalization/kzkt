@@ -11,7 +11,7 @@ import type { Page } from "@playwright/test";
  * nothing broken by hand. A visitor can open it with no account, so the suite needs no sign-in.
  */
 const SCENARIO = "/scenarios/checkout.fan-out";
-const FINDING_TITLE = "Retries with no timeout";
+const ISSUE_TITLE = "Retries with no timeout";
 
 test.describe("a visitor with a warning", () => {
   test.use({ storageState: { cookies: [], origins: [] } });
@@ -22,7 +22,7 @@ test.describe("a visitor with a warning", () => {
     await waitForBoard(page);
     await page.getByRole("link", { name: "New design from this starter" }).click();
     await waitForBoard(page);
-    await expect(page.getByText(FINDING_TITLE).first()).toBeVisible();
+    await expect(page.getByText(ISSUE_TITLE).first()).toBeVisible();
   });
 
   test.afterEach(async ({ page }) => {
@@ -36,7 +36,7 @@ test.describe("a visitor with a warning", () => {
   const openFixPreview = async (page: Page): Promise<void> => {
     await page.getByRole("button", { name: /^Preview fix for retries with no timeout/i }).focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("dialog", { name: FINDING_TITLE })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: ISSUE_TITLE })).toBeVisible();
   };
 
   test("D5.2: the fix is one step, and one undo reverts it", async ({ page }) => {
@@ -50,14 +50,14 @@ test.describe("a visitor with a warning", () => {
     await page.getByRole("button", { name: /^Apply (fix|anyway)$/ }).click();
 
     // The exact title, because the message of the fix names what it clears.
-    await expect(page.getByText(FINDING_TITLE, { exact: true })).toHaveCount(0);
+    await expect(page.getByText(ISSUE_TITLE, { exact: true })).toHaveCount(0);
     expect(await edgesOfTheDesign(page)).not.toBe(edgesBefore);
 
     await page.evaluate(() => {
       window.designStore?.getState().undo();
     });
 
-    await expect(page.getByText(FINDING_TITLE).first()).toBeVisible();
+    await expect(page.getByText(ISSUE_TITLE).first()).toBeVisible();
     expect(await edgesOfTheDesign(page)).toBe(edgesBefore);
   });
 });

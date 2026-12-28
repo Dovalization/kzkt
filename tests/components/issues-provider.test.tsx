@@ -4,7 +4,7 @@ import { buildScenarioRegistry } from "kzkt/registry/loader";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
-import { useFindings } from "@/components/canvas/findings-provider";
+import { useIssues } from "@/components/canvas/issues-provider";
 
 import { FIXTURE_SCENARIO_ID } from "./scenario-fixture";
 
@@ -14,8 +14,8 @@ import type { Design } from "kzkt/design/design";
 /**
  * The gate, through the provider rather than through its predicate.
  *
- * `tests/scenario/findings-gate.test.ts` covers `shouldWithholdFindings` — the decision.
- * What it cannot reach is whether `FindingsProvider` asks it, and whether the
+ * `tests/scenario/issues-gate.test.ts` covers `shouldWithholdIssues` — the decision.
+ * What it cannot reach is whether `IssuesProvider` asks it, and whether the
  * answer survives four layers of context to the consumers that read it. That is
  * the half Phase 4.5 step 4 asks for, and the half a pure function cannot
  * give: the provider could stop calling the gate entirely and every existing
@@ -34,29 +34,29 @@ const scenarioOrThrow = () => {
   return scenario;
 };
 
-/** The findings that reached a consumer, as text an assertion can read. */
-function FindingsProbe() {
-  const findings = useFindings();
+/** The issues that reached a consumer, as text an assertion can read. */
+function IssuesProbe() {
+  const issues = useIssues();
 
-  return <output data-testid="findings">{findings.map((each) => each.ruleId).join(" ")}</output>;
+  return <output data-testid="issues">{issues.map((each) => each.ruleId).join(" ")}</output>;
 }
 
 const mount = (scene: CanvasScene) =>
   render(
     <CanvasProviders scene={scene}>
-      <FindingsProbe />
+      <IssuesProbe />
     </CanvasProviders>,
   );
 
-const firedFindings = () => screen.getByTestId("findings").textContent ?? "";
+const firedIssues = () => screen.getByTestId("issues").textContent ?? "";
 
-describe("findings reaching a consumer", () => {
+describe("issues reaching a consumer", () => {
   it.each<AttemptHome>([{ kind: "account", accountId: "test-account" }, { kind: "visitor" }])(
     "says nothing while a scenario is unsubmitted, for an attempt kept by $kind",
     (attempt) => {
       mount({ name: "scenario", scenarioId: SCENARIO_ID, attempt });
 
-      expect(firedFindings()).toBe("");
+      expect(firedIssues()).toBe("");
     },
   );
 
@@ -76,11 +76,11 @@ describe("findings reaching a consumer", () => {
       design: { id: "design-id", design: asDraft, workload: scenario.workload },
     });
 
-    expect(firedFindings()).toContain("retry.without-timeout");
+    expect(firedIssues()).toContain("retry.without-timeout");
   });
 
-  it("withholds the finding that design would otherwise show", () => {
-    // Ties the two together. `checkout.fan-out` ships its retry finding IN the
+  it("withholds the issue that design would otherwise show", () => {
+    // Ties the two together. `checkout.fan-out` ships its retry issue IN the
     // starter, so before the gate it handed the user the answer before they
     // had read the brief — the concrete thing being prevented.
     mount({
@@ -89,6 +89,6 @@ describe("findings reaching a consumer", () => {
       attempt: { kind: "account", accountId: "test-account" },
     });
 
-    expect(firedFindings()).not.toContain("retry.without-timeout");
+    expect(firedIssues()).not.toContain("retry.without-timeout");
   });
 });

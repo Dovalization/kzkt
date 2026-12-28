@@ -2,16 +2,16 @@ import { FILE_ISSUES } from "kzkt/cli/file-issues";
 import { run } from "kzkt/cli/main";
 import { SEVERITY_WORD } from "kzkt/cli/terminal";
 import { RULES } from "kzkt/registry/loader";
-import { SOLVE_FINDING_CATALOGUE } from "kzkt/simulation/solver";
+import { SOLVE_ISSUE_CATALOGUE } from "kzkt/simulation/solver";
 import { describe, expect, it } from "vitest";
 
 /**
- * `kzkt explain` gives the person who met a finding's id on a pull request the
- * two texts the board shows when they ask why. Every id a finding can carry
+ * `kzkt explain` gives the person who met an issue's id on a pull request the
+ * two texts the board shows when they ask why. Every id an issue can carry
  * has to explain, or the command fails the one person it exists for.
  */
 
-const ISSUES = [...SOLVE_FINDING_CATALOGUE, ...FILE_ISSUES];
+const ISSUES = [...SOLVE_ISSUE_CATALOGUE, ...FILE_ISSUES];
 const ALL_IDS = [...RULES.map((rule) => rule.id), ...ISSUES.map((each) => each.ruleId)];
 
 const OK = 0;
@@ -50,16 +50,16 @@ describe("kzkt explain", () => {
     });
   });
 
-  ISSUES.forEach((finding) => {
-    it(`explains ${finding.ruleId}, which no rule file declares`, () => {
-      const { exitCode, output } = explain(finding.ruleId);
+  ISSUES.forEach((issue) => {
+    it(`explains ${issue.ruleId}, which no rule file declares`, () => {
+      const { exitCode, output } = explain(issue.ruleId);
 
       expect(exitCode).toBe(OK);
       expect(output).toContain(
-        `${finding.ruleId}\n${finding.title} (${SEVERITY_WORD[finding.severity]})`,
+        `${issue.ruleId}\n${issue.title} (${SEVERITY_WORD[issue.severity]})`,
       );
-      expect(output).toContain(`What it means\n${opening(finding.meaning)}`);
-      expect(output).toContain(`How to fix it\n${opening(finding.howToFix)}`);
+      expect(output).toContain(`What it means\n${opening(issue.meaning)}`);
+      expect(output).toContain(`How to fix it\n${opening(issue.howToFix)}`);
     });
   });
 

@@ -160,7 +160,7 @@
     "src/board/interaction/viewport-controls.ts": {
       "edgeBadges": 1,
       "holdCandidateNode": 1,
-      "nodeFindings": 1,
+      "nodeIssues": 1,
       "solution": 1
     },
     "src/board/node-figures.ts": {
@@ -336,7 +336,7 @@
       "withReversedColumns(upward)": 1
     },
     "src/board/edge-badges.ts": {
-      "buildEdgeBadgeKinds(hasFinding)": 1
+      "buildEdgeBadgeKinds(hasIssue)": 1
     },
     "src/board/edge-bends.ts": {
       "withAcross(isHorizontal)": 1

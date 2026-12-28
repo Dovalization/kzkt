@@ -78,7 +78,7 @@ const DEFAULT_STROKE_WIDTH = 2;
 // A disc leaves far less room than a card face, and a single-weight stroke there read as
 // faint rather than as a shape — measured on `saturated`'s own triangle before it was
 // replaced, the real reason that kept happening. Badge resolvers (`getStatusBadgeIcon`,
-// `getFindingIcon`, `buildAsyncIcon`) set this; card-face ones leave it at the default.
+// `getIssueIcon`, `buildAsyncIcon`) set this; card-face ones leave it at the default.
 const BADGE_STROKE_WIDTH = 2.5;
 
 /** A badge's glyph is drawn at this share of its disc. */
@@ -494,15 +494,15 @@ export const getStatusBadgeIcon = (badge: {
   isFailing?: boolean;
   severity?: Severity;
 }): ResolvedIcon | undefined => {
-  // The SAME icon an edge's finding disc wears for this severity — see `getFindingIcon`.
-  if (badge.severity) return getFindingIcon(badge.severity);
+  // The SAME icon an edge's issue disc wears for this severity — see `getIssueIcon`.
+  if (badge.severity) return getIssueIcon(badge.severity);
 
   if (badge.status) {
     const notable = BY_STATUS[badge.status];
     if (notable) return buildBadgeIcon(notable.name, notable.node);
 
-    // The same icon `getFindingIcon` draws for `"error"`: not a rule's graded claim, but still
-    // "something is flagged, no more specific shape for it" — see `getFindingIcon`.
+    // The same icon `getIssueIcon` draws for `"error"`: not a rule's graded claim, but still
+    // "something is flagged, no more specific shape for it" — see `getIssueIcon`.
     return badge.isFailing ? buildBadgeIcon("x", X as IconNode) : undefined;
   }
 
@@ -511,9 +511,9 @@ export const getStatusBadgeIcon = (badge: {
 };
 
 /**
- * The icon for a finding sitting on an edge, one per severity.
+ * The icon for an issue sitting on an edge, one per severity.
  */
-export const getFindingIcon = (severity: Severity): ResolvedIcon => {
+export const getIssueIcon = (severity: Severity): ResolvedIcon => {
   if (severity === "info")
     return buildBadgeIcon("flag-triangle-right", FlagTriangleRight as IconNode);
   if (severity === "warn")

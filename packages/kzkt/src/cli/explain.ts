@@ -3,7 +3,7 @@ import { type Paint, plain, SEVERITY_TONE, SEVERITY_WORD, wrap } from "./termina
 import type { Fix, Rule, Severity } from "kzkt/registry/rule";
 
 /**
- * What a finding means, for the person who met its id on a pull request and
+ * What an issue means, for the person who met its id on a pull request and
  * has no app open. The same two texts the board shows when they ask why.
  */
 
@@ -21,7 +21,7 @@ export interface IssueText {
 /** One paragraph broken into lines at a word, never inside one. */
 const wrapParagraph = (paragraph: string): string => wrap(paragraph, "");
 
-/** The two texts of a finding, under the headings that the board gives them. */
+/** The two texts of an issue, under the headings that the board gives them. */
 const formatExplanation = (
   { meaning, howToFix }: Pick<Rule, "meaning" | "howToFix">,
   paint: Paint,

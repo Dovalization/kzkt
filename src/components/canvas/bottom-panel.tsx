@@ -11,9 +11,9 @@ import { cn } from "@/shared/utils/cn";
 import { setBottomPanelOpen, useIsBottomPanelOpen } from "./board-preferences";
 import { useRepositoryBinding } from "./design-provider";
 import { BOTTOM_PANEL_ATTRIBUTE } from "./find-bottom-panel-tab";
-import { useFindings } from "./findings-provider";
 import { HistoryPanel } from "./history-panel";
 import { IssuesPanel } from "./issues-panel";
+import { useIssues } from "./issues-provider";
 import { useFileLinesByIgnore } from "./use-file-lines-by-ignore";
 import { useKeptFocus } from "./use-kept-focus";
 
@@ -22,8 +22,8 @@ import type { ComponentProps, ReactNode } from "react";
 type TabChangeHandler = NonNullable<ComponentProps<typeof Tabs>["onValueChange"]>;
 
 /**
- * The strip under the board, with more than one thing in it: the findings, and the history of the design.
- * A bottom panel is a claim about the whole design, as the findings are.
+ * The strip under the board, with more than one thing in it: the issues, and the history of the design.
+ * A bottom panel is a claim about the whole design, as the issues are.
  */
 
 type TabId = "issues" | "history";
@@ -110,8 +110,8 @@ interface TabDefinition {
 export function BottomPanel() {
   // Here and not in the inspector, which mounts again with each selection.
   useKeptFocus();
-  const findings = useFindings();
-  const issueCount = findings.length + useFileLinesByIgnore().slips.length;
+  const issues = useIssues();
+  const issueCount = issues.length + useFileLinesByIgnore().slips.length;
   const { activeId, select, isCollapsed, toggleCollapsed, setPanelHeight } = usePanelShell();
   const panelRef = useRef<HTMLElement>(null);
 
@@ -210,7 +210,7 @@ export function BottomPanel() {
         refuses to be smaller than what is in it.
 
         Issues is capped at one height and scrolls its list past it. The panel
-        overlays the foot of the board, so a height that grew with every finding
+        overlays the foot of the board, so a height that grew with every issue
         covered more of the board each time a rule fired.
       */}
         {!isCollapsed && active && (

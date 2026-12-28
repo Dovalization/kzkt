@@ -19,30 +19,30 @@ import { BADGE_LEVEL_COLOUR, type Tone } from "@/shared/lib/colours";
 import { capitaliseLabel, formatUtilisation } from "@/shared/lib/format";
 
 import { findFocusForSelection } from "./find-selection-actions";
-import { useFindings, useIgnoredIssues } from "./findings-provider";
 import { FixAction, getFixLabel } from "./fix-action";
 import { MarkTooltip } from "./hover-panel";
 import { toNodeCauseWords } from "./inspector/cause-line";
 import { describeErrorsOverlap, ErrorsRows } from "./inspector/reading-sources";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
-import { useShowFinding } from "./issues-panel";
+import { useShowIssue } from "./issues-panel";
+import { useIgnoredIssues, useIssues } from "./issues-provider";
 import { components, rules } from "./registry";
 import { useSolution, useSolveInput } from "./solution-provider";
 import { StatusIcon } from "./status-icon";
 import { SubjectLink } from "./subject-link";
 
 import type { ErrorSources } from "kzkt/simulation/figure-sources";
-import type { Finding, NodeState } from "kzkt/simulation/output";
+import type { Issue, NodeState } from "kzkt/simulation/output";
 
 interface BadgeContext {
   state: NodeState;
-  /** The finding that the status mark stands for too. */
-  explanation: Finding | undefined;
-  /** The finding with a badge of its own, where the panel is kept and so can be pressed. */
-  pressable: Finding | undefined;
+  /** The issue that the status mark stands for too. */
+  explanation: Issue | undefined;
+  /** The issue with a badge of its own, where the panel is kept and so can be pressed. */
+  pressable: Issue | undefined;
   cause: NodeCause | undefined;
   /** The issues at the cause, where this node fails only because of them. */
-  causeIssues: readonly Finding[];
+  causeIssues: readonly Issue[];
   errorSources: ErrorSources;
   shedAbove: number;
   /** A component that states neither a rate nor a pool has no utilisation to show. */
@@ -56,7 +56,7 @@ interface BadgeSectionProps {
 }
 
 interface CauseIssuesProps {
-  issues: readonly Finding[];
+  issues: readonly Issue[];
 }
 
 interface BoardErrorsRowsProps {
@@ -97,16 +97,16 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
   const hovered = kept?.mark ?? resting;
   const solution = useSolution();
   const { design, workload } = useSolveInput();
-  const findings = useFindings();
+  const issues = useIssues();
   const ignored = useIgnoredIssues();
 
   if (hovered?.kind !== "badgeGroup") return null;
 
   const state = solution.nodes[hovered.nodeId];
-  // The same list the discs were drawn from, finding and all — the row is packed,
+  // The same list the discs were drawn from, issue and all — the row is packed,
   // so an index means nothing unless both sides agree about what leads it.
-  const finding = buildNodeMarks(findings, solution).get(hovered.nodeId);
-  const groups = buildStatusBadgeGroups(state, finding);
+  const issue = buildNodeMarks(issues, solution).get(hovered.nodeId);
+  const groups = buildStatusBadgeGroups(state, issue);
   // A kept panel is held by the badge it names, and a resting one by its slot in the row.
   const group = kept
     ? groups.find((each) => each.badges.some((badge) => badge.label === kept.badge))
@@ -129,8 +129,8 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
   const errorSources = findErrorSources(hovered.nodeId, { design, workload }, solution);
   const context: BadgeContext = {
     state,
-    explanation: findStatusExplanation(findings, hovered.nodeId, state.status),
-    pressable: kept ? finding : undefined,
+    explanation: findStatusExplanation(issues, hovered.nodeId, state.status),
+    pressable: kept ? issue : undefined,
     cause: findNodeCause({
       state,
       edges: design.edges,
@@ -138,7 +138,7 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
       mainErrorSource: errorSources.main,
     }),
     // A switched-off cause too: the status word stays, and this says why.
-    causeIssues: [...findings, ...ignored.findings].filter((each) =>
+    causeIssues: [...issues, ...ignored.issues].filter((each) =>
       each.alsoFailing?.includes(hovered.nodeId),
     ),
     errorSources,
@@ -204,11 +204,11 @@ function BadgeSection({ badge, tone, context }: BadgeSectionProps) {
   const figure = findBadgeFigure(badge, context);
   const body = describeBadge(badge, context);
   const footer = badge.label === "errors" ? describeErrorsOverlap(context) : undefined;
-  const isFindingBadge = badge.severity !== undefined;
+  const isIssueBadge = badge.severity !== undefined;
   const { pressable } = context;
   const rule = pressable && rules.find((each) => each.id === pressable.ruleId);
   const isFixOffered = pressable !== undefined && getFixLabel(rule, pressable) !== undefined;
-  const hasFix = isFindingBadge && isFixOffered;
+  const hasFix = isIssueBadge && isFixOffered;
 
   return (
     <div className="flex flex-col">
@@ -220,11 +220,7 @@ function BadgeSection({ badge, tone, context }: BadgeSectionProps) {
         {body}
         {pressable && hasFix && (
           <div className="flex justify-end">
-            <FixAction
-              finding={pressable}
-              rule={rule}
-              findFocusAfterApply={findFocusForSelection}
-            />
+            <FixAction issue={pressable} rule={rule} findFocusAfterApply={findFocusForSelection} />
           </div>
         )}
       </PanelCardBody>
@@ -285,7 +281,7 @@ const describeBadge = (badge: StatusBadge, context: BadgeContext): ReactNode => 
 /** Each issue at the cause, as a press that selects where it is. */
 function CauseIssues({ issues }: CauseIssuesProps) {
   const interaction = useInteractionStore();
-  const show = useShowFinding();
+  const show = useShowIssue();
   const { ruleIds: ignoredRuleIds } = useIgnoredIssues();
 
   return issues.map((issue) => {

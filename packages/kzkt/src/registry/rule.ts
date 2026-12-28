@@ -326,11 +326,11 @@ export const Matcher: z.ZodType<Matcher> = z.lazy(() =>
 );
 
 /**
- * Ordered, and the order is load-bearing: findings are ranked by it before
+ * Ordered, and the order is load-bearing: issues are ranked by it before
  * anything is shown, because a surface that is collapsed by default has to
  * decide what the one visible line says.
  *
- * Named rather than inlined on `Rule` so `Finding` and the ranking comparator
+ * Named rather than inlined on `Rule` so `Issue` and the ranking comparator
  * can both refer to it. Three levels against the board's six-level status ramp
  * is deliberate — severity is how much this matters, not how loaded a node is.
  */
@@ -391,13 +391,13 @@ export const AskFix = z.object({
 });
 export type AskFix = z.infer<typeof AskFix>;
 
-/** How the board helps with a finding: it can change the design, or it can ask the user. */
+/** How the board helps with an issue: it can change the design, or it can ask the user. */
 export const Fix = z.discriminatedUnion("kind", [ChangeFix, AskFix]);
 export type Fix = z.infer<typeof Fix>;
 
 export const Rule = SchemaFileBase.extend({
   schema: z.literal("kzkt/rule@1"),
-  /** `solve.` marks a finding of the solver, so a rule that wore it would be listed as one. */
+  /** `solve.` marks an issue of the solver, so a rule that wore it would be listed as one. */
   id: z.string().refine((id) => !id.startsWith("solve."), {
     message: "a rule id may not start with `solve.`, which marks the solver's own issues",
   }),
@@ -410,7 +410,7 @@ export const Rule = SchemaFileBase.extend({
   title: z.string(),
   /** The one line about this design. */
   message: z.string(),
-  /** What the finding means for the system, in one or two sentences. It does not repeat `message`. */
+  /** What the issue means for the system, in one or two sentences. It does not repeat `message`. */
   meaning: z.string(),
   /** What a person can do about it, in one to three sentences, with what each way costs. */
   howToFix: z.string(),

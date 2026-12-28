@@ -49,7 +49,7 @@
  * component pulled in, and a variant that means what it says is cheaper to keep
  * true than thirty-one edits are to keep undone.
  *
- * `findings-summary.tsx` records the cost of the old behaviour without knowing
+ * `issues-summary.tsx` records the cost of the old behaviour without knowing
  * it: four `!important`s added to win a measured cascade fight against
  * `dark:hover:bg-muted/50`. That measurement only held while the developer's OS
  * was dark; under a light one the competing class did not exist.
@@ -88,7 +88,7 @@
   /*
    * Raised from #627089, which failed WCAG on every surface in the app --
    * 3.72:1 on a card, against a 4.5:1 bar, across 159 sites. It was not only
-   * labels: a finding's message and explanation, a component's summary and
+   * labels: an issue's message and explanation, a component's summary and
    * caveats and every tooltip body are muted, so the tool's whole teaching
    * surface sat under the threshold.
    *
@@ -124,7 +124,7 @@
    * OKLab, which is to say indistinguishable except when adjacent, which is
    * exactly where they appeared: a saturated node outlined in one while its
    * badges drew the other, an edge ramping toward one while its dash track went
-   * the other, the findings strip and the tooltip for the SAME finding
+   * the other, the issues strip and the tooltip for the SAME issue
    * disagreeing. `shared/lib/colours.ts` removed this collision for badges and
    * could not reach the rest.
    *
@@ -138,10 +138,10 @@
   /*
    * The severity the chrome was missing. `--destructive` already carried
    * `error`; `warn` had been raw Tailwind amber with a dead `dark:` variant
-   * since the findings strip landed, which made it the only status colour in
+   * since the issues strip landed, which made it the only status colour in
    * the app not coming from a token.
    *
-   * A warning in the sidebar, a warn finding and a degraded track are one
+   * A warning in the sidebar, a warn issue and a degraded track are one
    * colour rather than approximations of one. The header above defers status
    * colours until "there is a solver to drive them" — there is now.
    */
@@ -411,7 +411,7 @@
  * `Button`, `Input`, `Checkbox` and `Select` each carry this recipe inside
  * their own `cva`, which is upstream shadcn's shape and stays that way. What
  * this is for is everything the frame draws that is pressable and is NOT one of
- * those — a finding row, a menu item, a timeline bar, a disclosure — which had
+ * those — an issue row, a menu item, a timeline bar, a disclosure — which had
  * hand-copied the three classes fourteen times.
  *
  * `border-ring` is in it even though half the callers have no border: setting a

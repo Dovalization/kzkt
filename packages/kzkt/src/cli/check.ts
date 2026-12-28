@@ -4,7 +4,7 @@ import { parseDesignText } from "kzkt/design/format/text";
 import { findIntegrityProblems } from "kzkt/design/integrity";
 import { REGISTRY_VERSION } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
-import { collectSplitFindings, type SplitFindings } from "kzkt/simulation/rules/findings-pipeline";
+import { collectSplitIssues, type SplitIssues } from "kzkt/simulation/rules/issues-pipeline";
 import { solveWithRetryStorm } from "kzkt/simulation/solver";
 
 import { getNodeDisplayName } from "../design/display-name";
@@ -15,7 +15,7 @@ import type { DiscoveredDesign } from "kzkt/design/format/discover";
 import type { FileSlip } from "kzkt/design/format/slips";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Rule } from "kzkt/registry/rule";
-import type { Finding, SolveResult } from "kzkt/simulation/output";
+import type { Issue, SolveResult } from "kzkt/simulation/output";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /**
@@ -41,9 +41,9 @@ export interface DesignSource {
 export interface CheckedProfile {
   /** The profile's id, or `undefined` for the workload as declared. */
   profile: string | undefined;
-  findings: readonly Finding[];
+  issues: readonly Issue[];
   /** What the design's `ignore` list switches off. Reported, and never blocking. */
-  ignored: readonly Finding[];
+  ignored: readonly Issue[];
 }
 
 export type CheckResult =
@@ -177,12 +177,12 @@ const solveAt = (
 ): SolveResult =>
   solveWithRetryStorm({ design, workload, registryVersion: REGISTRY_VERSION }, { components });
 
-const getFindings = (
+const getIssues = (
   design: Design,
   workload: WorkloadInput,
   { components, rules, ignoredRules = new Set() }: CheckOptions,
-): SplitFindings =>
-  collectSplitFindings(
+): SplitIssues =>
+  collectSplitIssues(
     rules,
     buildRuleContext(design, solveAt(design, workload, components), components, workload),
     resolveDesignIgnores(design.ignore).entries,
@@ -215,13 +215,13 @@ export function checkDesign(source: DesignSource, options: CheckOptions): CheckR
     const named = options.gateProfiles ?? [];
     const profiles =
       named.length === 0
-        ? [{ profile: undefined, ...getFindings(read.design, read.workload, options) }]
+        ? [{ profile: undefined, ...getIssues(read.design, read.workload, options) }]
         : named.map((profileId): CheckedProfile => {
             const scoped = withProfile(read.workload, profileId);
             if (scoped === undefined) {
               throw new ConfiguredProfileMissing(profileId, design.designPath);
             }
-            return { profile: profileId, ...getFindings(read.design, scoped, options) };
+            return { profile: profileId, ...getIssues(read.design, scoped, options) };
           });
 
     return {

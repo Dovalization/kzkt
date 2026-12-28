@@ -113,7 +113,7 @@ export interface SolveResult {
     /** The latency and the errors above are past the break. The traffic is the input and stays exact. Absent means exact. */
     isPastBreak?: true;
   };
-  findings: Finding[];
+  issues: Issue[];
   /** What the retries of the design can do to it. Only `solveWithRetryStorm` sets it. */
   retryStorm?: RetryStorm;
 }
@@ -404,7 +404,7 @@ export interface EdgeState {
   isRatePastBreak?: true;
 }
 
-export interface FindingSubject {
+export interface IssueSubject {
   kind: "node" | "edge";
   id: string;
 }
@@ -412,15 +412,15 @@ export interface FindingSubject {
 /**
  * Three levels of detail, and the surface picks how far to go.
  *
- * `title` names the finding in three or four words — what a collapsed row shows
+ * `title` names the issue in three or four words — what a collapsed row shows
  * and what someone scanning reads. `message` is the specific claim about this
  * design. `meaning` and `howToFix` teach, under the headings "What it means" and
  * "How to fix it", and show when the user asks why.
  */
-export interface Finding {
+export interface Issue {
   ruleId: string;
   severity: Severity;
-  subjects: FindingSubject[];
+  subjects: IssueSubject[];
   title: string;
   message: string;
   meaning: string;

@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Edge } from "kzkt/design/design";
 import type { LoadStatus, NodeStatus } from "kzkt/primitives";
-import type { EdgeState, Finding, NodeState } from "kzkt/simulation/output";
+import type { EdgeState, Issue, NodeState } from "kzkt/simulation/output";
 
 const components = buildComponentRegistry();
 
@@ -47,8 +47,8 @@ const DESIGN_EDGES = [
 const findWith = (
   nodes: Record<string, NodeState>,
   edges: Record<string, EdgeState> = {},
-  findings: Finding[] = [],
-) => findPastBreak({ nodes, edges, designEdges: DESIGN_EDGES, entryNodeIds: ["client"], findings });
+  issues: Issue[] = [],
+) => findPastBreak({ nodes, edges, designEdges: DESIGN_EDGES, entryNodeIds: ["client"], issues });
 
 const HEALTHY_NODES = {
   client: nodeOf("healthy"),
@@ -112,7 +112,7 @@ describe("which figures are past the break", () => {
 
   it("marks every figure where the solve found no final value", () => {
     const pastBreak = findWith(HEALTHY_NODES, { "api-store": edgeStateOf() }, [
-      { ruleId: "solve.oscillates" } as Finding,
+      { ruleId: "solve.oscillates" } as Issue,
     ]);
 
     expect(pastBreak.nodeIds.size).toBe(5);

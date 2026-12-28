@@ -16,7 +16,7 @@ howToFix: >-
   latency.
 
 # Deliberately `lte: 0` and not a margin. A budget one millisecond clear of the
-# wire is a terrible configuration and a DIFFERENT finding: it can still
+# wire is a terrible configuration and a DIFFERENT issue: it can still
 # succeed, so it belongs to whatever eventually reasons about tight budgets
 # rather than to a rule whose whole claim is that nothing gets through.
 match:

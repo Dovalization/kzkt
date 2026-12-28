@@ -5,6 +5,9 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ## Unreleased
 
+- **The code says "issue", as the screen does.** For a program that imports the package: `Finding` is
+  `Issue`, `FindingSubject` is `IssueSubject`, `collectFindings` is `collectIssues` and
+  `SolveResult.findings` is `SolveResult.issues`. The command prints what it printed.
 - **Messages say "call" where they said "edge".** The messages and the two texts of the rules about a
   call, and `kzkt explain`, use one word for it. No rule fires differently, and the rule ids stay.
 - **A design can switch rules off.** The key `ignore` of a design file names rules, for the whole
@@ -198,9 +201,9 @@ rule fires on says so here, because a build can go red with no change to the des
 - **The rule `service.blocked-not-busy` is now `service.thread-pool-full`.** Its title is now
   "Thread pool full". An `ignore` list that names the old id keeps its effect, and the command
   says the new id. So does one that names `solve.retry-storm`, the id of `retry.storm` before 0.3.0.
-- **A finding has two texts in place of one.** `meaning` and `howToFix` replace `explain`, on a rule
-  and on a finding, and `kzkt explain` prints them under "What it means" and "How to fix it". The
-  texts of all rules and of the solver's findings are new and shorter. A program that reads
+- **An issue has two texts in place of one.** `meaning` and `howToFix` replace `explain`, on a rule
+  and on an issue, and `kzkt explain` prints them under "What it means" and "How to fix it". The
+  texts of all rules and of the solver's issues are new and shorter. A program that reads
   `explain` must read the two fields.
 - **Eleven messages are clearer**, and `ownership.crosses-into-datastore` has a new title. No rule
   fires on something different.

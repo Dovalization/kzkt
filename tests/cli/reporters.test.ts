@@ -8,13 +8,13 @@ import { describe, expect, it } from "vitest";
 
 import type { DesignSource } from "kzkt/cli/check";
 import type { Report } from "kzkt/cli/reporters";
-import type { Finding } from "kzkt/simulation/output";
+import type { Issue } from "kzkt/simulation/output";
 
 /**
  * What the three reporters put on the wire.
  *
  * The one that carries the most weight is the anchor: an annotation has to land
- * on the block the finding is ABOUT, and a finding with no subject has to land
+ * on the block the issue is ABOUT, and an issue with no subject has to land
  * on the file rather than borrowing a line. Inventing a location for a claim
  * that has none is how line numbers stop being trusted, and once a user has
  * followed one to the wrong field they stop following any of them.
@@ -95,12 +95,12 @@ describe("the report for a person", () => {
 });
 
 describe("where an annotation points", () => {
-  it("lands on the block of the edge each finding is about", () => {
+  it("lands on the block of the edge each issue is about", () => {
     const report = reportFor("checkout.fan-out");
     const lines = readFileSync(join(GOLDEN, "checkout.fan-out.design.yaml"), "utf8").split("\n");
 
     // Selected by rule rather than taken from `annotations[0]`, which fixed an
-    // ORDER as well as a target: findings rank by severity then subject count,
+    // ORDER as well as a target: issues rank by severity then subject count,
     // and subjects come out in the document's own edge order, which the writer
     // sorts by key. A second retrying edge sorting ahead of `orders-records`
     // took the first slot and this read as a position-map bug.
@@ -112,8 +112,8 @@ describe("where an annotation points", () => {
     ]);
   });
 
-  it("gives a finding with no subject the file and no line", () => {
-    const wholeDesign: Finding = {
+  it("gives an issue with no subject the file and no line", () => {
+    const wholeDesign: Issue = {
       ruleId: "solve.did-not-settle",
       severity: "error",
       subjects: [],
@@ -129,7 +129,7 @@ describe("where an annotation points", () => {
   });
 
   it("emits one annotation per subject, the way the Issues panel files them", () => {
-    const twoSubjects: Finding = {
+    const twoSubjects: Issue = {
       ruleId: "spof.single-instance",
       severity: "warn",
       subjects: [

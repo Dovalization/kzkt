@@ -283,7 +283,7 @@ describe("the ingest scenario's starter", () => {
     /*
      * The answer, and the two it beats. `events` at x2 takes the doubling with
      * the store at 48% for $1,920 — inside the $2,000 ceiling, and the
-     * single-instance finding clears with it. At x3 the latency is identical
+     * single-instance issue clears with it. At x3 the latency is identical
      * and the bill is $2,170 before the fleet has grown at all, which is what
      * makes "enough" different from "more".
      *

@@ -1,4 +1,4 @@
-import { FixUnreachable, resolveFixForFinding } from "kzkt/design/fix";
+import { FixUnreachable, resolveFixForIssue } from "kzkt/design/fix";
 import { findBlastRadius } from "kzkt/simulation/blast-radius";
 import { findRefusingWithoutCaches } from "kzkt/simulation/rules/empty-caches";
 import { solveWithRetryStorm } from "kzkt/simulation/solver";
@@ -10,7 +10,7 @@ import type { FixUnreachableReason } from "kzkt/design/fix";
 import type { RemainingFailure } from "kzkt/design/fix-proof";
 import type { Command } from "kzkt/design/history";
 import type { ChangeRule } from "kzkt/registry/rule";
-import type { FindingSubject, SolveInput, SolveResult } from "kzkt/simulation/output";
+import type { IssueSubject, SolveInput, SolveResult } from "kzkt/simulation/output";
 import type { SolveComparison } from "kzkt/simulation/solve-diff";
 import type { SolveStart } from "kzkt/simulation/solver/graph";
 
@@ -21,7 +21,7 @@ import type { SolveStart } from "kzkt/simulation/solver/graph";
 export interface FixAsk {
   kind: "fix";
   rule: ChangeRule;
-  subjects: FindingSubject[];
+  subjects: IssueSubject[];
   input: SolveInput;
   solution: SolveResult;
 }
@@ -31,7 +31,7 @@ export type FixResolution =
   | {
       kind: "unreachable";
       reason: FixUnreachableReason;
-      subject: FindingSubject;
+      subject: IssueSubject;
       remaining?: RemainingFailure;
     };
 
@@ -69,7 +69,7 @@ export type SolveReply = SolveAnswer & { id: number };
 /** Any other throw is a rule authoring bug, and it still fails loudly. */
 export const resolveFixAsk = (ask: FixAsk): FixResolution => {
   try {
-    const { command, after } = resolveFixForFinding(
+    const { command, after } = resolveFixForIssue(
       ask.rule,
       { subjects: ask.subjects },
       ask.input.design,

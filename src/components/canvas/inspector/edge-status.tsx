@@ -4,7 +4,7 @@ import { toRequestClassKinds } from "kzkt/simulation/workload";
 
 import { LoadBar } from "@/components/ui/load-bar";
 
-import { useFindings, useFindingsWithheld } from "../findings-provider";
+import { useIssues, useIssuesWithheld } from "../issues-provider";
 import { useSolveInput } from "../solution-provider";
 import { SilentCallers } from "./cause-line";
 import { CellIcon } from "./health-card";
@@ -14,7 +14,7 @@ import { StatusLine, StatusSection } from "./status-section";
 import type { EdgeReadings } from "./edge-readings";
 import type { NameAs, StatusFigure, StatusForm, StatusSize } from "./status-section";
 import type { Edge } from "kzkt/design/design";
-import type { EdgeState, Finding } from "kzkt/simulation/output";
+import type { EdgeState, Issue } from "kzkt/simulation/output";
 import type { RequestClassKind } from "kzkt/simulation/workload";
 
 interface EdgeStatusSectionProps {
@@ -34,8 +34,8 @@ interface CarriedRates {
 
 const FIGURE_LABELS: readonly string[] = ["Wait", "Wait p50", "Wait p99", "Errors"];
 
-const isOnThisEdge = (edgeId: string) => (finding: Finding) =>
-  finding.subjects.some((subject) => subject.kind === "edge" && subject.id === edgeId);
+const isOnThisEdge = (edgeId: string) => (issue: Issue) =>
+  issue.subjects.some((subject) => subject.kind === "edge" && subject.id === edgeId);
 
 /** What the edge carries of each kind. With one request class there is no split to read. */
 const splitCarried = (
@@ -72,8 +72,8 @@ export function EdgeStatusSection({
   nameAs,
 }: EdgeStatusSectionProps) {
   const { workload } = useSolveInput();
-  const findings = useFindings().filter(isOnThisEdge(edge.id));
-  const isWithheld = useFindingsWithheld();
+  const issues = useIssues().filter(isOnThisEdge(edge.id));
+  const isWithheld = useIssuesWithheld();
 
   const now = readings.statusCell;
   const kinds = toRequestClassKinds(workload);
@@ -98,19 +98,19 @@ export function EdgeStatusSection({
     tone: reading.tone,
   }));
 
-  const issues = findings.length > 0 ? <Issues findings={findings} /> : "no issues";
+  const issueList = issues.length > 0 ? <Issues issues={issues} /> : "no issues";
   // In a scenario the issues are the exercise, so the section claims none.
   // Where the second line names a cause or the silent caller, the panel gives the issues after it.
-  const hasIssuesBelow = !isWithheld && findings.length > 0 && (isSilent || now.cause != null);
+  const hasIssuesBelow = !isWithheld && issues.length > 0 && (isSilent || now.cause != null);
   const wayOut = isSilent ? (
     <SilentCallers callerIds={[edge.from.nodeId]} />
   ) : (
-    (now.cause ?? (isWithheld ? null : issues))
+    (now.cause ?? (isWithheld ? null : issueList))
   );
 
   const icon = <CellIcon cell={now} className="shrink-0" />;
   const word = (
-    <StatusWord now={now} bar={bar} after={hasIssuesBelow && <IssuesLine findings={findings} />} />
+    <StatusWord now={now} bar={bar} after={hasIssuesBelow && <IssuesLine issues={issues} />} />
   );
   if (form === "line") return <StatusLine icon={icon} word={word} bar={bar} />;
 

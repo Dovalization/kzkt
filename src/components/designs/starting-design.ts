@@ -31,7 +31,7 @@ const buildNameFromTitle = (
 
 /**
  * What `/designs/new?starter=` makes: a design named after the starter, numbered on a clash, with no
- * description. It has no `scenarioId`, so its findings show.
+ * description. It has no `scenarioId`, so its issues show.
  */
 export const startingDesign = ({ starter, isTaken }: StartingDesignInput): StartingDesign => {
   const { name, title } = buildNameFromTitle(starter.title, isTaken);

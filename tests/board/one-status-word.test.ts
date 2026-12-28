@@ -60,7 +60,7 @@ describe.each(DESIGNS)("one word for a node's status, in %s", (path) => {
     (factor) => {
       const solution = rungs.find((rung) => rung.trafficFactor === factor)?.solution;
       if (solution === undefined) throw new Error(`no solve at ${factor}×`);
-      const unsettledNodes = findUnsettledNodes(design.edges, solution.findings);
+      const unsettledNodes = findUnsettledNodes(design.edges, solution.issues);
       const commandLine = buildNodeRows({ path, design, workload, solution }, COMPONENT_REGISTRY);
 
       for (const node of design.nodes) {

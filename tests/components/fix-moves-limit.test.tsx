@@ -6,13 +6,13 @@ import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
-import { useFindings } from "@/components/canvas/findings-provider";
 import { FixPreview } from "@/components/canvas/fix-preview";
+import { useIssues } from "@/components/canvas/issues-provider";
 
 import type { Design } from "kzkt/design/design";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
-/** A fix that clears its finding and fills the next node says so, and does not call it fixed. */
+/** A fix that clears its issue and fills the next node says so, and does not call it fixed. */
 
 const RULE_ID = "scale.fixed-fleet-saturated";
 
@@ -43,14 +43,12 @@ const inARow = (storeReplicas: number): Design => ({
 });
 
 function WaitFix() {
-  const finding = useFindings().find((each) => each.ruleId === RULE_ID);
+  const issue = useIssues().find((each) => each.ruleId === RULE_ID);
   const rule = buildRuleRegistry()
     .filter(hasChangeFix)
     .find((each) => each.id === RULE_ID);
-  if (!finding || !rule) return null;
-  return (
-    <FixPreview finding={finding} rule={rule} trigger={<button type="button">Preview</button>} />
-  );
+  if (!issue || !rule) return null;
+  return <FixPreview issue={issue} rule={rule} trigger={<button type="button">Preview</button>} />;
 }
 
 const previewOn = async (

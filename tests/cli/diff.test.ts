@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
  * two comparisons rather than deriving one from the other. `layout` and
  * `routes` sit outside the canonical form, `label` sits inside it and outside
  * the solver, and everything else moves both — so a report built on either
- * answer alone gets one of the three wrong. Phase 40 finding 4.
+ * answer alone gets one of the three wrong. Phase 40 issue 4.
  *
  * `process.chdir` for the same reason `main.test.ts` does it: this is invoked
  * from a working directory in every CI step that will ever run it.
@@ -161,7 +161,7 @@ describe("kzkt diff", () => {
   /*
    * The middle state, and the one that did not exist before Phase 44 named a
    * node and Phase 45 named an edge. Reporting `p99 +0.00ms` on a rename is
-   * noise dressed as a finding.
+   * noise dressed as an issue.
    */
   it("says a rename changed the design and moved nothing", () => {
     plant("base");

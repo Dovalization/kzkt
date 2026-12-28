@@ -5,7 +5,7 @@ import { FormatError } from "kzkt/design/format/errors";
 import { parseDesignText, toDesignText, tryParseDesignText } from "kzkt/design/format/text";
 import { COMPONENT_REGISTRY, REGISTRY_VERSION, RULES, RULES_VERSION } from "kzkt/registry/loader";
 import { RENAMED_RULE_IDS, RETIRED_RULE_IDS } from "kzkt/registry/renamed-rule-ids";
-import { SOLVE_FINDING_CATALOGUE } from "kzkt/simulation/solver";
+import { SOLVE_ISSUE_CATALOGUE } from "kzkt/simulation/solver";
 import {
   existsSync,
   readdirSync,
@@ -57,7 +57,7 @@ import type { Severity } from "kzkt/registry/rule";
 
 /** Nothing at or above the threshold. */
 const OK = 0;
-/** The user's file is the problem: findings, a parse failure, a broken design. */
+/** The user's file is the problem: issues, a parse failure, a broken design. */
 const FOUND = 1;
 /** The tool could not do its job: bad flags, unreadable path, a newer format. */
 const TOOL_ERROR = 2;
@@ -397,7 +397,7 @@ const runDiff = (root: string, args: Args, write: (text: string) => void, paint:
  * The figures of each design, at the workload it declares.
  *
  * **It returns OK for every design that reads.** Like `diff`, it has no
- * verdict: a saturated node is a figure here and a finding in `check`. A file
+ * verdict: a saturated node is a figure here and an issue in `check`. A file
  * that does not read is the user's to fix, and one too new is this build's.
  */
 const runSolve = (
@@ -585,7 +585,7 @@ export function run(
         writeSafeError(`kzkt: ${formatRenameNotice(askedId, renamedTo)}\n`);
       }
       const id = renamedTo ?? askedId;
-      const text = explainText(id, RULES, [...SOLVE_FINDING_CATALOGUE, ...FILE_ISSUES], paint);
+      const text = explainText(id, RULES, [...SOLVE_ISSUE_CATALOGUE, ...FILE_ISSUES], paint);
       if (text === undefined) {
         throw new UsageError(
           `no rule or issue is called \`${String(id)}\`. \`kzkt explain\` lists them.`,

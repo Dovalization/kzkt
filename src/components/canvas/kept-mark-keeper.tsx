@@ -3,19 +3,19 @@
 import { useEffect } from "react";
 
 import { getEdge } from "kzkt/design/lookup";
-import { buildWorstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
+import { buildWorstIssueBySubject } from "kzkt/simulation/rules/issues-pipeline";
 
 import { buildStatusBadgeGroups } from "@/board/node-badges";
 import { buildNodeMarks } from "@/board/status-explanations";
 
 import { hasEdgePanel } from "./edge-panel-overlay";
-import { useFindings } from "./findings-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
+import { useIssues } from "./issues-provider";
 import { useSolution, useSolveInput } from "./solution-provider";
 
 import type { KeptMark } from "@/board/hovered";
 import type { Design } from "kzkt/design/design";
-import type { Finding, SolveResult } from "kzkt/simulation/output";
+import type { Issue, SolveResult } from "kzkt/simulation/output";
 
 type EdgeMark = Exclude<KeptMark["mark"], { kind: "badgeGroup" }>;
 
@@ -24,15 +24,15 @@ const isEdgeMarkThere = (
   mark: EdgeMark,
   design: Design,
   solution: SolveResult,
-  findings: readonly Finding[],
+  issues: readonly Issue[],
 ): boolean => {
   const edge = getEdge(design, mark.edgeId);
   if (!edge) return false;
   const badge = mark.kind === "edgeBadge" ? mark.badge : undefined;
   if (!hasEdgePanel(solution.edges[mark.edgeId]?.attemptedRps ?? 0, badge)) return false;
 
-  if (badge === "finding") {
-    return buildWorstFindingBySubject(findings, "edge").has(mark.edgeId);
+  if (badge === "issue") {
+    return buildWorstIssueBySubject(issues, "edge").has(mark.edgeId);
   }
   const isModeMark = badge === "async" || badge === "awaited";
   if (!isModeMark) return true;
@@ -50,7 +50,7 @@ export function KeptMarkKeeper() {
   const interaction = useInteractionStore();
   const solution = useSolution();
   const { design } = useSolveInput();
-  const findings = useFindings();
+  const issues = useIssues();
 
   useEffect(() => {
     if (!kept) return;
@@ -59,15 +59,15 @@ export function KeptMarkKeeper() {
       mark.kind === "badgeGroup"
         ? buildStatusBadgeGroups(
             solution.nodes[mark.nodeId],
-            buildNodeMarks(findings, solution).get(mark.nodeId),
+            buildNodeMarks(issues, solution).get(mark.nodeId),
           )
         : [];
     const isThere =
       mark.kind === "badgeGroup"
         ? groups.some((group) => group.badges.some((each) => each.label === badge))
-        : isEdgeMarkThere(mark, design, solution, findings);
+        : isEdgeMarkThere(mark, design, solution, issues);
     if (!isThere) interaction.getState().setKept(undefined);
-  }, [kept, interaction, solution, design, findings]);
+  }, [kept, interaction, solution, design, issues]);
 
   return null;
 }

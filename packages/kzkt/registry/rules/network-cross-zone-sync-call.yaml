@@ -23,7 +23,7 @@ match:
       crossesGroup: trust-zone
       hasNetworkTime: false
 
-# The missing thing is a figure that only the user knows. Making the call async would clear the finding
+# The missing thing is a figure that only the user knows. Making the call async would clear the issue
 # too, and it would change the system to answer a question about a number.
 fix:
   kind: ask

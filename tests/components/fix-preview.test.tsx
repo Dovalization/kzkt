@@ -15,15 +15,15 @@ import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useDesign } from "@/components/canvas/design-provider";
-import { useFindings } from "@/components/canvas/findings-provider";
 import { listSubjectChanges } from "@/components/canvas/fix-changes";
 import { findFixMessage, type FixEffects, readApplyTone } from "@/components/canvas/fix-message";
 import { FixPreview } from "@/components/canvas/fix-preview";
 import { useInteraction, useInteractionStore } from "@/components/canvas/interaction-provider";
+import { useIssues } from "@/components/canvas/issues-provider";
 import { useSolveInput } from "@/components/canvas/solution-provider";
 
 import type { Design } from "kzkt/design/design";
-import type { Finding, SolveResult } from "kzkt/simulation/output";
+import type { Issue, SolveResult } from "kzkt/simulation/output";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /** What the preview of a fix says: what changes and where, what the design does, and what is wrong. */
@@ -45,7 +45,7 @@ function FixOf({ ruleId, trafficFactor }: FixOfProps) {
     interaction.getState().setTrafficFactor(trafficFactor);
   }, [interaction, trafficFactor]);
   const isSolved = useSolveInput().trafficFactor === trafficFactor;
-  const finding = useFindings().find((each) => each.ruleId === ruleId);
+  const issue = useIssues().find((each) => each.ruleId === ruleId);
   const rule = rules.find((each) => each.id === ruleId);
   const design = useDesign((state) => JSON.stringify(state.design));
   const selection = useInteraction((state) => state.selection);
@@ -54,7 +54,7 @@ function FixOf({ ruleId, trafficFactor }: FixOfProps) {
     <>
       <output aria-label="design">{design}</output>
       <output aria-label="selected">{[...selection.nodes, ...selection.edges].join(" ")}</output>
-      {isSolved && finding && rule && <FixPreview finding={finding} rule={rule} />}
+      {isSolved && issue && rule && <FixPreview issue={issue} rule={rule} />}
     </>
   );
 }
@@ -210,7 +210,7 @@ describe("the message of a fix", () => {
     design: { title: "", nodes: [], edges: [] },
     currentSystem: system(1000),
     resultingSystem: system(1000),
-    findings: { cleared: [], appeared: [] },
+    issues: { cleared: [], appeared: [] },
     remainingIssue: undefined,
     sizedNodeIds: new Set(),
     movedLimits: [],
@@ -233,7 +233,7 @@ describe("the message of a fix", () => {
       resultingSystem: system(900),
       movedLimits: [limit],
       largeSizes: [large],
-      remainingIssue: issue as Finding,
+      remainingIssue: issue as Issue,
     };
 
     expect(kindOf(all)).toBe("servesLess");
@@ -246,8 +246,8 @@ describe("the message of a fix", () => {
   });
 
   it("is never silent about an issue that stays", () => {
-    expect(kindOf({ remainingIssue: issue as Finding })).toBe("keepsIssue");
-    expect(readApplyTone({ kind: "keepsIssue", issue: issue as Finding })).toBe("warning");
+    expect(kindOf({ remainingIssue: issue as Issue })).toBe("keepsIssue");
+    expect(readApplyTone({ kind: "keepsIssue", issue: issue as Issue })).toBe("warning");
   });
 });
 

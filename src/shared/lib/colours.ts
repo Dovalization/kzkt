@@ -176,7 +176,7 @@ export const CATEGORY_TEXT: Record<ComponentDefinition["category"], string> = {
  * opacity onto its own ramp.
  *
  * Its red is the saturated node's red, and its amber is the chrome's `--warning`,
- * the amber of a warn finding. A track is drawn only when traffic is moving on it, so
+ * the amber of a warn issue. A track is drawn only when traffic is moving on it, so
  * "nothing flowing" is already "no track".
  */
 /**
@@ -204,7 +204,7 @@ export const TRACK_COLOUR = {
 } as const satisfies Record<string, Tone>;
 
 /**
- * A finding and a fault of equal level share one colour, so they must be one
+ * An issue and a fault of equal level share one colour, so they must be one
  * red.
  */
 export const SEVERITY_COLOUR: Record<Severity, Tone> = {
@@ -219,7 +219,7 @@ export const SEVERITY_COLOUR: Record<Severity, Tone> = {
  * purpose — `down` is not the far end of "busy", it is a different kind of
  * thing, and the darkest red would read as merely worse than saturated.
  *
- * A finding and a fault CAN share a colour and a group: a rule firing at
+ * An issue and a fault CAN share a colour and a group: a rule firing at
  * `error` and a node losing requests are both "red" in the one sense the ramp
  * encodes. The glyph is what separates them, not the hue.
  */

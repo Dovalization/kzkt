@@ -19,7 +19,7 @@ interface EdgeCase {
   edgeId: string;
   trafficFactor: number;
   patch?: Partial<Edge>;
-  /** A design of a scenario withholds its findings until they are revealed. */
+  /** A design of a scenario withholds its issues until they are revealed. */
   isScenario?: boolean;
 }
 
@@ -88,7 +88,7 @@ describe("the panel of an edge's status", () => {
     expect(await openIssuesLine(now)).toBeNull();
   });
 
-  it("has no line of issues while a scenario withholds its findings", async () => {
+  it("has no line of issues while a scenario withholds its issues", async () => {
     const { now } = open({ edgeId: "orders-ledger", trafficFactor: 0, isScenario: true });
     expect(await openIssuesLine(now)).toBeNull();
   });

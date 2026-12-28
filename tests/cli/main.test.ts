@@ -1,7 +1,7 @@
 import { FILE_ISSUES } from "kzkt/cli/file-issues";
 import { run } from "kzkt/cli/main";
 import { RULES } from "kzkt/registry/loader";
-import { SOLVE_FINDING_CATALOGUE } from "kzkt/simulation/solver";
+import { SOLVE_ISSUE_CATALOGUE } from "kzkt/simulation/solver";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -87,7 +87,7 @@ describe("kzkt check", () => {
     expect(written()).toContain("Nothing to report.");
   });
 
-  it("exits 1 on a finding, naming the file and the rule", () => {
+  it("exits 1 on an issue, naming the file and the rule", () => {
     plant("checkout.fan-out", "infra/checkout/kzkt", underLoad);
 
     expect(run(["check", "--format=human"], write)).toBe(FOUND);
@@ -279,7 +279,7 @@ describe("kzkt check, configured", () => {
     plant("collab.live-room", "infra/room/kzkt");
     const printedIds = [
       ...RULES.map((rule) => rule.id),
-      ...[...SOLVE_FINDING_CATALOGUE, ...FILE_ISSUES].map((issue) => issue.ruleId),
+      ...[...SOLVE_ISSUE_CATALOGUE, ...FILE_ISSUES].map((issue) => issue.ruleId),
     ];
     const staysOn = printedIds.filter((id) => {
       errorOutput.length = 0;
@@ -411,7 +411,7 @@ describe("kzkt check, configured", () => {
     expect(writtenErrors()).toContain("black-friday");
   });
 
-  it("says which profile produced a finding when the config names one", () => {
+  it("says which profile produced an issue when the config names one", () => {
     plant("checkout.fan-out", "infra/checkout/kzkt", (text) =>
       text.replace(
         /^workload:\n/m,
@@ -709,7 +709,7 @@ describe("a run that cannot be trusted", () => {
     expect(written()).toBe("");
   });
 
-  it("gives each finding the line of its node or edge in the file", () => {
+  it("gives each issue the line of its node or edge in the file", () => {
     plant("checkout.fan-out", "kzkt");
 
     run(["check", "--format=github"], write);

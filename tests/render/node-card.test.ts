@@ -96,7 +96,7 @@ const drawCard = (
   renderCard(graphics, projector, node, {
     selected,
     isStepperShown: false,
-    finding: undefined,
+    issue: undefined,
     tier,
     footerDrop: getFooterDrop(footerOpening),
     footerOpening,

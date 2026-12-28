@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 
 import { getEdge, getNode } from "kzkt/design/lookup";
 import { findCriticalPathEdgeIds } from "kzkt/simulation/critical-path";
-import { buildWorstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
+import { buildWorstIssueBySubject } from "kzkt/simulation/rules/issues-pipeline";
 import { toSourceNodeIds } from "kzkt/simulation/workload";
 
 import { zoomCamera } from "@/board/camera";
@@ -57,8 +57,8 @@ import { ComponentPalette } from "./component-palette";
 import { recordAddition, recordInsertion } from "./component-preferences";
 import { useDesignStore } from "./design-provider";
 import { EdgeOverlayPanel } from "./edge-panel-overlay";
-import { useFindings } from "./findings-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
+import { useIssues } from "./issues-provider";
 import { LinkedSubjectOverlay } from "./linked-subject-overlay";
 import { PlacementHint } from "./placement-hint";
 import { getCoveredTopPx, readInspectorCoverPx } from "./read-board-cover";
@@ -371,24 +371,24 @@ export function Board({
   // The camera the board last framed. While the store still holds it, nobody has moved the camera.
   const framedCameraRef = useRef<Camera | null>(null);
   const solution = useSolution();
-  const findings = useFindings();
+  const issues = useIssues();
 
   /**
-   * One finding per edge, reduced here rather than in the renderer.
+   * One issue per edge, reduced here rather than in the renderer.
    *
    * This file is the seam between the stores and the board, so what crosses it
-   * is resolved. `render/` holding its own idea of which finding is worst would
+   * is resolved. `render/` holding its own idea of which issue is worst would
    * be a second ranking, and the panel's is the one that exists.
    */
-  const edgeFindings = useMemo(() => buildWorstFindingBySubject(findings, "edge"), [findings]);
+  const edgeIssues = useMemo(() => buildWorstIssueBySubject(issues, "edge"), [issues]);
 
   /**
-   * The worst finding naming each NODE, for the badge row under its card.
+   * The worst issue naming each NODE, for the badge row under its card.
    *
    * Resolved here as the edge half is: the row is packed, so its order makes a slot
    * mean a mark, and the renderer, the pointer and the tooltip read one list.
    */
-  const nodeFindings = useMemo(() => buildNodeMarks(findings, solution), [findings, solution]);
+  const nodeIssues = useMemo(() => buildNodeMarks(issues, solution), [issues, solution]);
 
   /**
    * The marks each edge draws, resolved ONCE and handed to both the renderer and
@@ -403,10 +403,10 @@ export function Board({
       new Map(
         solvedDesign.edges.map((edge) => [
           edge.id,
-          buildEdgeBadgeKinds(edge, edgeFindings.has(edge.id)),
+          buildEdgeBadgeKinds(edge, edgeIssues.has(edge.id)),
         ]),
       ),
-    [solvedDesign, edgeFindings],
+    [solvedDesign, edgeIssues],
   );
 
   /**
@@ -448,9 +448,9 @@ export function Board({
     [solution],
   );
   const solvedReplicaCountsRef = useRef(solvedReplicaCounts);
-  const edgeFindingsRef = useRef(edgeFindings);
+  const edgeIssuesRef = useRef(edgeIssues);
   const edgeBadgesRef = useRef(edgeBadges);
-  const nodeFindingsRef = useRef(nodeFindings);
+  const nodeIssuesRef = useRef(nodeIssues);
   const openFootersRef = useRef<ReadonlySet<string>>(new Set());
   const footerHoldRef = useRef<FooterHold | null>(null);
   const criticalEdgesRef = useRef(criticalEdges);
@@ -466,13 +466,13 @@ export function Board({
   }, [solution, solvedReplicaCounts]);
 
   // Its own arm, like every subscription below: one pushed value per effect, so
-  // a change to either is not a reason to re-push both. Findings are a separate
-  // mechanism from the solve rather than a field of it — `FindingsProvider`
+  // a change to either is not a reason to re-push both. Issues are a separate
+  // mechanism from the solve rather than a field of it — `IssuesProvider`
   // nests inside the solution provider precisely to say so.
   useEffect(() => {
-    edgeFindingsRef.current = edgeFindings;
-    viewRef.current?.applyViewPatch({ edgeFindings });
-  }, [edgeFindings]);
+    edgeIssuesRef.current = edgeIssues;
+    viewRef.current?.applyViewPatch({ edgeIssues });
+  }, [edgeIssues]);
 
   useEffect(() => {
     criticalEdgesRef.current = criticalEdges;
@@ -485,9 +485,9 @@ export function Board({
   }, [edgeBadges]);
 
   useEffect(() => {
-    nodeFindingsRef.current = nodeFindings;
-    viewRef.current?.applyViewPatch({ nodeFindings });
-  }, [nodeFindings]);
+    nodeIssuesRef.current = nodeIssues;
+    viewRef.current?.applyViewPatch({ nodeIssues });
+  }, [nodeIssues]);
 
   useEffect(() => {
     const hold = createFooterHold((open) => {
@@ -500,9 +500,9 @@ export function Board({
 
   useEffect(() => {
     footerHoldRef.current?.recordNodesWithBadges(
-      collectNodesWithBadges(solution?.nodes ?? {}, nodeFindings),
+      collectNodesWithBadges(solution?.nodes ?? {}, nodeIssues),
     );
-  }, [solution, nodeFindings]);
+  }, [solution, nodeIssues]);
 
   /**
    * A held component becomes a node, where it was put down.
@@ -742,10 +742,10 @@ export function Board({
         selectedEdgeIds: selection.edges,
         selectedGroupIds: selection.groups,
         groupKindsById: getGroupKindsById(openingDesign),
-        edgeFindings: edgeFindingsRef.current,
+        edgeIssues: edgeIssuesRef.current,
         edgeBadges: edgeBadgesRef.current,
         coveredBottomPx: panelHeightRef.current,
-        nodeFindings: nodeFindingsRef.current,
+        nodeIssues: nodeIssuesRef.current,
         openFooterNodeIds: openFootersRef.current,
         criticalEdges: criticalEdgesRef.current,
         hovered,
@@ -847,7 +847,7 @@ export function Board({
           edgeBadges: () => edgeBadgesRef.current,
           getEdgeAnnotationIcons: () => viewRef.current?.getEdgeAnnotationIcons() ?? new Map(),
           // The badge row's length depends on it, and the pointer counts those marks.
-          nodeFindings: () => nodeFindingsRef.current,
+          nodeIssues: () => nodeIssuesRef.current,
           // The footers the board draws open, so the bottom dot is hit where it is drawn.
           openFooterNodeIds: () => openFootersRef.current,
           onEdgeReleased: (at) => {

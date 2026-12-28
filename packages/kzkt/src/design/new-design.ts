@@ -47,7 +47,7 @@ export function buildScenarioStarterDesign(scenario: Scenario): Design {
 
 /**
  * A scenario's starter as a plain design: no `scenarioId`, so nothing grades it
- * and its findings are not withheld.
+ * and its issues are not withheld.
  */
 export function buildStarterDesign(scenario: Scenario): Design {
   const { starter } = scenario;

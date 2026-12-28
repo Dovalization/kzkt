@@ -122,7 +122,7 @@ It checks each tracked `.md` file, except the records in `docs/adr/`, `docs/road
 that ESLint cannot express.
 
 `scripts/check-code-style.legacy.json` is the legacy list. It holds what a rule found on the day
-that the rule landed. A listed finding prints as `info`, with `[legacy list]` after it. A finding
+that the rule landed. A listed report prints as `info`, with `[legacy list]` after it. An issue
 past the count of its entry fails.
 
 The legacy list only gets shorter. An entry that its rule now finds fewer times fails the check.

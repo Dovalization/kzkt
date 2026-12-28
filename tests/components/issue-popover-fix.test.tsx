@@ -6,8 +6,8 @@ import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useDesignStore } from "@/components/canvas/design-provider";
-import { useFindings } from "@/components/canvas/findings-provider";
 import { Issues } from "@/components/canvas/inspector/node-status";
+import { useIssues } from "@/components/canvas/issues-provider";
 
 import type { CanvasScene } from "@/app/scenes";
 import type { DesignStore } from "@/design/store";
@@ -42,13 +42,13 @@ const tap: { design?: DesignStore } = {};
 /** The issues of the node, as the status section of the inspector counts them. */
 function NodeIssues() {
   const design = useDesignStore();
-  const findings = useFindings();
+  const issues = useIssues();
 
   useEffect(() => {
     tap.design = design;
   }, [design]);
 
-  return <Issues findings={findings} />;
+  return <Issues issues={issues} />;
 }
 
 const replicasOfStore = () =>

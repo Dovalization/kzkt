@@ -57,8 +57,8 @@ change to the schema.
   `timeoutMs` and `retry` are `ByRequestClass`: one value, or one value for each class. A timeline
   write fans out to 150 followers, and an analytics read on the same edge fans out once.
 
-The vector costs more solver code. It gives the finding that one number cannot give: "this store
-is at 320%, and 78% of that is analytics reads." That finding shows where to repair.
+The vector costs more solver code. It gives the issue that one number cannot give: "this store
+is at 320%, and 78% of that is analytics reads." That issue shows where to repair.
 
 **`networkMs` is the one numeric field on an edge that is not `ByRequestClass`.** The delay belongs
 to the link: a read and a write on the same route take the same round trip. The size of a payload
@@ -221,7 +221,7 @@ node, so an empty design cannot carry a workload.
 
 **A scenario attempt and a design read the same `Design`.** An attempt takes its workload and its
 SLOs from the scenario, and it holds the issues until the user submits it
-(`scenario/findings-gate.ts`). A design shows its issues at once. The difference is in the
+(`scenario/issues-gate.ts`). A design shows its issues at once. The difference is in the
 session, and not in the document.
 
 Every objective of a scenario design that sends no request class out of an entry node grades as not

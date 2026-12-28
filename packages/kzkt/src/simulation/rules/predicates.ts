@@ -30,7 +30,7 @@ import type { RequestClassKind } from "kzkt/simulation/workload";
  * `undefined` never matches anything. That matters most for `utilisation`,
  * which is absent for a node the solver did not reach — and "no number" should
  * read as "this rule has nothing to say", not as zero. A rule firing on nodes
- * that were never solved would be the worst kind of true finding.
+ * that were never solved would be the worst kind of true issue.
  *
  * Note the one sharp edge, which the schema cannot prevent: a bare number and
  * `eq` are float equality. `replicas: { eq: 1 }` is exact and fine; a
@@ -244,7 +244,7 @@ const matchesEndpoint = (
 /**
  * Whether one request type that reaches this edge meets every clause about types.
  *
- * One type, and all of the clauses together, so a finding is about traffic that exists. Read over
+ * One type, and all of the clauses together, so an issue is about traffic that exists. Read over
  * every declared type, a write that the workload declared made an edge that no write reaches read
  * as a write path (A34), and a timeout on a type that never arrives silenced
  * `retry.without-timeout` for the type that does (A42). `scope-product-audit.md` has both.

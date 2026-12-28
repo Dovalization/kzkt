@@ -6,9 +6,9 @@ import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
-import { useFindings } from "@/components/canvas/findings-provider";
 import { FixPreview } from "@/components/canvas/fix-preview";
 import { useInteraction } from "@/components/canvas/interaction-provider";
+import { useIssues } from "@/components/canvas/issues-provider";
 
 import type { Design, Edge } from "kzkt/design/design";
 import type { WorkloadInput } from "kzkt/simulation/workload";
@@ -45,18 +45,14 @@ const callTo = (componentId: string, label: string, call: Partial<Edge>): Design
 });
 
 function BreakerFix() {
-  const finding = useFindings().find((each) => each.ruleId === RULE_ID);
+  const issue = useIssues().find((each) => each.ruleId === RULE_ID);
   const selection = useInteraction((state) => state.selection);
   const selected = [...selection.nodes, ...selection.edges].join(" ");
   return (
     <>
       <output aria-label="selected">{selected}</output>
-      {finding && (
-        <FixPreview
-          finding={finding}
-          rule={rule}
-          trigger={<button type="button">Preview</button>}
-        />
+      {issue && (
+        <FixPreview issue={issue} rule={rule} trigger={<button type="button">Preview</button>} />
       )}
     </>
   );

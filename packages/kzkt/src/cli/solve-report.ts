@@ -1,6 +1,6 @@
 import { APPROXIMATE_SIGN, formatPastBreakErrorRate } from "kzkt/simulation/figure-format";
 import { toPastBreakFigure } from "kzkt/simulation/past-the-break";
-import { splitFinding } from "kzkt/simulation/rules/findings-pipeline";
+import { splitIssue } from "kzkt/simulation/rules/issues-pipeline";
 import { STATUS_LABEL } from "kzkt/simulation/status-label";
 import { findUnsettledNodes } from "kzkt/simulation/unsettled-nodes";
 
@@ -20,7 +20,7 @@ import {
 import type { Design, NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { PastBreakMarks } from "kzkt/simulation/figure-format";
-import type { Finding, NodeState, SolveResult } from "kzkt/simulation/output";
+import type { Issue, NodeState, SolveResult } from "kzkt/simulation/output";
 import type { Unsettled } from "kzkt/simulation/unsettled-nodes";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
@@ -262,7 +262,7 @@ export const buildNodeRows = (
   components: ReadonlyMap<string, ComponentDefinition>,
 ): NodeRow[] => {
   const shortIds = buildShortIds(solved.design.nodes.map((node) => node.id));
-  const unsettledNodes = findUnsettledNodes(solved.design.edges, solved.solution.findings);
+  const unsettledNodes = findUnsettledNodes(solved.design.edges, solved.solution.issues);
   return listInFlowOrder(solved.design, solved.workload).map((node) =>
     buildNodeRow(
       node,
@@ -394,21 +394,21 @@ const formatTable = (rows: readonly NodeRow[], paint: Paint): string => {
 // ── the report ──
 
 /**
- * The findings about a solve that did not converge come first: a figure from an
+ * The issues about a solve that did not converge come first: a figure from an
  * arbitrary iteration is not an answer.
  */
-const UNSETTLED_FINDINGS = new Set([
+const UNSETTLED_ISSUES = new Set([
   "solve.did-not-converge",
   "solve.oscillates",
   "solve.still-converging",
 ]);
 
-const formatFindingLines = (findings: readonly Finding[], paint: Paint): string[] =>
-  findings.map((finding) =>
+const formatIssueLines = (issues: readonly Issue[], paint: Paint): string[] =>
+  issues.map((issue) =>
     wrap(
-      `${paint(SEVERITY_WORD[finding.severity], SEVERITY_TONE[finding.severity])}  ${finding.message} ${paint(`(${finding.ruleId})`, "dim")}`,
+      `${paint(SEVERITY_WORD[issue.severity], SEVERITY_TONE[issue.severity])}  ${issue.message} ${paint(`(${issue.ruleId})`, "dim")}`,
       "  ",
-      " ".repeat(2 + SEVERITY_WORD[finding.severity].length + 2),
+      " ".repeat(2 + SEVERITY_WORD[issue.severity].length + 2),
     ),
   );
 
@@ -476,11 +476,11 @@ export const formatSolvedDesign = (
   const { design, workload, solution } = solved;
   const isConverged = solution.status === "converged";
   const { entries } = resolveDesignIgnores(design.ignore);
-  const solverFindings = solution.findings
-    .filter((finding) => finding.ruleId.startsWith("solve."))
-    .flatMap((finding) => splitFinding(finding, entries).counted ?? []);
-  const unsettled = solverFindings.filter((finding) => UNSETTLED_FINDINGS.has(finding.ruleId));
-  const others = solverFindings.filter((finding) => !UNSETTLED_FINDINGS.has(finding.ruleId));
+  const solverIssues = solution.issues
+    .filter((issue) => issue.ruleId.startsWith("solve."))
+    .flatMap((issue) => splitIssue(issue, entries).counted ?? []);
+  const unsettled = solverIssues.filter((issue) => UNSETTLED_ISSUES.has(issue.ruleId));
+  const others = solverIssues.filter((issue) => !UNSETTLED_ISSUES.has(issue.ruleId));
   const rows = buildNodeRows(solved, components);
   const { system } = solution;
   const busiest = formatBusiestNode(rows);
@@ -500,7 +500,7 @@ export const formatSolvedDesign = (
             ),
             "red",
           ),
-          ...formatFindingLines(unsettled, paint),
+          ...formatIssueLines(unsettled, paint),
           "",
         ]),
     formatFigure("Traffic in", formatTrafficIn(workload)),
@@ -531,7 +531,7 @@ export const formatSolvedDesign = (
     paint(wrap(formatInputsLine(rows), "  "), "dim"),
     ...(others.length === 0
       ? []
-      : ["", "The solver also says:", ...formatFindingLines(others, paint)]),
+      : ["", "The solver also says:", ...formatIssueLines(others, paint)]),
     "",
   ].join("\n");
 };

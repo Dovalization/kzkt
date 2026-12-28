@@ -95,7 +95,7 @@ scene           a screen you are on — the menu, a scenario, a design
 workload        rps and request classes, deliberately not part of the design
 request class   read, write, batch, analytics — an open set
 solve           the pure function from design to result
-finding         something the solver or a rule noticed
+issue         something the solver or a rule noticed
 derivation      the equation behind a number, emitted per node
 scenario        a problem statement with a workload and SLOs
 ```
@@ -210,13 +210,13 @@ out.
 the rule is a regression guard rather than a backlog.
 
 From 2026-08-25 to 2026-12-10, CS014 also warned on a trailing `Of`, `For` or `From`. It had 133
-findings when it landed, and zero when the product owner removed it. A function name that does
+reports when it landed, and zero when the product owner removed it. A function name that does
 not lead with a verb now fails CS018. What is left is a review question: is the noun of the
 preposition the first argument?
 
 The warning left out `In`, `By`, `To` and `At`. They trail phrasal
 verbs (`signIn`, `writableBy`), the timestamp convention (`updatedAt`, `resetAt`) and spatial
-queries (`depthAt(point)`). `At` was in for one run and produced fifteen findings of pure noise.
+queries (`depthAt(point)`). `At` was in for one run and produced fifteen reports of pure noise.
 
 **Three more exemptions, each measured rather than assumed.** A DATA field is exempt and a
 field holding a FUNCTION is not — `migratedFrom: number` shows its type where it is
@@ -272,7 +272,7 @@ const poolWaitMeanMs = getPoolWaitMeanMs(threads, serviceRps, holdingTimeMeanMs)
 
 **`get` and `find` differ in what they look through.** `find` searches among candidates and can come back with nothing. A part or a figure that can be absent is `get`, and its type says `| undefined`, as `Map.get` does.
 
-**A name says the positive thing that the caller acts on.** Write `findReportedFindings(…)`, not `findUnsuppressed(…)`. A caller that needs the other set asks for the positive one and tests whether it is empty. The one exception is a domain word that is negative and has no positive twin, such as `unsaved`, `unread` or `unreached`. The product owner decided this on 2026-12-10. No check enforces it.
+**A name says the positive thing that the caller acts on.** Write `findReportedIssues(…)`, not `findUnsuppressed(…)`. A caller that needs the other set asks for the positive one and tests whether it is empty. The one exception is a domain word that is negative and has no positive twin, such as `unsaved`, `unread` or `unreached`. The product owner decided this on 2026-12-10. No check enforces it.
 
 **A function that returns the commands of a gesture and changes nothing is `plan` + the action**, for example `planArrange(…)`. This replaces `build` + one word + `Command` or `Commands` (the product owner, 2026-12-10). `render` is for `render/` only, and `draw` is a random draw only, as `drawDesignName` is.
 
@@ -1473,7 +1473,7 @@ The renderer is never called into from the store, and the store never reads from
 
 `solve()` is pure: same input, same output, no ambient state, no clock, no RNG unless seeded.
 
-Do not add runtime LLM calls to the solver, findings, or any number the user sees. The language layer reads the deterministic layer's output; it never feeds it. Keeping that boundary sharp is what stops a model's plausibility from leaking into the maths.
+Do not add runtime LLM calls to the solver, issues, or any number the user sees. The language layer reads the deterministic layer's output; it never feeds it. Keeping that boundary sharp is what stops a model's plausibility from leaking into the maths.
 
 ### Keep LLMs In Authoring Workflows
 
@@ -1655,13 +1655,13 @@ Prefer a rule that misses over one that cries wolf, and say so in the comment wh
 
 ### The Legacy List
 
-`scripts/check-code-style.legacy.json` holds the findings that a rule found on the day that it landed. The checker reports a listed finding as `info`, with `[legacy list]` after its message, so the debt still prints.
+`scripts/check-code-style.legacy.json` holds what a rule reported on the day that it landed. The checker reports a listed one as `info`, with `[legacy list]` after its message, so the debt still prints.
 
-An entry has a rule, a file, a name and a count. A rule that names the subject of a finding, as PR004 names the function around a condition, lists that name. A rule that names no subject lists the file, with an empty name. A finding past the count fails, so a new break fails at once.
+An entry has a rule, a file, a name and a count. A rule that names the subject of a report, as PR004 names the function around a condition, lists that name. A rule that names no subject lists the file, with an empty name. An issue past the count fails, so a new break fails at once.
 
 The list only gets shorter. An entry that its rule no longer finds as many times fails the check. `pnpm check:style-rules --prune-legacy` lowers each entry to what the whole tree finds, removes an entry at zero, and writes the file in key order. It cannot add an entry or raise a count. Only an edit by hand can do that, and review sees it.
 
-A rename moves a finding to a new name, and the list does not follow it. The old entry fails as stale and the new name fails as unlisted. So a rename of a listed function repairs its break too.
+A rename moves a report to a new name, and the list does not follow it. The old entry fails as stale and the new name fails as unlisted. So a rename of a listed function repairs its break too.
 
 ### Use ESLint For Code Shape And Imports
 

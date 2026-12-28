@@ -17,17 +17,17 @@ import type { Design, Edge, NodeInstance, RetryPolicy } from "./design";
 import type { Command } from "./history";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { ChangeFix, ChangeRule, Matcher, NumericPredicate, Rule } from "kzkt/registry/rule";
-import type { Finding, FindingSubject, SolveInput, SolveResult } from "kzkt/simulation/output";
+import type { Issue, IssueSubject, SolveInput, SolveResult } from "kzkt/simulation/output";
 
 /**
- * Why more replicas do not clear a finding:
+ * Why more replicas do not clear an issue:
  *
  * - `beyondCapacity`: the node is full at any size, because each copy takes each write.
  * - `fixedReplicas`: a provider runs the node, so the design has no replicas to add.
  * - `timeoutTooShort`: the node has capacity to spare, and its calls still reach the timeout.
  * - `failsWithCapacity`: the node has capacity to spare, and it still fails its calls.
  * - `unsettled`: with more replicas the solve does not settle, so no size can be checked.
- * - `stillFails`: a size clears the finding, but as many requests or messages fail with it.
+ * - `stillFails`: a size clears the issue, but as many requests or messages fail with it.
  * - `rateLimited`: the node refuses what is over the rate limit that the design states for it.
  */
 export type FixUnreachableReason =
@@ -53,15 +53,15 @@ export interface ResolvedFix {
  */
 export class FixUnreachable extends Error {
   readonly reason: FixUnreachableReason;
-  /** The one subject with no fix, because a finding can name several. */
-  readonly subject: FindingSubject;
+  /** The one subject with no fix, because an issue can name several. */
+  readonly subject: IssueSubject;
   /** Set for `stillFails`. */
   readonly remaining: RemainingFailure | undefined;
 
   constructor(
     message: string,
     reason: FixUnreachableReason,
-    subject: FindingSubject,
+    subject: IssueSubject,
     remaining?: RemainingFailure,
   ) {
     super(message);
@@ -270,16 +270,16 @@ interface CapacityFix {
  */
 interface FixContext {
   rule: Rule;
-  subject: FindingSubject;
+  subject: IssueSubject;
   design: Design;
   components: ReadonlyMap<string, ComponentDefinition>;
   solution: SolveResult;
   input: SolveInput;
-  /** The design solved at another traffic factor, once per factor for every subject of a finding. */
+  /** The design solved at another traffic factor, once per factor for every subject of an issue. */
   solveAtTraffic: (trafficFactor: number) => SolveResult;
 }
 
-/** The edge a finding named, or a throw. */
+/** The edge an issue named, or a throw. */
 const requireEdgeNamedBy = (design: Design, edgeId: string): Edge => {
   const edge = getEdge(design, edgeId);
   if (!edge) {
@@ -321,7 +321,7 @@ const requireEdgeSubject = (context: FixContext, valueSource: string): EdgeSubje
 type CapacityFixKind = Exclude<NonNullable<ChangeFix["valueFrom"]>["kind"], "callerWait">;
 
 interface CapacitySearch {
-  subjectKind: FindingSubject["kind"];
+  subjectKind: IssueSubject["kind"];
   /** The figure that the rule states a boundary for, where it states one. */
   read: (solution: SolveResult, subjectId: string) => number | undefined;
   isCleared: (
@@ -486,7 +486,7 @@ const requireSizedNode = (context: FixContext, kind: CapacityFixKind): NodeInsta
 const readUnreachableReason = (
   { solution, hasRoom }: Trial,
   nodeId: string,
-  subject: FindingSubject,
+  subject: IssueSubject,
   kind: CapacityFixKind,
 ): FixUnreachableReason => {
   if (solution.status !== "converged") return "unsettled";
@@ -639,7 +639,7 @@ const getCallerWaitTimeoutMs = (
 
 type MutationTarget = { kind: "node"; nodeId: string } | { kind: "edge"; edgeId: string };
 
-/** The node or edge a fix mutates, resolved from one subject of the fired finding. */
+/** The node or edge a fix mutates, resolved from one subject of the fired issue. */
 const resolveMutationTarget = (context: FixContext, field: string): MutationTarget => {
   const { rule, subject, design } = context;
   const { endpoint } = parseFieldPath(field);
@@ -771,7 +771,7 @@ const buildTrafficSolver = (
 /** The change that the `field` of a rule's fix names, for one subject. */
 const resolveChange = (
   rule: ChangeRule,
-  subject: FindingSubject,
+  subject: IssueSubject,
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
   solution: SolveResult,
@@ -797,7 +797,7 @@ const resolveChange = (
 
 export const resolveFix = (
   rule: ChangeRule,
-  subject: FindingSubject,
+  subject: IssueSubject,
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
   solution: SolveResult,
@@ -840,7 +840,7 @@ const mergeCommands = (commands: readonly Command[]): readonly Command[] => {
 const MAX_SIZING_PASSES = 8;
 
 /**
- * Sizes that clear every subject of a finding together. Each node alone gets a size for the load of
+ * Sizes that clear every subject of an issue together. Each node alone gets a size for the load of
  * today, and with all of them larger more load gets through, so one can be full again. Each pass
  * starts from the sizes of the one before, until a pass changes nothing.
  */
@@ -864,17 +864,17 @@ const resolveSizesTogether = (
 };
 
 /**
- * `resolveFix` for every subject one finding names, as the single `Command`
- * that applying "the fix" for that finding actually is, and the solve of the design with it.
+ * `resolveFix` for every subject one issue names, as the single `Command`
+ * that applying "the fix" for that issue actually is, and the solve of the design with it.
  *
  * One rule firing on four edges is one claim, so it is one history entry —
  * `batch`, rather than N edits a single undo would only half reverse.
  *
  * A fix that sets a count is proved on that solve: `findRemainingFailure`.
  */
-export const resolveFixForFinding = (
+export const resolveFixForIssue = (
   rule: ChangeRule,
-  finding: Pick<Finding, "subjects">,
+  issue: Pick<Issue, "subjects">,
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
   solution: SolveResult,
@@ -883,16 +883,16 @@ export const resolveFixForFinding = (
   const solveAtTraffic = buildTrafficSolver(design, input, components);
   const resolveOn = (current: Design): readonly Command[] =>
     mergeCommands(
-      finding.subjects.flatMap((subject) =>
+      issue.subjects.flatMap((subject) =>
         resolveChange(rule, subject, current, components, solution, input, solveAtTraffic),
       ),
     );
   /** One budget for all the calls of the issue, proved together. */
   const planBudgets = (): readonly Command[] | undefined => {
-    const [subject] = finding.subjects;
+    const [subject] = issue.subjects;
     if (!rule.fix.retryBudgetFirst || subject === undefined) return undefined;
     const context = { rule, subject, design, components, solution, input, solveAtTraffic };
-    return planRetryBudget(context, new Set(finding.subjects.map((each) => each.id)));
+    return planRetryBudget(context, new Set(issue.subjects.map((each) => each.id)));
   };
 
   const { valueFrom } = rule.fix;
@@ -902,23 +902,23 @@ export const resolveFixForFinding = (
     budgets ?? (isCapacityFix ? resolveSizesTogether(design, resolveOn) : resolveOn(design));
 
   const [only, ...rest] = commands;
-  if (!only) throw new Error(`resolveFixForFinding: "${rule.id}"'s issue named no subjects`);
+  if (!only) throw new Error(`resolveFixForIssue: "${rule.id}"'s issue named no subjects`);
   const command: Command =
     rest.length === 0 ? only : { op: "batch", label: rule.title, commands: [...commands] };
   const { design: candidate } = applyCommands(design, commands);
   const after = solveWithRetryStorm({ ...input, design: candidate }, { components });
   if (isCapacityFix && budgets === undefined) {
     const remaining = findRemainingFailure(
-      finding,
+      issue,
       commands,
       { design, solution },
       { design: candidate, solution: after },
     );
     if (remaining) {
       throw new FixUnreachable(
-        `resolveFix: "${rule.id}" clears its finding and leaves ${String(remaining.share)} failing`,
+        `resolveFix: "${rule.id}" clears its issue and leaves ${String(remaining.share)} failing`,
         "stillFails",
-        finding.subjects[0] ?? remaining.subject,
+        issue.subjects[0] ?? remaining.subject,
         remaining,
       );
     }

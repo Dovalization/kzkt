@@ -17,7 +17,7 @@ howToFix: >-
   shard. More shards help only a little, because a hot key stays on one shard.
 
 # 1.5 is a judgement: skew costing a third of the reachable capacity is worth
-# a finding; less is tuning. It lives here rather than in the solver because
+# an issue; less is tuning. It lives here rather than in the solver because
 # judgements belong where they can be argued with.
 match:
   kind: node

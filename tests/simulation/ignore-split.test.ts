@@ -2,7 +2,7 @@ import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 import { COMPONENT_REGISTRY, RULES } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
-import { collectFindings, collectSplitFindings } from "kzkt/simulation/rules/findings-pipeline";
+import { collectIssues, collectSplitIssues } from "kzkt/simulation/rules/issues-pipeline";
 import { solveWithRetryStorm } from "kzkt/simulation/solver";
 import { solveKey } from "kzkt/simulation/solver/solve-key";
 import { readFileSync } from "node:fs";
@@ -37,27 +37,27 @@ const contextOf = (text: string) => {
 const RULE = "call.without-timeout";
 
 const split = (text: string, ignore: readonly IgnoreEntry[]) =>
-  collectSplitFindings(RULES, contextOf(text).context, ignore);
+  collectSplitIssues(RULES, contextOf(text).context, ignore);
 
-const subjectIds = (findings: { ruleId: string; subjects: { id: string }[] }[]) =>
-  findings.find(({ ruleId }) => ruleId === RULE)?.subjects.map(({ id }) => id) ?? [];
+const subjectIds = (issues: { ruleId: string; subjects: { id: string }[] }[]) =>
+  issues.find(({ ruleId }) => ruleId === RULE)?.subjects.map(({ id }) => id) ?? [];
 
 describe("an issue with some places switched off", () => {
-  const all = subjectIds(split(NO_TIMEOUTS, []).findings);
+  const all = subjectIds(split(NO_TIMEOUTS, []).issues);
   const [first] = all;
 
   it("counts the places that are left, and keeps the others apart", () => {
-    const { findings, ignored } = split(NO_TIMEOUTS, [{ rule: RULE, at: first ?? "" }]);
+    const { issues, ignored } = split(NO_TIMEOUTS, [{ rule: RULE, at: first ?? "" }]);
 
     expect(all.length).toBeGreaterThan(1);
-    expect(subjectIds(findings)).toEqual(all.filter((id) => id !== first));
+    expect(subjectIds(issues)).toEqual(all.filter((id) => id !== first));
     expect(subjectIds(ignored)).toEqual([first]);
   });
 
   it("is not counted at all for a rule of the whole design", () => {
-    const { findings, ignored } = split(NO_TIMEOUTS, [{ rule: RULE }]);
+    const { issues, ignored } = split(NO_TIMEOUTS, [{ rule: RULE }]);
 
-    expect(subjectIds(findings)).toEqual([]);
+    expect(subjectIds(issues)).toEqual([]);
     expect(subjectIds(ignored)).toEqual(all);
   });
 
@@ -65,19 +65,17 @@ describe("an issue with some places switched off", () => {
     expect(split(NO_TIMEOUTS, [{ rule: RULE, at: "nowhere" }]).ignored).toEqual([]);
   });
 
-  it("gives what collectFindings gives where nothing is switched off", () => {
+  it("gives what collectIssues gives where nothing is switched off", () => {
     const { context } = contextOf(BUSY);
 
-    expect(collectSplitFindings(RULES, context, []).findings).toEqual(
-      collectFindings(RULES, context),
-    );
+    expect(collectSplitIssues(RULES, context, []).issues).toEqual(collectIssues(RULES, context));
   });
 
   it("names a node that fails under its cause, also where the cause is switched off", () => {
-    const counted = split(BUSY, []).findings.filter(({ alsoFailing }) => alsoFailing);
+    const counted = split(BUSY, []).issues.filter(({ alsoFailing }) => alsoFailing);
     expect(counted.length).toBeGreaterThan(0);
 
-    const { findings, ignored } = split(
+    const { issues, ignored } = split(
       BUSY,
       counted.map(({ ruleId }) => ({ rule: ruleId })),
     );
@@ -85,7 +83,7 @@ describe("an issue with some places switched off", () => {
     expect(ignored.flatMap(({ alsoFailing }) => alsoFailing ?? []).sort()).toEqual(
       counted.flatMap(({ alsoFailing }) => alsoFailing ?? []).sort(),
     );
-    expect(findings.flatMap(({ alsoFailing }) => alsoFailing ?? [])).toEqual([]);
+    expect(issues.flatMap(({ alsoFailing }) => alsoFailing ?? [])).toEqual([]);
   });
 });
 
@@ -147,13 +145,13 @@ workload:
 `;
 
 describe("an ignored call", () => {
-  const listPlaces = (findings: { ruleId: string; subjects: { id: string }[] }[]) =>
-    findings.flatMap(({ ruleId, subjects }) => subjects.map(({ id }) => `${ruleId} ${id}`));
+  const listPlaces = (issues: { ruleId: string; subjects: { id: string }[] }[]) =>
+    issues.flatMap(({ ruleId, subjects }) => subjects.map(({ id }) => `${ruleId} ${id}`));
 
   it("covers only itself, so that what it had replaced on the called node comes back", () => {
-    const before = listPlaces(split(CALLED, []).findings);
+    const before = listPlaces(split(CALLED, []).issues);
     const after = listPlaces(
-      split(CALLED, [{ rule: "async.silent-loss", at: "api-worker" }]).findings,
+      split(CALLED, [{ rule: "async.silent-loss", at: "api-worker" }]).issues,
     );
 
     expect(before).toContain("async.silent-loss api-worker");

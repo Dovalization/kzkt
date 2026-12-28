@@ -3,7 +3,7 @@ import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 import { COMPONENT_REGISTRY, REGISTRY_VERSION, RULES } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
-import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
+import { collectIssues } from "kzkt/simulation/rules/issues-pipeline";
 import { solve } from "kzkt/simulation/solver";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -16,10 +16,10 @@ import type { DesignSource } from "kzkt/cli/check";
  *
  * A CLI that quietly disagreed with the app would be worse than no CLI — the
  * pitch is that your build fails for the reason the tool showed you. So this
- * does not assert a list of findings written down here, which would drift the
+ * does not assert a list of issues written down here, which would drift the
  * first time a rule changed and pass while both sides were wrong together. It
- * runs the APP's own path — `solve` then `collectFindings(ruleContext(...))`,
- * exactly as `findings-provider.tsx` composes them — and compares.
+ * runs the APP's own path — `solve` then `collectIssues(ruleContext(...))`,
+ * exactly as `issues-provider.tsx` composes them — and compares.
  */
 
 const GOLDEN = join(import.meta.dirname, "..", "format", "golden");
@@ -56,7 +56,7 @@ const asTheAppWould = (name: string) => {
     { components: COMPONENT_REGISTRY },
   );
 
-  return collectFindings(RULES, buildRuleContext(design, solution, COMPONENT_REGISTRY, workload));
+  return collectIssues(RULES, buildRuleContext(design, solution, COMPONENT_REGISTRY, workload));
 };
 
 const checked = (name: string) =>
@@ -71,7 +71,7 @@ describe("kzkt check against the golden corpus", () => {
       }
 
       expect(outcome.profiles).toHaveLength(1);
-      expect(outcome.profiles[0]?.findings).toEqual(asTheAppWould(name));
+      expect(outcome.profiles[0]?.issues).toEqual(asTheAppWould(name));
     });
 
     it("rejects `maximal`, which is a format document rather than a design", () => {
@@ -110,7 +110,7 @@ describe("kzkt check against the golden corpus", () => {
     // `checkout.fan-out` retries a call with no timeout — the one starter that
     // fires a rule with nothing broken by hand.
     const outcome = checked("checkout.fan-out");
-    expect(outcome.kind === "checked" && outcome.profiles[0]?.findings.length).toBeGreaterThan(0);
+    expect(outcome.kind === "checked" && outcome.profiles[0]?.issues.length).toBeGreaterThan(0);
   });
 });
 
@@ -189,8 +189,8 @@ describe("the traffic the gate runs at", () => {
 
   it("finds at peak what it does not find at the declared rate", () => {
     // The reason `gateProfiles` exists rather than a `--traffic` flag: the
-    // traffic a team gates at is reviewable, and a finding quoted without its
-    // factor is a misleading finding.
+    // traffic a team gates at is reviewable, and an issue quoted without its
+    // factor is a misleading issue.
     const source = withProfile(sourceFor("checkout.fan-out"), 200_000);
 
     const declared = checkDesign(source, { components: COMPONENT_REGISTRY, rules: RULES });
@@ -201,7 +201,7 @@ describe("the traffic the gate runs at", () => {
     });
 
     const count = (outcome: typeof declared) =>
-      outcome.kind === "checked" ? (outcome.profiles[0]?.findings.length ?? 0) : -1;
+      outcome.kind === "checked" ? (outcome.profiles[0]?.issues.length ?? 0) : -1;
 
     expect(count(atPeak)).toBeGreaterThan(count(declared));
   });
@@ -226,7 +226,7 @@ describe("a profile that states its own mix", () => {
       { components: COMPONENT_REGISTRY, rules: RULES, gateProfiles: ["peak"] },
     );
     if (outcome.kind !== "checked") throw new Error(outcome.reason);
-    return outcome.profiles[0]?.findings;
+    return outcome.profiles[0]?.issues;
   };
 
   const PROFILES =

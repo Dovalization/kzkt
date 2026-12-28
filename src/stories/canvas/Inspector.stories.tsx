@@ -76,7 +76,7 @@ export const AsynchronousEdgeSelected: Story = {
 };
 
 /**
- * The edge that carries the corpus's one finding — three attempts, no timeout.
+ * The edge that carries the corpus's one issue — three attempts, no timeout.
  * The note under Attempts is the honest half: a retry's backoff is declared
  * and the solver ignores it.
  */

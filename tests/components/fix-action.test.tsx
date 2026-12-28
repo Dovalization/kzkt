@@ -6,14 +6,14 @@ import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useDesign } from "@/components/canvas/design-provider";
-import { useFindings } from "@/components/canvas/findings-provider";
 import { FixAction, getFixLabel } from "@/components/canvas/fix-action";
 import { useInteraction } from "@/components/canvas/interaction-provider";
+import { useIssues } from "@/components/canvas/issues-provider";
 
 import type { Design } from "kzkt/design/design";
-import type { Finding } from "kzkt/simulation/output";
+import type { Issue } from "kzkt/simulation/output";
 
-/** What the board offers for a finding: a fix to preview, a figure to give, or nothing. */
+/** What the board offers for an issue: a fix to preview, a figure to give, or nothing. */
 
 const rules = buildRuleRegistry();
 const ruleFor = (ruleId: string) => rules.find((rule) => rule.id === ruleId);
@@ -54,14 +54,14 @@ const crossing: Design = {
 };
 
 function Crossing() {
-  const finding = useFindings().find((each) => each.ruleId === CROSSING);
+  const issue = useIssues().find((each) => each.ruleId === CROSSING);
   const selected = useInteraction((state) => [...state.selection.edges].join(" "));
   const edges = useDesign((state) => JSON.stringify(state.design.edges));
   return (
     <>
       <output aria-label="selected">{selected}</output>
       <output aria-label="edges">{edges}</output>
-      {finding && <FixAction finding={finding} rule={ruleFor(CROSSING)} />}
+      {issue && <FixAction issue={issue} rule={ruleFor(CROSSING)} />}
     </>
   );
 }
@@ -99,14 +99,14 @@ const loop: Design = {
 };
 
 function NeverSettles() {
-  const finding = useFindings().find((each) => each.ruleId === "solve.did-not-converge");
+  const issue = useIssues().find((each) => each.ruleId === "solve.did-not-converge");
   const selected = useInteraction((state) => [...state.selection.nodes].join(" "));
   const nodes = useDesign((state) => JSON.stringify(state.design.nodes));
   return (
     <>
       <output aria-label="selected">{selected}</output>
       <output aria-label="nodes">{nodes}</output>
-      {finding && <FixAction finding={finding} rule={undefined} />}
+      {issue && <FixAction issue={issue} rule={undefined} />}
     </>
   );
 }
@@ -133,19 +133,19 @@ const atMax: Design = {
 };
 
 function AtMax() {
-  const finding = useFindings().find((each) => each.ruleId === AT_MAX);
+  const issue = useIssues().find((each) => each.ruleId === AT_MAX);
   const selected = useInteraction((state) => [...state.selection.nodes].join(" "));
   const nodes = useDesign((state) => JSON.stringify(state.design.nodes));
   return (
     <>
       <output aria-label="selected">{selected}</output>
       <output aria-label="nodes">{nodes}</output>
-      {finding && <FixAction finding={finding} rule={ruleFor(AT_MAX)} />}
+      {issue && <FixAction issue={issue} rule={ruleFor(AT_MAX)} />}
     </>
   );
 }
 
-describe("the board's help with a finding", () => {
+describe("the board's help with an issue", () => {
   it("leads to the first edge with no network time, and changes nothing", async () => {
     render(
       <CanvasProviders
@@ -210,8 +210,8 @@ describe("the board's help with a finding", () => {
     expect(screen.getByLabelText("nodes").textContent).toBe(nodesBefore);
   });
 
-  it("has words for each rule with help, and none for a rule or a solver finding without", () => {
-    const findingOf = (ruleId: string): Finding => ({
+  it("has words for each rule with help, and none for a rule or a solver issue without", () => {
+    const issueOf = (ruleId: string): Issue => ({
       ruleId,
       severity: "error",
       subjects: [],
@@ -221,16 +221,14 @@ describe("the board's help with a finding", () => {
       howToFix: "",
     });
 
-    expect(getFixLabel(ruleFor(CROSSING), findingOf(CROSSING))).toBe("Set network time");
-    expect(getFixLabel(ruleFor("retry.storm"), findingOf("retry.storm"))).toBe("Preview fix");
+    expect(getFixLabel(ruleFor(CROSSING), issueOf(CROSSING))).toBe("Set network time");
+    expect(getFixLabel(ruleFor("retry.storm"), issueOf("retry.storm"))).toBe("Preview fix");
     const insideTheHop = "network.timeout-inside-the-round-trip";
-    expect(getFixLabel(ruleFor(insideTheHop), findingOf(insideTheHop))).toBe("Show timeout");
+    expect(getFixLabel(ruleFor(insideTheHop), issueOf(insideTheHop))).toBe("Show timeout");
     const intoLimit = "retry.into-rate-limit";
-    expect(getFixLabel(ruleFor(intoLimit), findingOf(intoLimit))).toBe("Show retry budget");
-    expect(
-      getFixLabel(ruleFor("queue.no-consumer"), findingOf("queue.no-consumer")),
-    ).toBeUndefined();
-    expect(getFixLabel(undefined, findingOf("solve.oscillates"))).toBeUndefined();
-    expect(getFixLabel(undefined, findingOf("solve.did-not-converge"))).toBe("Set a rate limit");
+    expect(getFixLabel(ruleFor(intoLimit), issueOf(intoLimit))).toBe("Show retry budget");
+    expect(getFixLabel(ruleFor("queue.no-consumer"), issueOf("queue.no-consumer"))).toBeUndefined();
+    expect(getFixLabel(undefined, issueOf("solve.oscillates"))).toBeUndefined();
+    expect(getFixLabel(undefined, issueOf("solve.did-not-converge"))).toBe("Set a rate limit");
   });
 });

@@ -64,7 +64,7 @@ const toDesign = (id: string): Design => {
   };
 };
 
-/** Region's label beside a finding on its one vertical edge, and the badge the board paints there. */
+/** Region's label beside an issue on its one vertical edge, and the badge the board paints there. */
 const placeBesidePaintedBadge = (isFooterOpen: boolean, sessionsDropUnits: number = CREST_RISE) => {
   const starterDesign = toDesign("region.split");
   const sessions = starterDesign.layout?.sessions;
@@ -79,7 +79,7 @@ const placeBesidePaintedBadge = (isFooterOpen: boolean, sessionsDropUnits: numbe
   };
   const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
   const getPortDrop = (nodeId: string) => (isFooterOpen && nodeId === "api" ? getFooterDrop(1) : 0);
-  const edgeBadges = new Map<string, readonly EdgeBadgeKind[]>([["api-sessions", ["finding"]]]);
+  const edgeBadges = new Map<string, readonly EdgeBadgeKind[]>([["api-sessions", ["issue"]]]);
   const renderables = buildRenderableNodes(design, COMPONENT_REGISTRY);
   const byId = new Map(renderables.map((node) => [node.id, node]));
   const attachments = toDrawnAttachments(

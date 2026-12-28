@@ -13,7 +13,7 @@ vi.stubGlobal("Worker", StandInWorker);
 
 // After the stub, deliberately — see `StandInWorker`.
 const { CanvasProviders } = await import("@/components/canvas/canvas-providers");
-const { useFindings } = await import("@/components/canvas/findings-provider");
+const { useIssues } = await import("@/components/canvas/issues-provider");
 const { FixPreview } = await import("@/components/canvas/fix-preview");
 
 /** A timeout fix solves the design at 8×, so the dialog asks a worker for it (ADR-049). */
@@ -30,12 +30,10 @@ const scene: CanvasScene = {
 };
 
 function RetryFix() {
-  const finding = useFindings().find((each) => each.ruleId === RULE_ID);
+  const issue = useIssues().find((each) => each.ruleId === RULE_ID);
   const rule = rules.find((each) => each.id === RULE_ID);
-  if (!finding || !rule) return null;
-  return (
-    <FixPreview finding={finding} rule={rule} trigger={<button type="button">Preview</button>} />
-  );
+  if (!issue || !rule) return null;
+  return <FixPreview issue={issue} rule={rule} trigger={<button type="button">Preview</button>} />;
 }
 
 const findFixWorker = (): StandInWorker => {

@@ -95,7 +95,7 @@ describe("matchesPredicate", () => {
   it("never matches an absent value", () => {
     // "No number" has to read as "this rule has nothing to say", not as zero.
     // A rule firing on nodes the solver never reached is the worst kind of
-    // true finding.
+    // true issue.
     expect(matchesPredicate(undefined, { lt: 100 })).toBe(false);
     expect(matchesPredicate(undefined, { gte: 0 })).toBe(false);
   });
@@ -164,7 +164,7 @@ describe("matchesNode", () => {
 
   it("never matches a text param, even one that is set", () => {
     // Invariant 10, applied one layer out from the solver: free text is for the
-    // language layer, and a finding is deterministic output too.
+    // language layer, and an issue is deterministic output too.
     const noted = design(
       [
         {

@@ -224,7 +224,7 @@ describe("the badge row on an edge", () => {
   });
 
   /*
-   * The shortest edge in the corpus that carries two badges: a finding and the async disc. The
+   * The shortest edge in the corpus that carries two badges: an issue and the async disc. The
    * row ran forward until this test, and the async disc sat on the arrowhead.
    */
   it("keeps both badges clear of the arrowhead on the timeline's fan-out edge", () => {

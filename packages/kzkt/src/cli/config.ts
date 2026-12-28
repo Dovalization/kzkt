@@ -1,6 +1,6 @@
 import { RULES } from "kzkt/registry/loader";
 import { RENAMED_RULE_IDS, RETIRED_RULE_IDS } from "kzkt/registry/renamed-rule-ids";
-import { SOLVE_FINDING_CATALOGUE } from "kzkt/simulation/solver";
+import { SOLVE_ISSUE_CATALOGUE } from "kzkt/simulation/solver";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 
@@ -12,8 +12,8 @@ import { type IgnoredRules, resolveIgnoredRules } from "./ignored-rules";
  *
  * The split this file exists for: **the workload declares what traffic EXISTS,
  * and the config declares what we GATE on.** A `--traffic` flag was rejected
- * for that reason — a finding quoted without its factor is a misleading
- * finding, and the traffic a team blocks merges at should be reviewable like
+ * for that reason — an issue quoted without its factor is a misleading
+ * issue, and the traffic a team blocks merges at should be reviewable like
  * everything else rather than living in a workflow argument somebody edited
  * once. `WorkloadInput.profiles` already means exactly this, so `gateProfiles`
  * names profiles rather than inventing a second way to say a number.
@@ -31,11 +31,11 @@ export const CliConfig = z.strictObject({
   /**
    * Rule ids the gate does not fail on. They are still reported.
    *
-   * Rule-level only. Per-finding suppression is what every linter eventually
+   * Rule-level only. Per-issue suppression is what every linter eventually
    * grows and what every linter's first attempt gets wrong: it wants a
    * justification field, an expiry story and a review conversation, and the
    * subject it would name here is a UUID that breaks silently when a node is
-   * recreated. Real usage says whether the need is per-finding or merely
+   * recreated. Real usage says whether the need is per-issue or merely
    * per-rule-per-directory, and the second is far cheaper to build.
    */
   ignore: z.array(z.string()).optional(),
@@ -110,7 +110,7 @@ const assertCanSwitchOff = (ids: readonly string[]): void => {
 export const listSwitchableIds = (): ReadonlySet<string> =>
   new Set([
     ...RULES.map((rule) => rule.id),
-    ...[...SOLVE_FINDING_CATALOGUE, ...FILE_ISSUES]
+    ...[...SOLVE_ISSUE_CATALOGUE, ...FILE_ISSUES]
       .filter((issue) => issue.isSwitchable)
       .map((issue) => issue.ruleId),
   ]);

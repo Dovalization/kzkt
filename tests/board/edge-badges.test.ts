@@ -19,9 +19,9 @@ describe("buildEdgeBadgeKinds", () => {
     expect(buildEdgeBadgeKinds(edge(), false)).toEqual([]);
   });
 
-  it("puts a finding in slot 0, which is the slot that never moves", () => {
-    expect(buildEdgeBadgeKinds(edge(), true)).toEqual(["finding"]);
-    expect(buildEdgeBadgeKinds(edge({ mode: "async" }), true)).toEqual(["finding", "async"]);
+  it("puts an issue in slot 0, which is the slot that never moves", () => {
+    expect(buildEdgeBadgeKinds(edge(), true)).toEqual(["issue"]);
+    expect(buildEdgeBadgeKinds(edge({ mode: "async" }), true)).toEqual(["issue", "async"]);
   });
 
   it("marks a fire-and-forget edge async", () => {
@@ -37,7 +37,7 @@ describe("buildEdgeBadgeKinds", () => {
   it("distinguishes an awaited async edge from a fire-and-forget one", () => {
     expect(buildEdgeBadgeKinds(edge({ mode: "async", awaited: true }), false)).toEqual(["awaited"]);
     expect(buildEdgeBadgeKinds(edge({ mode: "async", awaited: true }), true)).toEqual([
-      "finding",
+      "issue",
       "awaited",
     ]);
   });

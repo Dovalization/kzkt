@@ -21,7 +21,7 @@ doc or the tool that holds the detail.
 
 ## 2. Before you start
 
-- **Check that a finding is new.** Search `docs/evidence/scope-product-audit.md` (the A
+- **Check that an issue is new.** Search `docs/evidence/scope-product-audit.md` (the A
   observations) and MODEL.md §7 and §8 for it. A match is a confirmation: report it with its id.
 - **State what a test is for.** Before you build or run a check, write down the decision it
   informs, the result that would change that decision, and the limit of what it can claim. Read

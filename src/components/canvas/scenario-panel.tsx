@@ -53,7 +53,7 @@ export function ScenarioPanel() {
   const interaction = useInteractionStore();
   const usdPerCostUnit = useInteraction((state) => state.usdPerCostUnit);
   const trafficFactor = useInteraction((state) => state.trafficFactor);
-  const { verdict, isRevealed, submit, hideFindings, resetToStarter } = useAttempts();
+  const { verdict, isRevealed, submit, hideIssues, resetToStarter } = useAttempts();
   const [isOpen, setIsOpen] = useState(false);
 
   if (!scenario) return null;
@@ -170,21 +170,21 @@ export function ScenarioPanel() {
 
             {/* The objectives above are LIVE — they grade whatever is on the
                 board right now. What submitting adds is a fixed point to
-                compare against, and the findings that say why. */}
+                compare against, and the issues that say why. */}
             <div className="flex flex-col gap-2 border-t border-border pt-3">
               {verdict && <VerdictSnapshot verdict={verdict} />}
 
               <div className="flex flex-col gap-2">
                 {/* Always reachable, which is the whole point. `Hide the
-                    findings` only appears once the gate is open, so a scenario
+                    issues` only appears once the gate is open, so a scenario
                     reopened in a later visit — where `readAttempt` has quietly
                     restored a saved design — had no way back to the problem as
                     authored without submitting first. */}
                 <ResetToStarterDialog title={scenario.title} onResetToStarter={resetToStarter} />
 
                 {isRevealed ? (
-                  <Button variant="outline" size="sm" className="flex-1" onClick={hideFindings}>
-                    Hide the findings
+                  <Button variant="outline" size="sm" className="flex-1" onClick={hideIssues}>
+                    Hide the issues
                   </Button>
                 ) : (
                   <Button size="sm" className="flex-1" onClick={submit}>

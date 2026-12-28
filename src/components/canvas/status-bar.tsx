@@ -9,7 +9,7 @@ import { TEXT_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
 import { useBottomPanel } from "./bottom-panel";
-import { useFindings, useFindingsWithheld } from "./findings-provider";
+import { useIssues, useIssuesWithheld } from "./issues-provider";
 
 import type { Severity } from "kzkt/registry/rule";
 import type { ReactNode } from "react";
@@ -128,20 +128,19 @@ export function StatusItem({ onClick, className, children, ...props }: StatusIte
  * nothing fired — where an empty slot is indistinguishable from a tool that has
  * not looked. Everything else here appears only when it has something to say.
  *
- * `info` findings are counted with warnings rather than given a third slot, for
+ * `info` issues are counted with warnings rather than given a third slot, for
  * the reason an editor does the same: two numbers are read at a glance and
  * three are read one at a time.
  */
 function IssueCounts() {
-  const findings = useFindings();
-  const isWithheld = useFindingsWithheld();
+  const issues = useIssues();
+  const isWithheld = useIssuesWithheld();
   const { select } = useBottomPanel();
 
-  const count = (severity: Severity) =>
-    findings.filter((each) => each.severity === severity).length;
+  const count = (severity: Severity) => issues.filter((each) => each.severity === severity).length;
   const errors = count("error");
   const others = count("warn") + count("info");
-  // A scenario withholds its findings, and zeros there would say nothing fired.
+  // A scenario withholds its issues, and zeros there would say nothing fired.
   if (isWithheld) return null;
 
   return (

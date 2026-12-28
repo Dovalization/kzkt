@@ -114,11 +114,11 @@ export const assertStarterIntegrity = (
  */
 export const assertNoSupersessionCycle = (
   rules: readonly { id: string; supersededBy?: string[] | undefined }[],
-  solverFindingIds: readonly string[],
+  solverIssueIds: readonly string[],
   source: string,
 ): void => {
   const defersTo = new Map(rules.map((rule) => [rule.id, rule.supersededBy ?? []]));
-  const knownIds = new Set([...defersTo.keys(), ...solverFindingIds]);
+  const knownIds = new Set([...defersTo.keys(), ...solverIssueIds]);
 
   rules.forEach((rule) => {
     const unknownName = (rule.supersededBy ?? []).find((name) => !knownIds.has(name));

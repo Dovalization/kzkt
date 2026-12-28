@@ -19,7 +19,7 @@ import { PALETTE } from "./theme";
 
 import type { Design, EdgeSide } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
-import type { Finding, NodeState, SolveResult } from "kzkt/simulation/output";
+import type { Issue, NodeState, SolveResult } from "kzkt/simulation/output";
 
 export interface PendingConnection {
   /** The card the drag came out of, which goes on offering its dots. */
@@ -83,7 +83,7 @@ export const buildRenderableNodes = (
   components: ReadonlyMap<string, ComponentDefinition>,
   solution?: SolveResult,
 ): RenderableNode[] => {
-  const unsettledNodes = findUnsettledNodes(design.edges, solution?.findings ?? []);
+  const unsettledNodes = findUnsettledNodes(design.edges, solution?.issues ?? []);
   return buildPlacedNodes(design).map(({ node, position }) => {
     const state = solution?.nodes[node.id];
     const unsettled = unsettledNodes.get(node.id);
@@ -153,7 +153,7 @@ export const renderNodes = (
   hoveredNodeId: string | undefined,
   /** The node whose name in the frame has the pointer or the focus. */
   linkedNodeId: string | undefined,
-  nodeFindings: ReadonlyMap<string, Finding>,
+  nodeIssues: ReadonlyMap<string, Issue>,
   /** How much a card says at this zoom. `shape` keeps only what survives being small. */
   tier: DetailTier,
   footer: Pick<FooterFrame, "getDrop" | "getOpening">,
@@ -196,7 +196,7 @@ export const renderNodes = (
       isStepperShown:
         (selected || hoveredNodeId === renderable.id) &&
         offersReplicaStepper(renderable.component, renderable.autoscales),
-      finding: nodeFindings.get(renderable.id),
+      issue: nodeIssues.get(renderable.id),
       tier,
       footerDrop: footer.getDrop(renderable.id),
       footerOpening: footer.getOpening(renderable.id),

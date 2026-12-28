@@ -15,7 +15,7 @@ import { BADGE_LEVEL_COLOUR, STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colou
 import { Section } from "../design-system/scaffold";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import type { Finding, NodeState } from "kzkt/simulation/output";
+import type { Issue, NodeState } from "kzkt/simulation/output";
 
 /**
  * The footer under a node's card, which holds its badge row, drawn from the geometry the
@@ -58,7 +58,7 @@ const state = (over: Partial<NodeState>): NodeState => ({
   ...over,
 });
 
-const errorFinding: Finding = {
+const errorIssue: Issue = {
   ruleId: "sync.without-timeout-into-saturated",
   severity: "error",
   subjects: [{ kind: "node", id: "api" }],
@@ -71,7 +71,7 @@ const errorFinding: Finding = {
 interface Row {
   name: string;
   state: NodeState;
-  finding?: Finding;
+  issue?: Issue;
   /** The body row that writes the status, as label and value, which the play function checks. */
   statusRow: string;
 }
@@ -88,15 +88,15 @@ const ROWS: readonly Row[] = [
     statusRow: "failing",
   },
   {
-    name: "A full pool, behind a finding and its errors: the widest row.",
+    name: "A full pool, behind an issue and its errors: the widest row.",
     state: state({ status: "queueing", utilisation: 1, errorRate: 0.4, throughputRps: 1200 }),
-    finding: errorFinding,
+    issue: errorIssue,
     statusRow: "thread pool full",
   },
   {
     name: "Saturated. The status takes the usage row.",
     state: state({ status: "saturated", utilisation: 1.4, errorRate: 0.3, throughputRps: 1400 }),
-    finding: errorFinding,
+    issue: errorIssue,
     statusRow: "saturated ≥100% 140%",
   },
   {
@@ -118,7 +118,7 @@ const toSvg = (point: { x: number; y: number }) => ({
 });
 
 function BadgeRow({ row }: { row: Row }) {
-  const groups = buildStatusBadgeGroups(row.state, row.finding);
+  const groups = buildStatusBadgeGroups(row.state, row.issue);
   const badgeGroupCounts = toBadgeGroupCounts(groups);
   // No component: the card then reads as a service, which has a usage row.
   const bodyRows = buildBodyRows(row.state, undefined);
@@ -238,7 +238,7 @@ export const Rows: Story = {
     // A footer opens only on a card with a badge.
     const opened = rows.map((row) => row.querySelector('[data-testid="footer-outline"]') !== null);
     await expect(opened).toEqual(
-      ROWS.map((row) => buildStatusBadgeGroups(row.state, row.finding).length > 0),
+      ROWS.map((row) => buildStatusBadgeGroups(row.state, row.issue).length > 0),
     );
 
     rows.forEach((row) => {

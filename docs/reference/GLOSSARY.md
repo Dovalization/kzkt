@@ -40,21 +40,21 @@ Six tables, one for each subject. A term is in one table, and the other tables u
 
 ### The solve
 
-| Term           | Standard term         | Meaning                                                                                                                         | In code                                                        | On screen                   | Unit  |
-| -------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | --------------------------- | ----- |
-| iteration      | fixed-point iteration | One pass that carries the load from each source through each edge, and then updates failures and retries                        | `IterationState`, `MAX_ITERATIONS`, `iterations`               | "iteration"                 | count |
-| converge       | convergence           | The solve converges when no request class at any node changes by 0.01% of its load or more in one iteration                     | `"converged"`, `isConverged`, `hasConverged`                   | "converges"                 | —     |
-| fixed point    | Same                  | The loads at which the solve converges                                                                                          | —                                                              | —                           | —     |
-| solve status   | —                     | How a solve ended. The table below gives the four values                                                                        | `SolveStatus`, the field `status`                              | —                           | —     |
-| last iteration | —                     | The state after the final iteration of a solve, whatever its status                                                             | `LastIteration`, `LastIterationNode`                           | "the last iteration"        | —     |
-| calm start     | —                     | A solve that starts from the loads of each first attempt, with no retries                                                       | `"calm"`, `SolveStart`                                         | —                           | —     |
-| storm start    | —                     | A solve that starts from the loads where each retried call spends each attempt that its budget allows                           | `"storm"`, `getAllAttemptLoads`, `STORM_FACTOR`                | "a storm"                   | —     |
-| cycle          | Same                  | A path of edges that returns to the node where it starts                                                                        | `cycleNodeIds`, `waitCycleNodeIds`                             | "cycle"                     | —     |
-| trial          | —                     | One pass of a search, which tries one rate, the trial rate                                                                      | `trialRps`, `getTrial`, `MAX_CEILING_TRIALS`, `STALLED_TRIALS` | —                           | count |
-| derivation     | —                     | The record that says how the solver got one number: the equation, its terms and the edges that added to it                      | `Derivation`, `derivation`, `ceilingDerivation`, `derivations` | "Why", "Why it serves less" | —     |
-| model limit    | —                     | Something that the solver ignores on each design                                                                                | —                                                              | —                           | —     |
-| caveat         | —                     | A line in a component's file that says what the component does not do                                                           | `caveats`                                                      | "Caveats"                   | —     |
-| issue          | —                     | What a rule or the solver found in a design. The list ranks the issues, and a scenario holds them back. The code says `Finding` | `Finding`                                                      | "Issues", the tab           | —     |
+| Term           | Standard term         | Meaning                                                                                                     | In code                                                        | On screen                   | Unit  |
+| -------------- | --------------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | --------------------------- | ----- |
+| iteration      | fixed-point iteration | One pass that carries the load from each source through each edge, and then updates failures and retries    | `IterationState`, `MAX_ITERATIONS`, `iterations`               | "iteration"                 | count |
+| converge       | convergence           | The solve converges when no request class at any node changes by 0.01% of its load or more in one iteration | `"converged"`, `isConverged`, `hasConverged`                   | "converges"                 | —     |
+| fixed point    | Same                  | The loads at which the solve converges                                                                      | —                                                              | —                           | —     |
+| solve status   | —                     | How a solve ended. The table below gives the four values                                                    | `SolveStatus`, the field `status`                              | —                           | —     |
+| last iteration | —                     | The state after the final iteration of a solve, whatever its status                                         | `LastIteration`, `LastIterationNode`                           | "the last iteration"        | —     |
+| calm start     | —                     | A solve that starts from the loads of each first attempt, with no retries                                   | `"calm"`, `SolveStart`                                         | —                           | —     |
+| storm start    | —                     | A solve that starts from the loads where each retried call spends each attempt that its budget allows       | `"storm"`, `getAllAttemptLoads`, `STORM_FACTOR`                | "a storm"                   | —     |
+| cycle          | Same                  | A path of edges that returns to the node where it starts                                                    | `cycleNodeIds`, `waitCycleNodeIds`                             | "cycle"                     | —     |
+| trial          | —                     | One pass of a search, which tries one rate, the trial rate                                                  | `trialRps`, `getTrial`, `MAX_CEILING_TRIALS`, `STALLED_TRIALS` | —                           | count |
+| derivation     | —                     | The record that says how the solver got one number: the equation, its terms and the edges that added to it  | `Derivation`, `derivation`, `ceilingDerivation`, `derivations` | "Why", "Why it serves less" | —     |
+| model limit    | —                     | Something that the solver ignores on each design                                                            | —                                                              | —                           | —     |
+| caveat         | —                     | A line in a component's file that says what the component does not do                                       | `caveats`                                                      | "Caveats"                   | —     |
+| issue          | —                     | What a rule or the solver found in a design. The list ranks the issues, and a scenario holds them back.     | `Issue`                                                        | "Issues", the tab           | —     |
 
 | Solve status  | Meaning                                                                                                        |
 | ------------- | -------------------------------------------------------------------------------------------------------------- |
@@ -1084,7 +1084,7 @@ again.
 | entry node       | —             | The node where the traffic of a request class enters the design. A scenario with no starter opens on one, with the id "client"                 | the key `entryNodeId`, `SCENARIO_ENTRY_NODE_ID`                                                | —                       | —    |
 | attempt          | —             | The work in progress on a scenario: a design and its workload, which this browser keeps                                                        | `Attempt`, `writeAttempt`, `readAttempt`                                                       | "Start a fresh attempt" | —    |
 | submission       | —             | An attempt that the user submits, frozen with its traffic factor and the time. It holds no result, because a solve gives the same result again | `Submission`, `submittedAtMs`                                                                  | "Submit"                | —    |
-| issues gate      | —             | The rule that holds back the issues of a design with a scenario id until the user submits                                                      | `shouldWithholdFindings`                                                                       | —                       | —    |
+| issues gate      | —             | The rule that holds back the issues of a design with a scenario id until the user submits                                                      | `shouldWithholdIssues`                                                                         | —                       | —    |
 | Objectives panel | —             | The panel of a scenario on the board: the brief, the objectives and the verdict                                                                | `ScenarioLog`                                                                                  | "Objectives"            | —    |
 
 ### Grades
@@ -1374,9 +1374,9 @@ The column "Step" has the meaning that it has in the Registry section.
 | "the KZKT starter", for the template repository                                           | "the KZKT template"                                                                                     | 6    |
 | "Fix <finding>", the button of a row; "Apply", in the dialog                              | "Preview fix"; "Apply fix"                                                                              | 6    |
 | `startOver()`, `StartOverDialog`, which put the starter of the scenario back on the board | `resetToStarter`, `ResetToStarterDialog`                                                                | 4    |
-| `startFresh()`, which only hides the issues again                                         | `hideFindings`                                                                                          | 4    |
+| `startFresh()`, which only hides the issues again                                         | `hideIssues`                                                                                            | 4    |
 | "Start over", "Start over?", "Starting over…"                                             | "Reset to the starter", "Reset to the starter?", "Resetting…"                                           | 6    |
-| "Start a fresh attempt"                                                                   | "Hide the findings"                                                                                     | 6    |
+| "Start a fresh attempt"                                                                   | "Hide the issues"                                                                                       | 6    |
 | "Lay the design out by flow"                                                              | "Arrange by flow"                                                                                       | 6    |
 | "Issues, changes and commits", the name of the bottom panel                               | "Issues and history"                                                                                    | 6    |
 | "Design name", the field that changes the title                                           | "Title"                                                                                                 | 6    |
@@ -1437,10 +1437,11 @@ finds in the prose of a tracked Markdown file. It ignores code, quotations and t
 `docs/adr`, `docs/roadmaps` and `docs/evidence`. A word that is wrong in one place only does not
 go here, because the check cannot see the place.
 
-| Use            | Do not use            | Where the pair comes from                   |
-| -------------- | --------------------- | ------------------------------------------- |
-| traffic factor | `traffic multiplier`  | The Simulation section, "Names that change" |
-| spare capacity | `throughput headroom` | The Simulation section, "Names that change" |
-| capacity       | `throughput ceiling`  | The Simulation section, "Names that change" |
-| shed threshold | `operating ceiling`   | The Simulation section, "Names that change" |
-| stretch factor | `queueing factor`     | The Simulation section, "Names that change" |
+| Use            | Do not use                             | Where the pair comes from                   |
+| -------------- | -------------------------------------- | ------------------------------------------- |
+| traffic factor | `traffic multiplier`                   | The Simulation section, "Names that change" |
+| spare capacity | `throughput headroom`                  | The Simulation section, "Names that change" |
+| capacity       | `throughput ceiling`                   | The Simulation section, "Names that change" |
+| shed threshold | `operating ceiling`                    | The Simulation section, "Names that change" |
+| stretch factor | `queueing factor`                      | The Simulation section, "Names that change" |
+| issue          | `findings`, `a finding`, `the finding` | The word on the screen                      |

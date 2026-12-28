@@ -2,12 +2,12 @@ import { EDGE_BOUNDS } from "kzkt/design/edge-bounds";
 
 import type { Design, Edge, NodeInstance, RetryPolicy } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
-import type { FindingSubject, SolveInput } from "kzkt/simulation/output";
+import type { IssueSubject, SolveInput } from "kzkt/simulation/output";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /** A value the solve read differently from the design. `used` is absent when the default applied. */
 export interface BoundedValue {
-  subject: FindingSubject | undefined;
+  subject: IssueSubject | undefined;
   field: string;
   given: number;
   used: number | undefined;
@@ -252,7 +252,7 @@ export const clampSolveInput = (
 ): ClampedInput => {
   const boundedValues: BoundedValue[] = [];
   const buildClampRecorder =
-    (subject: FindingSubject | undefined) =>
+    (subject: IssueSubject | undefined) =>
     (field: string): Note =>
     (given, used) => {
       boundedValues.push({ subject, field, given, used });

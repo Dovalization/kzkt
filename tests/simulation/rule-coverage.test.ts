@@ -2,7 +2,7 @@ import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 import { COMPONENT_REGISTRY, RULES } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
-import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
+import { collectIssues } from "kzkt/simulation/rules/issues-pipeline";
 import { solve } from "kzkt/simulation/solver";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -38,7 +38,7 @@ describe("a design that fails more than 1% of its requests", () => {
         { design, workload, registryVersion: "test", trafficFactor },
         { components: COMPONENT_REGISTRY },
       );
-      const issues = collectFindings(
+      const issues = collectIssues(
         RULES,
         buildRuleContext(design, solution, COMPONENT_REGISTRY, workload),
       );

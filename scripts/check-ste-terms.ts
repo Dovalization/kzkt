@@ -23,6 +23,9 @@ export interface ForbiddenSynonym {
 
 const headingWordCap = 10;
 const recordFolders = ["docs/adr/", "docs/roadmaps/", "docs/evidence/"];
+// A history: what it says was so when it was written.
+const recordFiles = ["ROADMAP.md"];
+const changeLog = "packages/kzkt/CHANGELOG.md";
 export const plainEnglishFiles = ["docs/case-study/black-friday.md", "docs/how-it-was-built.md"];
 const latinAbbreviations = /\b(e\.g\.|i\.e\.|etc\.|cf\.|viz\.|et al\.)/giu;
 
@@ -142,8 +145,15 @@ export function isInDefaultScope(trackedPath: string): boolean {
   return (
     trackedPath.endsWith(".md") &&
     !recordFolders.some((folder) => trackedPath.startsWith(folder)) &&
-    !plainEnglishFiles.includes(trackedPath)
+    !plainEnglishFiles.includes(trackedPath) &&
+    !recordFiles.includes(trackedPath)
   );
+}
+
+/** A released section of the change log says what was so at its release. */
+export function toCheckedText(path: string, text: string): string {
+  const released = path === changeLog ? text.search(/^## \d+\.\d+/mu) : -1;
+  return released === -1 ? text : text.slice(0, released);
 }
 
 function trackedFilesInDefaultScope(): string[] {
@@ -184,7 +194,7 @@ export function main(argumentsList: readonly string[]): number {
       );
     }
     const lines = filesToCheck.flatMap((file) =>
-      checkSte(readFileSync(file, "utf8"), forbiddenSynonyms).map(
+      checkSte(toCheckedText(file, readFileSync(file, "utf8")), forbiddenSynonyms).map(
         (finding) => `${file}:${finding.line}: ${finding.rule}: ${finding.message}`,
       ),
     );

@@ -5,12 +5,12 @@ import { isAwaited } from "kzkt/simulation/solver/edge";
 import type { Design } from "./design";
 import type { Command } from "./history";
 import type { LostMessageShares } from "kzkt/simulation/figure-moves";
-import type { Finding, FindingSubject, SolveResult } from "kzkt/simulation/output";
+import type { Issue, IssueSubject, SolveResult } from "kzkt/simulation/output";
 
 /** Where the requests or the messages still fail after a fix, and what share of them. */
 export interface RemainingFailure {
   /** The node that refuses the most of them itself, or the call where more of them time out. */
-  subject: FindingSubject;
+  subject: IssueSubject;
   share: number;
   of: "requests" | "messages";
 }
@@ -110,7 +110,7 @@ const getWorstShare = (shares: Record<RemainingFailure["of"], number>): number =
   Math.max(shares.requests, shares.messages);
 
 /** Where the most requests fail after a fix: the node that refuses the most, or a call that times out more. */
-export const findWorstFailure = (solution: SolveResult): FindingSubject | undefined => {
+export const findWorstFailure = (solution: SolveResult): IssueSubject | undefined => {
   const refusals = Object.entries(solution.nodes).map(([id, state]) => ({
     subject: { kind: "node" as const, id },
     failedRps: state.offeredRps * (state.errorBreakdown?.nodeErrorRate ?? 0),
@@ -133,7 +133,7 @@ const isRefusing = (solution: SolveResult, nodeId: string): boolean => {
 };
 
 /**
- * Where a size that clears the finding leaves as many failures, the share that still fails and
+ * Where a size that clears the issue leaves as many failures, the share that still fails and
  * where most of it fails. Otherwise nothing. Where a node that it sizes refused 1% or more
  * itself, or queues because it waits on a node that did, or a call that it names timed out as often, it has to
  * halve the share that fails or take it under 1%. Elsewhere it must not raise it.
@@ -145,7 +145,7 @@ const isRefusing = (solution: SolveResult, nodeId: string): boolean => {
  * no more requests: those requests fail for another reason, which has an issue of its own.
  */
 export const findRemainingFailure = (
-  finding: Pick<Finding, "subjects">,
+  issue: Pick<Issue, "subjects">,
   commands: readonly Command[],
   before: { design: Design; solution: SolveResult },
   after: { design: Design; solution: SolveResult },
@@ -165,7 +165,7 @@ export const findRemainingFailure = (
     );
   const wasPartOfFailure =
     sizedNodeIds.some((nodeId) => isRefusingItself(nodeId) || waitsOnRefusingNode(nodeId)) ||
-    finding.subjects.some(
+    issue.subjects.some(
       (subject) =>
         subject.kind === "edge" &&
         (before.solution.edges[subject.id]?.timeoutRate ?? 0) >= FAILING_ERROR_SHARE,
@@ -187,7 +187,7 @@ export const findRemainingFailure = (
     isNotRaisedOrUnderLine(beforeShares.requests, afterShares.requests);
   if (isMessageLossCleared) return undefined;
 
-  const [subject] = finding.subjects;
+  const [subject] = issue.subjects;
   if (subject === undefined) return undefined;
   const failure = findWorstFailure(after.solution) ?? {
     kind: "node",

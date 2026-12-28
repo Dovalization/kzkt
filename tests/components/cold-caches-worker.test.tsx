@@ -19,7 +19,7 @@ const { CanvasProviders } = await import("@/components/canvas/canvas-providers")
 const { useInteractionStore } = await import("@/components/canvas/interaction-provider");
 const { useSolveInput } = await import("@/components/canvas/solution-provider");
 const { useDesignStore } = await import("@/components/canvas/design-provider");
-const { useFindings } = await import("@/components/canvas/findings-provider");
+const { useIssues } = await import("@/components/canvas/issues-provider");
 
 type InteractionStore = ReturnType<typeof useInteractionStore>;
 
@@ -31,7 +31,7 @@ function Probe() {
   const store = useInteractionStore();
   const design = useDesignStore();
   const input = useSolveInput();
-  const isWarned = useFindings().some((finding) => finding.ruleId === COLD_CACHE_RULE);
+  const isWarned = useIssues().some((issue) => issue.ruleId === COLD_CACHE_RULE);
 
   useEffect(() => {
     tap.store = store;

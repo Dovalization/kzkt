@@ -11,7 +11,7 @@ import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
-import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
+import { collectIssues } from "kzkt/simulation/rules/issues-pipeline";
 import { solve } from "kzkt/simulation/solver";
 
 const [path, multiplierArgument] = process.argv.slice(2);
@@ -59,8 +59,8 @@ design.nodes.forEach((node) => {
   );
 });
 
-const findings = collectFindings(
+const issues = collectIssues(
   buildRuleRegistry(),
   buildRuleContext(design, solution, components, workload),
 );
-console.log(`findings: ${findings.map((finding) => finding.ruleId).join(", ") || "none"}`);
+console.log(`issues: ${issues.map((issue) => issue.ruleId).join(", ") || "none"}`);

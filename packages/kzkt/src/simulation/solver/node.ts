@@ -370,7 +370,7 @@ export const erlangBlockingProbability = (servers: number, offeredLoad: number):
  * **One expression, because two copies of it have already disagreed.** The
  * walk computes this per node and `design/fix.ts` replays it for a candidate
  * replica count — and a resolver that disagrees with the solver searches for a
- * number that does not clear the finding it was asked to clear.
+ * number that does not clear the issue it was asked to clear.
  *
  * `isFull` has to be passed rather than inferred, because congestion
  * cannot say it. Congestion runs on the SERVED rate, which `shedAbove` holds

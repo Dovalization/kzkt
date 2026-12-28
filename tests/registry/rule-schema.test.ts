@@ -110,7 +110,7 @@ describe("Rule", () => {
     expect(parsed.match.kind).toBe("edge");
   });
 
-  it("refuses an id with the prefix of the solver's own findings", () => {
+  it("refuses an id with the prefix of the solver's own issues", () => {
     const parsed = Rule.safeParse({
       schema: "kzkt/rule@1",
       id: "solve.retry-storm",
@@ -127,7 +127,7 @@ describe("Rule", () => {
   });
 
   it("fixes the severity scale the ranking depends on", () => {
-    // Order matters — findings are ranked by it before the collapsed surface
+    // Order matters — issues are ranked by it before the collapsed surface
     // decides what its one visible line says.
     expect(Severity.options).toEqual(["info", "warn", "error"]);
   });

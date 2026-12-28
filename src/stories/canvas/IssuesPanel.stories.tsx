@@ -43,7 +43,7 @@ type Story = StoryObj<typeof meta>;
  *
  * A link to an edge wears the edge mark before its two ends.
  */
-export const OneFindingTwoSubjects: Story = {
+export const OneIssueTwoSubjects: Story = {
   decorators: [canvasHarness({ scene: designScene() })],
   play: async ({ canvas, canvasElement, userEvent }) => {
     // Each link to an edge holds one arrow, the edge's mark, and no mark for its ends.
@@ -61,7 +61,7 @@ export const OneFindingTwoSubjects: Story = {
 };
 
 /**
- * Turned up until the design gives way, so findings land on several subjects.
+ * Turned up until the design gives way, so issues land on several subjects.
  *
  * The errors come first, and each issue names its node, or says how many it is on.
  */
@@ -70,7 +70,7 @@ export const SeveralIssues: Story = {
 };
 
 /**
- * A finding whose rule ships no `fix`.
+ * An issue whose rule ships no `fix`.
  *
  * Four rules in the corpus carry only a sentence, and `cache.on-write-path` is
  * one — the row is the same shape as every other, which is the property that
@@ -83,7 +83,7 @@ export const WithoutAFix: Story = {
 /**
  * Withheld, and it says so rather than claiming the design is clean.
  *
- * **The two empty states are the point.** A scenario's findings are held back
+ * **The two empty states are the point.** A scenario's issues are held back
  * until submit, and the gate hands this panel the same `[]` a clean design
  * produces — so for a while it answered both with "no rule fired against this
  * design", to users looking at a store above 300%. That reads as evidence the
@@ -106,7 +106,7 @@ export const Withheld: Story = {
  *
  * The popover this replaced returned `null` here; a tab that vanishes is a tab
  * you cannot find, so this one stays and explains. Edges removed rather than
- * traffic lowered — the starter's one finding at rest is an edge that retries
+ * traffic lowered — the starter's one issue at rest is an edge that retries
  * without a timeout, so a design with no edges is the honest empty case.
  */
 export const NothingToReport: Story = {
@@ -129,7 +129,7 @@ export const Explained: Story = {
   decorators: [canvasHarness({ scene: designScene(), trafficFactor: 12 })],
   play: async ({ canvas, userEvent }) => {
     const [why] = await canvas.findAllByRole("button", { name: /^why /i });
-    if (!why) throw new Error("expected a rule reference per finding");
+    if (!why) throw new Error("expected a rule reference per issue");
     await userEvent.click(why);
 
     const dialog = await screen.findByRole("dialog");
@@ -154,7 +154,7 @@ export const Explained: Story = {
 export const Fixing: Story = {
   decorators: [canvasHarness({ scene: designScene(), trafficFactor: 12 })],
   play: async ({ canvas, userEvent }) => {
-    // By the finding that fires at 12x, so the click waits for the worker's answer at 12x.
+    // By the issue that fires at 12x, so the click waits for the worker's answer at 12x.
     const [wrench] = await canvas.findAllByRole(
       "button",
       { name: /^preview fix for retry storm/i },

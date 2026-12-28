@@ -1,4 +1,4 @@
-import { SOLVE_FINDING_CATALOGUE } from "kzkt/simulation/solver/solve";
+import { SOLVE_ISSUE_CATALOGUE } from "kzkt/simulation/solver/solve";
 
 import { COMPONENT_DOCUMENTS, RULE_DOCUMENTS, SCENARIO_DOCUMENTS } from "./generated";
 import {
@@ -37,7 +37,7 @@ export const buildComponentRegistry = (): Map<string, ComponentDefinition> =>
  * way, for the duplicate check: `supersededBy` names a rule by id, so two rules
  * sharing one makes suppression ambiguous rather than merely untidy.
  *
- * Insertion order is file order, which the build sorts. Findings are ranked by
+ * Insertion order is file order, which the build sorts. Issues are ranked by
  * severity before anything is shown, so this order is not what a user sees —
  * but it is deterministic, and a rules list that reordered between runs would
  * break run history the same way an unseeded RNG would.
@@ -57,7 +57,7 @@ export const buildRuleRegistry = (): Rule[] => {
   // failure nobody notices.
   assertNoSupersessionCycle(
     rules,
-    SOLVE_FINDING_CATALOGUE.map((finding) => finding.ruleId),
+    SOLVE_ISSUE_CATALOGUE.map((issue) => issue.ruleId),
     "registry/rules",
   );
 
@@ -127,14 +127,14 @@ export const REGISTRY_VERSION: string = fnv1a(JSON.stringify(COMPONENT_DOCUMENTS
 /**
  * The version of the RULES, which is a different question and always was.
  *
- * Findings are not cached. They are **API**: `kzkt check`
+ * Issues are not cached. They are **API**: `kzkt check`
  * fails somebody's build on them, and the first question a red pipeline raises
  * is whether the design got worse or the rules got stricter. A report carrying
  * only `REGISTRY_VERSION` cannot answer it, because a rule edit does not move
  * that number, on purpose.
  *
  * Scenarios are in neither. They seed a design and grade an attempt; nothing
- * about them reaches a solve or a finding.
+ * about them reaches a solve or an issue.
  */
 export const RULES_VERSION: string = fnv1a(JSON.stringify(RULE_DOCUMENTS));
 
