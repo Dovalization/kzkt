@@ -7,21 +7,16 @@ import { withShare } from "kzkt/simulation/workload";
 import { Trash } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { ChooseMenu } from "@/components/ui/choose-menu";
 import { DestructiveDialog } from "@/components/ui/dialog";
 import { Noted } from "@/components/ui/noted";
 import { NumberInput } from "@/components/ui/number-input";
-import { OptionText } from "@/components/ui/option-text";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { sharePercent } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
+import type { ChooseEntry } from "@/components/ui/choose-menu";
 import type { RequestClass, WorkloadInput } from "kzkt/simulation/workload";
 import type { KeyboardEvent, ReactNode, SyntheticEvent } from "react";
 
@@ -438,16 +433,14 @@ function RequestRow({
 
 /** The one list of the app, in a cell of the table. */
 function CellSelect({ className, value, options, ariaLabel, onValueChange }: CellSelectProps) {
-  const items = Object.fromEntries(options.map((option) => [option.value, option.label]));
+  const entries = options.map((option): ChooseEntry<string> => ({
+    value: option.value,
+    name: option.label,
+    ...(option.help !== undefined && { line: option.help }),
+  }));
 
   return (
-    <Select
-      items={items}
-      value={value}
-      onValueChange={(next: unknown) => {
-        onValueChange(String(next));
-      }}
-    >
+    <ChooseMenu value={value} entries={entries} onValueChange={onValueChange}>
       <SelectTrigger
         aria-label={ariaLabel}
         className={cn(
@@ -457,13 +450,6 @@ function CellSelect({ className, value, options, ariaLabel, onValueChange }: Cel
       >
         <SelectValue />
       </SelectTrigger>
-      <SelectContent className="min-w-fit">
-        {options.map((option) => (
-          <SelectItem key={option.value} value={option.value} label={option.label}>
-            <OptionText label={option.label} help={option.help} />
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    </ChooseMenu>
   );
 }

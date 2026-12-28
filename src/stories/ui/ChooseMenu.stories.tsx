@@ -85,7 +85,8 @@ export const WithLinesAndANote: Story = {
     <Chooser label="Call" initial={"awaited" as Call} entries={CALLS} note={CALL_NOTE} />
   ),
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole("combobox"));
+    canvas.getByRole("combobox").focus();
+    await userEvent.keyboard("{Enter}");
     const current = await screen.findByRole("option", { name: "Awaited" });
     await expect(current).toHaveAttribute("aria-selected", "true");
     await expect(current).toHaveAccessibleDescription(

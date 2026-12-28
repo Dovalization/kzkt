@@ -27,7 +27,8 @@ export interface ChooseEntry<Value extends string> {
 }
 
 interface ChooseMenuProps<Value extends string> {
-  value: Value;
+  /** `null` until something is chosen: the trigger then shows its placeholder. */
+  value: Value | null;
   entries: readonly ChooseEntry<Value>[];
   onValueChange: (value: Value) => void;
   /** The trigger: a `SelectTrigger`, or a part made from one, that holds a `SelectValue`. */
@@ -51,6 +52,9 @@ function ChooseList({
     </SelectPrimitive.List>
   );
 }
+
+/** A trigger with no look of its own, for a menu that opens from a chip. */
+export const ChooseTrigger = SelectPrimitive.Trigger;
 
 /** One of several. Every menu that chooses a value is this one. */
 export function ChooseMenu<Value extends string>({

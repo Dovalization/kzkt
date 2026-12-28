@@ -11,7 +11,7 @@ import { buildRequestClassReach } from "kzkt/simulation/request-class-reach";
 import { getRequestClassValue, getRequestClassValueOr } from "kzkt/simulation/solver";
 import { getTimeoutMs, toTimeoutMs } from "kzkt/simulation/solver/by-request-class";
 import { readWriteRequestClassesFrom, toSimpleWorkload } from "kzkt/simulation/workload";
-import { ArrowLeftRight } from "lucide-react";
+import { ArrowLeftRight, Check } from "lucide-react";
 
 import { ArrowTo, TextWithArrows } from "@/components/ui/arrow-to";
 import { Button } from "@/components/ui/button";
@@ -23,7 +23,7 @@ import { components } from "../registry";
 import { useSolvedDesign } from "../solution-provider";
 import { runWithUndoToast } from "../undo-toast";
 import { useTextBuffer } from "../use-text-buffer";
-import { EdgeCallMenu, toEdgeCall } from "./edge-call-menu";
+import { EdgeCallMenu, getCallLabel, toEdgeCall } from "./edge-call-menu";
 import {
   CarriesLine,
   EdgeBreakerField,
@@ -306,6 +306,15 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
     edge.carries === undefined || edge.carries.includes(requestClassId);
   const carriesHelp = [CARRIES_HELP, defaultCarriesHint].filter(Boolean).join(" ");
 
+  const callMark = toSourceMark(modeSource);
+  const callLabel = toMarkedLabel("Call", callMark);
+  const callAbout = modeSource && [
+    {
+      name: "Call",
+      source: { source: modeSource, offered: CONFIRM_ONLY, onChoose: confirmMode },
+    },
+  ];
+  const confirmName = `Confirm ${getCallLabel(edge)}`;
   const directionMark = toSourceMark(directionSource);
   const directionLabel = toMarkedLabel("Direction", directionMark);
   const directionAbout = directionSource && [
@@ -550,12 +559,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
           </span>
         </div>
         <div data-slot="edge-kind" className="flex min-w-0 items-center gap-2">
-          <EdgeCallMenu
-            value={modeValue}
-            onValueChange={setMode}
-            source={modeSource}
-            onConfirm={confirmMode}
-          />
+          <EdgeCallMenu value={modeValue} onValueChange={setMode} source={modeSource} />
           {headerQualifier !== undefined && <HeaderQualifier text={headerQualifier} />}
           <EdgeLabel edge={edge} editing={labelEditing} />
         </div>
@@ -585,16 +589,26 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
         compact={compactHeader}
       />
 
-      {directionSource && (
+      {(directionSource ?? modeSource) && (
         <>
           <Separator />
           <SettingGroup>
-            <SettingLine label={directionLabel} about={directionAbout}>
-              <Button variant="outline" size="sm" onClick={reverse}>
-                <ArrowLeftRight />
-                Reverse
-              </Button>
-            </SettingLine>
+            {directionSource && (
+              <SettingLine label={directionLabel} about={directionAbout}>
+                <Button variant="outline" size="sm" onClick={reverse}>
+                  <ArrowLeftRight />
+                  Reverse
+                </Button>
+              </SettingLine>
+            )}
+            {modeSource && (
+              <SettingLine label={callLabel} about={callAbout}>
+                <Button variant="outline" size="sm" onClick={confirmMode} aria-label={confirmName}>
+                  <Check />
+                  Confirm
+                </Button>
+              </SettingLine>
+            )}
           </SettingGroup>
         </>
       )}

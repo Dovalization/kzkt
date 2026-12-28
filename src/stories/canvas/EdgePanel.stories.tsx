@@ -151,7 +151,7 @@ export const FromAnImport: Story = {
     const panel = within(canvasElement);
 
     await expect(
-      panel.getByRole("button", { name: "Call: Synchronous" }),
+      panel.getByRole("combobox", { name: "Call: Synchronous" }),
     ).toHaveAccessibleDescription(expect.stringContaining("Source: Inferred."));
     await expect(panel.getByRole("button", { name: "Reverse" })).toBeVisible();
   },
@@ -192,7 +192,9 @@ export const AwaitedAsync: Story = {
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
 
-    await expect(panel.getByRole("button", { name: "Call: Awaited" })).toHaveTextContent("Awaited");
+    await expect(panel.getByRole("combobox", { name: "Call: Awaited" })).toHaveTextContent(
+      "Awaited",
+    );
   },
 };
 
@@ -394,7 +396,7 @@ export const HeaderCompact: Story = {
     await expect(
       inTheLiveHeader(canvasElement).queryByText("Carries", { selector: "dt" }),
     ).toBeNull();
-    await expect(panel.queryByRole("button", { name: /^Call: / })).toBeNull();
+    await expect(panel.queryByRole("combobox", { name: /^Call: / })).toBeNull();
 
     scrollTo(canvasElement, 0);
     await waitForTheHeader(canvasElement, "whole");
@@ -452,7 +454,7 @@ export const LongLabelAndNames: Story = {
   play: async ({ canvasElement }) => {
     const panel = within(canvasElement);
 
-    await expect(panel.getByRole("button", { name: "Call: Asynchronous" })).toBeVisible();
+    await expect(panel.getByRole("combobox", { name: "Call: Asynchronous" })).toBeVisible();
     await expect(panel.getByRole("button", { name: LONG_LABEL })).toBeVisible();
   },
 };

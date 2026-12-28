@@ -137,7 +137,7 @@ describe("the label of an edge, in its header", () => {
     const user = userEvent.setup();
     open("fetch line items");
 
-    screen.getByRole("button", { name: "Call: Synchronous" }).focus();
+    screen.getByRole("combobox", { name: "Call: Synchronous" }).focus();
     await user.tab();
     expect(labelButton("fetch line items")).toHaveFocus();
     await user.keyboard("{Enter}");
@@ -154,26 +154,27 @@ describe("the label of an edge, in its header", () => {
 });
 
 describe("the call of an edge, in its header", () => {
-  it("lists the three calls, each with one line, and follows the arrow keys", async () => {
+  it("lists the three calls, each with one line and what is not counted under them, and follows the arrow keys", async () => {
     const user = userEvent.setup();
     open();
 
-    screen.getByRole("button", { name: "Call: Synchronous" }).focus();
+    screen.getByRole("combobox", { name: "Call: Synchronous" }).focus();
     await user.keyboard("{Enter}");
-    const items = await screen.findAllByRole("menuitemradio");
+    const items = await screen.findAllByRole("option");
 
     expect(items.map((item) => item.getAttribute("aria-label"))).toEqual([
       "Synchronous",
       "Asynchronous",
       "Awaited",
     ]);
-    expect(screen.getByRole("menuitemradio", { name: "Awaited" })).toHaveAccessibleDescription(
-      expect.stringMatching(
-        /^Asynchronous, and the caller waits for a reply\.\s?Not counted: a backlog, and the order of messages\.$/,
-      ),
+    expect(screen.getByRole("option", { name: "Awaited" })).toHaveAccessibleDescription(
+      "Asynchronous, and the caller waits for a reply.",
+    );
+    expect(screen.getByRole("listbox")).toHaveAccessibleDescription(
+      "Not counted for asynchronous and awaited calls: a backlog, data that arrives late, and the order of messages.",
     );
     await user.keyboard("{ArrowDown}{Enter}");
 
-    expect(await screen.findByRole("button", { name: "Call: Asynchronous" })).toBeVisible();
+    expect(await screen.findByRole("combobox", { name: "Call: Asynchronous" })).toBeVisible();
   });
 });

@@ -505,9 +505,6 @@
     "src/components/canvas/headroom.tsx": {
       "HeadroomPanel": 2
     },
-    "src/components/canvas/inspector/field-select.tsx": {
-      "FieldSelect": 1
-    },
     "src/components/canvas/inspector/group-panel.tsx": {
       "GroupPanel": 2
     },
