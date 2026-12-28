@@ -16,8 +16,8 @@ The gate needs at least one design. With no design, `kzkt check` stops with "No 
 ## The gate
 
 The workflow downloads `kzkt.mjs` from a release of KZKT and runs it with Node. It needs no account
-and no package registry. It uses the release v0.3.0, and it works when that release exists.
-To use a newer release, change `KZKT_VERSION` in the workflow file.
+and no package registry. It uses the release v0.4.0. To use a newer release, change
+`KZKT_VERSION` in the workflow file.
 
 To run the same check on your computer, download `kzkt.mjs` from the same release, then:
 
