@@ -252,7 +252,7 @@ describe("kzkt check, configured", () => {
 
     expect(run(["version"], write)).toBe(OK);
     expect(written()).toContain(`kzkt ${declared.version}\n`);
-    expect(declared.version).toBe("0.3.0");
+    expect(declared.version).toBe("0.4.0");
   });
 
   it("refuses an ignored rule id no rule declares", () => {
