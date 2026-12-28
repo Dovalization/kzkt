@@ -907,7 +907,7 @@ A table cannot say why a row is `partial`. These rows have a reason that is not 
 | R4.2  | holds   | A65          | 53, landed                                                                       |
 | R4.3  | holds   | —            | 53, landed                                                                       |
 | R5.1  | fails   | A45          | 58                                                                               |
-| R5.2  | partial | A45, A63     | 58. For A63, `designs-template/` holds the gate, and it needs the v0.3.0 release |
+| R5.2  | partial | A45, A63     | 58. For A63, `designs-template/` holds the gate, and it needs the v0.4.0 release |
 | R5.3  | partial | —            | 58                                                                               |
 | R5.4  | partial | A46          | 58                                                                               |
 | R6.1  | fails   | —            | not scheduled                                                                    |
