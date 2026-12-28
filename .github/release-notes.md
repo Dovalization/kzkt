@@ -28,6 +28,7 @@ Some builds turn green: a retry with no timeout is a warning now, and five issue
 **New:** a design can switch a rule off, for the whole design or for one node or call. Older versions cannot read such a file, so upgrade your CI first.
 Reports group each issue, pull requests get a comparison table, and nodes and calls can hold notes.
 Errors go to stderr now, and some rules have new titles. Rule ids and exit codes are the same.
+The last line of `kzkt check` says "issues" where it said "findings", and a script that reads that line needs the new word.
 
 ## Run it
 
