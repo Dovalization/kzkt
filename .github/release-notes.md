@@ -29,7 +29,7 @@ Some builds turn green: a retry with no timeout is a warning now, and five issue
 
 - Errors go to stderr now.
 - The last line of `kzkt check` says "issues" where it said "findings", and a script that reads that line needs the new word.
-- If you import the package: `Finding` is now `Issue`, `FindingSubject` is `IssueSubject`, `collectFindings` is `collectIssues`, and `SolveResult.findings` is `SolveResult.issues`.
+- If you import the package: `collectFindings` is now `collectIssues`, and `SolveResult.findings` is `SolveResult.issues`.
 - Older versions cannot read a design that switches a rule off, so upgrade your CI first.
 
 Rule ids and exit codes are the same.
