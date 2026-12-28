@@ -9,8 +9,8 @@ import type { FileSlip } from "kzkt/design/format/slips";
 /** The lines about the file, with those of a switched-off rule apart. */
 export const useFileLinesByIgnore = (): FileLines & { ignoredSlips: readonly FileSlip[] } => {
   const lines = useFileLines();
-  const { ruleIds } = useIgnoredIssues();
-  const isIgnored = (slip: FileSlip) => ruleIds.has(SLIP_ISSUES[slip.kind].ruleId);
+  const { wholeRuleIds } = useIgnoredIssues();
+  const isIgnored = (slip: FileSlip) => wholeRuleIds.has(SLIP_ISSUES[slip.kind].ruleId);
 
   return {
     ...lines,

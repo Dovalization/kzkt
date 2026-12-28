@@ -20,8 +20,10 @@ import { cn } from "@/shared/utils/cn";
 
 import { FileGroup, FileRow } from "./file-group";
 import { findBottomPanelTab } from "./find-bottom-panel-tab";
+import { findFocusForSelection } from "./find-selection-actions";
 import { FixAction, getFixLabel } from "./fix-action";
-import { ConfigLines, IgnoredGroup } from "./ignored-group";
+import { IgnoreIssueTrigger, StayReason } from "./ignore-controls";
+import { ConfigLines, IgnoredBy, IgnoredGroup } from "./ignored-group";
 import { useInteractionStore } from "./interaction-provider";
 import { IssueExplanation } from "./issue-explanation";
 import { useIgnoredIssues, useIssues, useIssuesWithheld } from "./issues-provider";
@@ -37,9 +39,16 @@ import type { Issue, IssueSubject } from "kzkt/simulation/output";
  * the title, and an issue on several says how many and opens to name them.
  */
 
+/** Opens the list of an issue's places, and returns where the focus goes. */
+type ListOpener = () => HTMLElement | null;
+
 interface IssueLineProps {
   issue: Issue;
   onShow: () => void;
+  /** A line of the group "Ignored", which has nothing to switch off. */
+  isIgnored?: boolean;
+  /** What follows the places, in the group "Ignored". */
+  after?: ReactNode;
 }
 
 interface SeverityOrFixProps {
@@ -51,9 +60,14 @@ interface SeverityOrFixProps {
 
 interface RuleReferenceProps {
   issue: Issue;
+  at?: IssueSubject | undefined;
+  isIgnored?: boolean | undefined;
   /** The words of the fix, where the rule offers one. */
   fixLabel: string | undefined;
   onFix: () => void;
+  /** Where the card's ignore trigger stands, and what opens the list of places. */
+  triggerPlace?: IssueSubject | undefined;
+  onChooseSingle?: ListOpener | undefined;
 }
 
 interface RowExplanationProps extends RuleReferenceProps {
@@ -63,6 +77,8 @@ interface RowExplanationProps extends RuleReferenceProps {
 interface IssuePlaceProps {
   issue: Issue;
   onSelect: () => void;
+  /** The place that the card was opened at, which is listed first. */
+  first: IssueSubject | undefined;
 }
 
 interface AlsoFailingProps {
@@ -76,6 +92,12 @@ interface IssueRowProps {
   reach?: string | undefined;
   /** Where the issue is, after the ⓘ, for a list that no heading names. */
   place?: ReactNode;
+  /** The node or call that the list is of. The card then switches the rule off there. */
+  at?: IssueSubject | undefined;
+  /** A switched-off issue has no ignore trigger. */
+  isIgnored?: boolean | undefined;
+  /** Opens the list of places, where the issue has several and the line shows none. */
+  onChooseSingle?: ListOpener | undefined;
   className?: string;
 }
 
@@ -103,8 +125,14 @@ export function IssuesPanel() {
   const { ignoredSlips, ...fileLines } = useFileLinesByIgnore();
   const ignored = useIgnoredIssues();
   const hasFileLines = fileLines.slips.length > 0;
-  const ignoredCount = ignored.issues.length + ignoredSlips.length;
-  const hasConfigLines = ignored.problem !== undefined || ignored.notices.length > 0;
+
+  const ignoredRows = toIgnoredRows(ignored.issues, ignored.wholeRuleIds);
+  const fromConfigCount = ignoredRows.filter(({ issue }) =>
+    ignored.ruleIds.has(issue.ruleId),
+  ).length;
+  const ignoredCount = ignoredRows.length + ignoredSlips.length;
+  const hasConfigLines =
+    ignored.problem !== undefined || ignored.notices.length > 0 || ignored.designNotes.length > 0;
   const hasNothingToCount = issues.length === 0 && !hasFileLines;
 
   /*
@@ -160,6 +188,17 @@ export function IssuesPanel() {
       }}
     />
   );
+  const toIgnoredLine = ({ key, issue, place }: IgnoredRow) => (
+    <IssueLine
+      key={key}
+      issue={issue}
+      onShow={() => {
+        show(issue);
+      }}
+      isIgnored
+      after={<IgnoredBy ruleId={issue.ruleId} title={issue.title} place={place} />}
+    />
+  );
 
   return (
     <div className="flex flex-col py-1">
@@ -167,18 +206,50 @@ export function IssuesPanel() {
       {issues.map(toLine)}
       {hasFileLines && <FileGroup {...fileLines} />}
       {ignoredCount > 0 && (
-        <IgnoredGroup count={ignoredCount}>
-          {ignored.issues.map(toLine)}
+        <IgnoredGroup count={ignoredCount} fromConfigCount={fromConfigCount}>
+          {ignoredRows.map(toIgnoredLine)}
           {ignoredSlips.map((slip) => {
             const rowKey = slip.keyPath.join("/");
             return <FileRow key={rowKey} {...fileLines} slip={slip} />;
           })}
         </IgnoredGroup>
       )}
-      <ConfigLines problem={ignored.problem} notices={ignored.notices} />
+      <ConfigLines
+        problem={ignored.problem}
+        notices={ignored.notices}
+        designNotes={ignored.designNotes}
+      />
     </div>
   );
 }
+
+interface IgnoredRow {
+  key: string;
+  issue: Issue;
+  /** The one node or call of a row that the design switched off there. */
+  place: IssueSubject | undefined;
+}
+
+/**
+ * A rule that is off everywhere is one row. A rule that the design switched off at places is a row
+ * for each, so that each one is taken back alone.
+ */
+const toIgnoredRows = (issues: readonly Issue[], wholeRuleIds: ReadonlySet<string>): IgnoredRow[] =>
+  issues.flatMap((issue): IgnoredRow[] => {
+    const { ruleId, subjects, alsoFailing, ...rest } = issue;
+    if (wholeRuleIds.has(ruleId)) return [{ key: ruleId, issue, place: undefined }];
+    return subjects.map((place, index) => ({
+      key: `${ruleId}:${place.id}`,
+      issue: {
+        ...rest,
+        ruleId,
+        subjects: [place],
+        // The nodes that fail with the issue are said once.
+        ...(index === 0 && alsoFailing && { alsoFailing }),
+      },
+      place,
+    }));
+  });
 
 const NO_ISSUES_CLASS = "px-3 py-6 text-sm leading-relaxed text-muted-foreground";
 
@@ -201,8 +272,9 @@ const toSubjectLinks = (subjects: readonly IssueSubject[]) =>
     linked: toLinkedSubject(subject.kind, subject.id),
   }));
 
-function IssueLine({ issue, onShow }: IssueLineProps) {
+function IssueLine({ issue, onShow, isIgnored, after }: IssueLineProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const expanderRef = useRef<HTMLButtonElement>(null);
   const links = toSubjectLinks(issue.subjects);
   const [only] = links;
   const count = countSubjects(issue.subjects);
@@ -213,6 +285,7 @@ function IssueLine({ issue, onShow }: IssueLineProps) {
   const oneSubject = only && <SubjectLink subject={only.linked} className={SUBJECT_CLASS} />;
   const severalSubjects = (
     <button
+      ref={expanderRef}
       type="button"
       aria-expanded={isOpen}
       aria-label={`${count}: ${issue.title.toLowerCase()}`}
@@ -230,17 +303,43 @@ function IssueLine({ issue, onShow }: IssueLineProps) {
       <IssueRow
         issue={issue}
         onShow={onShow}
-        place={place && <span className="ml-2 flex min-w-0 text-sm">{place}</span>}
+        onChooseSingle={
+          links.length > 1 && !isOpen
+            ? () => {
+                setIsOpen(true);
+                // The count stays, where the card and its trigger go.
+                return expanderRef.current;
+              }
+            : undefined
+        }
+        place={
+          <>
+            {place && <span className="ml-2 flex min-w-0 text-sm">{place}</span>}
+            {after}
+          </>
+        }
+        isIgnored={isIgnored}
         className="pl-3"
       />
       {issue.alsoFailing && <AlsoFailing nodeIds={issue.alsoFailing} />}
       {isOpen && links.length > 1 && (
         <ul className="flex flex-col items-start gap-1 pt-0.5 pr-3 pb-1.5 pl-9 text-sm">
-          {links.map(({ key, linked }) => (
-            <li key={key} className="max-w-full min-w-0">
-              <SubjectLink subject={linked} className={SUBJECT_CLASS} />
-            </li>
-          ))}
+          {links.map(({ key, linked }, index) => {
+            const subject = issue.subjects[index];
+            return (
+              <li key={key} className="group/row flex max-w-full min-w-0 items-center gap-1">
+                <SubjectLink subject={linked} className={SUBJECT_CLASS} />
+                {subject && !isIgnored && (
+                  <IgnoreIssueTrigger
+                    issue={issue}
+                    place={subject}
+                    findFocusAfter={findBottomPanelTab}
+                    isOnTheRow
+                  />
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>
@@ -328,8 +427,21 @@ export const SEVERITY_ICON: Record<Severity, typeof CircleX> = {
  * the claim selects the subjects, pressing the rule id opens the reasoning, and
  * a button inside a button is neither valid nor operable by keyboard.
  */
-export function IssueRow({ issue, onShow, reach, place, className }: IssueRowProps) {
+export function IssueRow({
+  issue,
+  onShow,
+  reach,
+  place,
+  at,
+  isIgnored,
+  onChooseSingle,
+  className,
+}: IssueRowProps) {
   const rule = rules.find((candidate) => candidate.id === issue.ruleId);
+  // The trigger stands at the node or call of the list, or at the only one of the issue.
+  const atSubject = issue.subjects.find(({ kind, id }) => kind === at?.kind && id === at.id);
+  const triggerPlace = atSubject ?? (issue.subjects.length === 1 ? issue.subjects[0] : undefined);
+  const findFocusAfter = at === undefined ? findBottomPanelTab : findFocusForSelection;
   const fixLabel = getFixLabel(rule, issue);
   // The row's wrench owns the fix, so its dialog outlives the popover that also offers it.
   const fixRef = useRef<HTMLButtonElement>(null);
@@ -356,14 +468,31 @@ export function IssueRow({ issue, onShow, reach, place, className }: IssueRowPro
       </button>
       {reach && <span className="shrink-0 text-xs text-muted-foreground-subtle">{reach}</span>}
 
-      <RuleReference issue={issue} fixLabel={fixLabel} onFix={handleFix} />
+      <RuleReference
+        issue={issue}
+        fixLabel={fixLabel}
+        onFix={handleFix}
+        at={at}
+        isIgnored={isIgnored}
+        triggerPlace={triggerPlace}
+        onChooseSingle={onChooseSingle}
+      />
       {place}
+      {!isIgnored && (
+        <IgnoreIssueTrigger
+          issue={issue}
+          place={triggerPlace}
+          onChooseSingle={onChooseSingle}
+          findFocusAfter={findFocusAfter}
+          isOnTheRow
+        />
+      )}
     </div>
   );
 }
 
 /** The ⓘ of a row: what the issue is, where, what it means, how to fix it and its fix. */
-function RuleReference({ issue, fixLabel, onFix }: RuleReferenceProps) {
+function RuleReference({ issue, ...card }: RuleReferenceProps) {
   const ring = WINDOW_RING_TONE[SEVERITY_COLOUR[issue.severity]];
 
   return (
@@ -372,16 +501,23 @@ function RuleReference({ issue, fixLabel, onFix }: RuleReferenceProps) {
       popoverLabel={issue.title}
       popoverClassName={cn("max-h-(--available-height) w-96 gap-0 overflow-y-auto p-0", ring)}
     >
-      {(close) => (
-        <RowExplanation issue={issue} fixLabel={fixLabel} onFix={onFix} onClose={close} />
-      )}
+      {(close) => <RowExplanation issue={issue} {...card} onClose={close} />}
     </InfoPopover>
   );
 }
 
-/** The explanation in the popover, where a link and the fix both close it. */
-function RowExplanation({ issue, fixLabel, onFix, onClose }: RowExplanationProps) {
-  const place = <IssuePlace issue={issue} onSelect={onClose} />;
+/** The explanation in the popover, where a link, the fix and the ignore trigger all close it. */
+function RowExplanation({
+  issue,
+  fixLabel,
+  onFix,
+  onClose,
+  at,
+  isIgnored,
+  triggerPlace,
+  onChooseSingle,
+}: RowExplanationProps) {
+  const place = <IssuePlace issue={issue} onSelect={onClose} first={at} />;
   const handleFixPress = () => {
     onClose();
     onFix();
@@ -392,6 +528,28 @@ function RowExplanation({ issue, fixLabel, onFix, onClose }: RowExplanationProps
         {fixLabel}
       </Button>
     );
+  const handleChooseSingle =
+    onChooseSingle === undefined
+      ? undefined
+      : () => {
+          onClose();
+          return onChooseSingle();
+        };
+  const titleAction = isIgnored ? undefined : (
+    <IgnoreIssueTrigger
+      issue={issue}
+      place={triggerPlace}
+      onChooseSingle={handleChooseSingle}
+      onIgnored={onClose}
+      findFocusAfter={at === undefined ? findBottomPanelTab : findFocusForSelection}
+    />
+  );
+  const foot = (
+    <div className="flex w-full items-center justify-between gap-2">
+      {!isIgnored && <StayReason ruleId={issue.ruleId} />}
+      {fix && <div className="ml-auto">{fix}</div>}
+    </div>
+  );
 
   return (
     <IssueExplanation
@@ -401,14 +559,26 @@ function RowExplanation({ issue, fixLabel, onFix, onClose }: RowExplanationProps
       place={place}
       meaning={issue.meaning}
       howToFix={issue.howToFix}
-      fix={fix}
+      fix={foot}
+      titleAction={titleAction}
     />
   );
 }
 
+/** The places of an issue with the one that the card was opened at in front. */
+const buildPlacesInOrder = (
+  subjects: readonly IssueSubject[],
+  first: IssueSubject | undefined,
+): IssueSubject[] => {
+  const isFirst = ({ kind, id }: IssueSubject) => kind === first?.kind && id === first.id;
+  return [...subjects.filter(isFirst), ...subjects.filter((subject) => !isFirst(subject))];
+};
+
 /** The nodes and edges that an issue is on, each as a link. */
-function IssuePlace({ issue, onSelect }: IssuePlaceProps) {
-  return toSubjectLinks(issue.subjects).map(({ key, linked }, index) => (
+function IssuePlace({ issue, onSelect, first }: IssuePlaceProps) {
+  const links = toSubjectLinks(buildPlacesInOrder(issue.subjects, first));
+
+  return links.map(({ key, linked }, index) => (
     <Fragment key={key}>
       {index > 0 && ", "}
       <SubjectLink subject={linked} onSelect={onSelect} />

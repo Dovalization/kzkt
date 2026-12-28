@@ -18,6 +18,8 @@ interface IssueExplanationProps {
   howToFix?: string | undefined;
   /** The button that previews the fix, where the rule has one. */
   fix?: ReactNode;
+  /** A press at the right of the title bar. */
+  titleAction?: ReactNode;
 }
 
 interface ParagraphsProps {
@@ -37,6 +39,7 @@ export function IssueExplanation({
   meaning,
   howToFix,
   fix,
+  titleAction,
 }: IssueExplanationProps) {
   const tone = SEVERITY_COLOUR[severity];
   const icon = <StatusIcon aria-hidden severity={severity} />;
@@ -45,6 +48,7 @@ export function IssueExplanation({
     <>
       <PanelCardHeader tone={tone} icon={icon}>
         <PanelCardTitle>{title}</PanelCardTitle>
+        {titleAction && <span className="-my-1 ml-auto flex">{titleAction}</span>}
       </PanelCardHeader>
       <PanelCardBody>
         <p>{message}</p>

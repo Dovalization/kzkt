@@ -37,6 +37,7 @@ import type { HeaderReading } from "./node-readings";
 import type { NameAs, StatusFigure, StatusForm, StatusSize } from "./status-section";
 import type { NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
+import type { IssueSubject } from "kzkt/simulation/output";
 import type { Issue, NodeState } from "kzkt/simulation/output";
 import type { ReactNode } from "react";
 
@@ -61,6 +62,8 @@ interface NodeStatusSectionProps {
 
 interface IssuesProps {
   issues: readonly Issue[];
+  /** The node or call of the inspector, where its cards switch a rule off. */
+  at: IssueSubject;
 }
 
 type IssuesLineProps = IssuesProps;
@@ -133,6 +136,7 @@ export function NodeStatusSection({
   form = "section",
 }: NodeStatusSectionProps) {
   const issues = useIssues().filter(isOnThisNode(node.id));
+  const nodePlace = { kind: "node", id: node.id } as const;
   const design = useSolvedDesign();
   const isWithheld = useIssuesWithheld();
 
@@ -180,7 +184,8 @@ export function NodeStatusSection({
     rateLimitRps: node.rateLimitRps,
     shedAbove,
   });
-  const issueList = issues.length > 0 ? <Issues issues={issues} /> : getQuietWayOut(state.status);
+  const issueList =
+    issues.length > 0 ? <Issues issues={issues} at={nodePlace} /> : getQuietWayOut(state.status);
   const idleReason = isSource ? (
     "no traffic in the workload"
   ) : (
@@ -210,7 +215,7 @@ export function NodeStatusSection({
       bar={panelBar}
       after={
         <>
-          {hasIssuesBelow && <IssuesLine issues={issues} />}
+          {hasIssuesBelow && <IssuesLine issues={issues} at={nodePlace} />}
           <CeilingFormula node={node} component={component} state={state} />
         </>
       }
@@ -279,19 +284,19 @@ const describeReach = (issue: Issue): string | undefined => {
 };
 
 /** The issues as the last line of a status's panel, below a cause that took the way out. */
-export function IssuesLine({ issues }: IssuesLineProps) {
+export function IssuesLine({ issues, at }: IssuesLineProps) {
   return (
     <PanelCardBody
       data-slot="status-issues"
       className="flex-row items-center gap-1 border-t border-border"
     >
-      <Issues issues={issues} />
+      <Issues issues={issues} at={at} />
     </PanelCardBody>
   );
 }
 
 /** "2 issues", with the shape of the worst of them, which opens them and their fixes. */
-export function Issues({ issues }: IssuesProps) {
+export function Issues({ issues, at }: IssuesProps) {
   const show = useShowIssue();
   const worst = issues[0];
   if (!worst) return null;
@@ -310,6 +315,7 @@ export function Issues({ issues }: IssuesProps) {
                 key={issue.ruleId}
                 issue={issue}
                 reach={reach}
+                at={at}
                 onShow={() => {
                   show(issue);
                 }}

@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useMemo } from "react";
 
+import { resolveDesignIgnores } from "kzkt/cli/design-ignores";
 import { shouldWithholdIssues } from "kzkt/scenario/issues-gate";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { collectSplitIssues } from "kzkt/simulation/rules/issues-pipeline";
@@ -13,6 +14,7 @@ import { components, rules } from "./registry";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
 import { useRefusingWithoutCaches } from "./use-refusing-without-caches";
 
+import type { IgnoreEntry } from "kzkt/design/design";
 import type { Issue } from "kzkt/simulation/output";
 import type { ReactNode } from "react";
 
@@ -42,12 +44,27 @@ const IssuesContext = createContext<Issue[] | null>(null);
  */
 const WithheldContext = createContext(false);
 
-/** The issues that the project switches off. They are in no count and on no mark. */
+/**
+ * The issues that the design or the project switches off. They are in no count and on no mark.
+ * `ruleIds` are those of the project's config file.
+ */
 export interface IgnoredIssues extends IgnoreList {
   issues: readonly Issue[];
+  /** The rules that are off everywhere, by the config file or by the design. */
+  wholeRuleIds: ReadonlySet<string>;
+  /** The design's entries that take effect. */
+  designEntries: readonly IgnoreEntry[];
+  /** What to say about an entry of the design that does nothing or names an old id. */
+  designNotes: readonly string[];
 }
 
-const IgnoredContext = createContext<IgnoredIssues>({ ...NO_IGNORE_LIST, issues: [] });
+const IgnoredContext = createContext<IgnoredIssues>({
+  ...NO_IGNORE_LIST,
+  issues: [],
+  wholeRuleIds: new Set(),
+  designEntries: [],
+  designNotes: [],
+});
 
 interface IssuesProviderProps {
   children: ReactNode;
@@ -80,24 +97,41 @@ export function IssuesProvider({ children }: IssuesProviderProps) {
 
   const configText = useRepositoryBinding()?.snapshot.configText;
   const ignoreList = useMemo(() => readIgnoreList(configText), [configText]);
+  // A scenario grades what a learner would else switch off, so it reads no list.
+  const writtenEntries = design.scenarioId === undefined ? design.ignore : undefined;
+  const designIgnores = useMemo(() => resolveDesignIgnores(writtenEntries), [writtenEntries]);
 
-  /* Split as the command line splits, so that the board and the gate list the same issues. */
+  /*
+   * Split after the rules ran, as the command line does: a sharper rule that is switched off still
+   * takes the place of the general one, so that the board and the gate list the same issues.
+   */
   const { issues, ignored } = useMemo(() => {
-    if (isWithheld) return { issues: [], ignored: { ...ignoreList, issues: [] } };
-
-    const split = collectSplitIssues(
-      rules,
-      buildRuleContext(
-        design,
-        solution,
-        components,
-        workload,
-        input.trafficFactor,
-        refusingWithoutCaches,
-      ),
-      [...ignoreList.ruleIds].map((rule) => ({ rule })),
-    );
-    return { issues: split.issues, ignored: { ...ignoreList, issues: split.ignored } };
+    const projectEntries = [...ignoreList.ruleIds].map((rule) => ({ rule }));
+    const entries: IgnoreEntry[] = [...projectEntries, ...designIgnores.entries];
+    const split = isWithheld
+      ? { issues: [], ignored: [] }
+      : collectSplitIssues(
+          rules,
+          buildRuleContext(
+            design,
+            solution,
+            components,
+            workload,
+            input.trafficFactor,
+            refusingWithoutCaches,
+          ),
+          entries,
+        );
+    return {
+      issues: split.issues,
+      ignored: {
+        ...ignoreList,
+        issues: split.ignored,
+        wholeRuleIds: new Set(entries.filter(({ at }) => at === undefined).map(({ rule }) => rule)),
+        designEntries: designIgnores.entries,
+        designNotes: designIgnores.notes.map(({ text }) => text),
+      },
+    };
   }, [
     design,
     solution,
@@ -106,6 +140,7 @@ export function IssuesProvider({ children }: IssuesProviderProps) {
     refusingWithoutCaches,
     isWithheld,
     ignoreList,
+    designIgnores,
   ]);
 
   return (

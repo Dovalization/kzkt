@@ -814,6 +814,8 @@ A table cannot say why a row is `partial`. These rows have a reason that is not 
 - **O1.1.** The import does not read a `HorizontalPodAutoscaler`, so the range of an autoscaler is
   not in the design.
 - **O1.4.** A service that has no span in the traces has no node.
+- **D5.3.** The design keeps which rule is ignored and where, and `kzkt diff` says a change of it.
+  It keeps no reason.
 
 ### The decision maker (§3)
 
@@ -846,7 +848,7 @@ A table cannot say why a row is `partial`. These rows have a reason that is not 
 | D4.7  | fails   | A49                               | parked until 58                                           |
 | D5.1  | partial | A4, A10, A11, A34, A42            | 54 landed, 56 step 3 landed, 56 second pass               |
 | D5.2  | holds   | —                                 | —                                                         |
-| D5.3  | fails   | A46                               | 58                                                        |
+| D5.3  | partial | A46                               | 58                                                        |
 | D5.4  | partial | A13, A42                          | 54 landed, 56 step 5 landed, not scheduled                |
 | D6.1  | fails   | A47                               | 58                                                        |
 | D6.2  | partial | A48                               | 58                                                        |

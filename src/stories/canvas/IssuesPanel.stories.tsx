@@ -259,3 +259,31 @@ export const ConfigWithAnError: Story = {
     await expect(canvas.queryByRole("button", { name: /^ignored/i })).toBeNull();
   },
 };
+
+/**
+ * The ignore trigger of an issue switches its rule off in the design, for one call or for all of them. The
+ * issue then waits in the closed group, where one press switches it on again.
+ */
+export const SwitchedOffFromTheTrigger: Story = {
+  decorators: [canvasHarness({ scene: designScene() })],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(
+      await canvas.findByRole(
+        "button",
+        { name: /^ignore retries with no timeout/i },
+        AFTER_THE_SOLVE,
+      ),
+    );
+    const menu = await screen.findByRole("menu");
+    await expect(menu).toHaveTextContent("Opens the 2 calls in the list");
+    await userEvent.click(within(menu).getByRole("menuitem", { name: "Ignore for this design" }));
+
+    await userEvent.click(
+      await canvas.findByRole("button", { name: /^ignored \(1\)/i }, AFTER_THE_SOLVE),
+    );
+    await expect(
+      await canvas.findByRole("button", { name: /^stop ignoring retries with no timeout/i }),
+    ).toBeInTheDocument();
+    await expect(canvas.getByText("whole design")).toBeVisible();
+  },
+};
