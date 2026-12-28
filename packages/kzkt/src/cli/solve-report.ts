@@ -20,7 +20,7 @@ import {
 import type { Design, NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { PastBreakMarks } from "kzkt/simulation/figure-format";
-import type { Finding, NodeState, SolveResult } from "kzkt/simulation/output";
+import type { Issue, NodeState, SolveResult } from "kzkt/simulation/output";
 import type { Unsettled } from "kzkt/simulation/unsettled-nodes";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
@@ -403,7 +403,7 @@ const UNSETTLED_FINDINGS = new Set([
   "solve.still-converging",
 ]);
 
-const formatFindingLines = (findings: readonly Finding[], paint: Paint): string[] =>
+const formatFindingLines = (findings: readonly Issue[], paint: Paint): string[] =>
   findings.map((finding) =>
     wrap(
       `${paint(SEVERITY_WORD[finding.severity], SEVERITY_TONE[finding.severity])}  ${finding.message} ${paint(`(${finding.ruleId})`, "dim")}`,

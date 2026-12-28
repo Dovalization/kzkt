@@ -2,7 +2,7 @@ import { type CardRow, FAULT_BADGES, formatStatusWord } from "./node-figures";
 
 import type { NodeStatus } from "kzkt/primitives";
 import type { Severity } from "kzkt/registry/rule";
-import type { Finding, NodeState } from "kzkt/simulation/output";
+import type { Issue, NodeState } from "kzkt/simulation/output";
 
 /**
  * The marks UNDER a card, and how bad each one is.
@@ -39,7 +39,7 @@ const buildStatusRows = (state: NodeState): CardRow[] => {
 export const buildStatusBadges = (
   state: NodeState | undefined,
   /** The worst finding naming this node, if a rule fired on it. */
-  finding?: Finding,
+  finding?: Issue,
 ): StatusBadge[] => {
   if (!state) return [];
 
@@ -141,7 +141,7 @@ export interface StatusBadgeGroup {
  */
 export const buildStatusBadgeGroups = (
   state: NodeState | undefined,
-  finding?: Finding,
+  finding?: Issue,
 ): StatusBadgeGroup[] => {
   const badges = buildStatusBadges(state, finding);
 
@@ -154,7 +154,7 @@ export const buildStatusBadgeGroups = (
 /** The nodes that carry at least one badge, which are the ones whose footer opens. */
 export const collectNodesWithBadges = (
   nodeStates: Readonly<Record<string, NodeState>>,
-  nodeFindings: ReadonlyMap<string, Finding>,
+  nodeFindings: ReadonlyMap<string, Issue>,
 ): Set<string> =>
   new Set(
     Object.entries(nodeStates)

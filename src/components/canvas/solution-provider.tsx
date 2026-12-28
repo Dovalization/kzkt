@@ -56,7 +56,7 @@ export const workloadForSolve = (
  * The design is carried alongside the answer, not just consumed to produce it.
  *
  * Anything reading a solution has to reason about the design it came from —
- * `Derivation.contributors` names edge ids, `Finding.subjects` names node and
+ * `Derivation.contributors` names edge ids, `Issue.subjects` names node and
  * edge ids, and a rule matches on topology and solved state together. Handing
  * both out from one place means those readers cannot pair a fresh design with a
  * stale answer, and it keeps this the only whole-design subscriber in the

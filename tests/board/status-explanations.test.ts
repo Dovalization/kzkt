@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { findStatusExplanation, listMarkFindings } from "@/board/status-explanations";
 
-import type { Finding, NodeState } from "kzkt/simulation/output";
+import type { Issue, NodeState } from "kzkt/simulation/output";
 
-const finding = (ruleId: string, nodeIds: string[]): Finding => ({
+const finding = (ruleId: string, nodeIds: string[]): Issue => ({
   ruleId,
   severity: "warn",
   subjects: nodeIds.map((id) => ({ kind: "node", id })),

@@ -16,7 +16,7 @@ import type { ReactNode } from "react";
 /**
  * What has been submitted, and whether the findings are showing.
  *
- * Outside `FindingsProvider` and inside `SolutionProvider`, which is the only order that works:
+ * Outside `IssuesProvider` and inside `SolutionProvider`, which is the only order that works:
  * submitting freezes the solve input, and the gate reads whether anything has been submitted.
  */
 interface AttemptState {

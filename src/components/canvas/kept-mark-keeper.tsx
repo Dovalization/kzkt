@@ -15,7 +15,7 @@ import { useSolution, useSolveInput } from "./solution-provider";
 
 import type { KeptMark } from "@/board/hovered";
 import type { Design } from "kzkt/design/design";
-import type { Finding, SolveResult } from "kzkt/simulation/output";
+import type { Issue, SolveResult } from "kzkt/simulation/output";
 
 type EdgeMark = Exclude<KeptMark["mark"], { kind: "badgeGroup" }>;
 
@@ -24,7 +24,7 @@ const isEdgeMarkThere = (
   mark: EdgeMark,
   design: Design,
   solution: SolveResult,
-  findings: readonly Finding[],
+  findings: readonly Issue[],
 ): boolean => {
   const edge = getEdge(design, mark.edgeId);
   if (!edge) return false;

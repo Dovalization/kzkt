@@ -8,7 +8,7 @@ import type { Design } from "kzkt/design/design";
 /**
  * The gate, tested where it can be: on the predicate rather than on the tree.
  *
- * `FindingsProvider` is four lines of React around this function, and nothing
+ * `IssuesProvider` is four lines of React around this function, and nothing
  * in this repo renders a component under test — so the useful move was to make
  * the decision a pure function instead of an expression buried in a `useMemo`.
  * What is left untested is that the provider calls it, which is the part a

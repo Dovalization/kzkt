@@ -14,7 +14,7 @@ import { StatusLine, StatusSection } from "./status-section";
 import type { EdgeReadings } from "./edge-readings";
 import type { NameAs, StatusFigure, StatusForm, StatusSize } from "./status-section";
 import type { Edge } from "kzkt/design/design";
-import type { EdgeState, Finding } from "kzkt/simulation/output";
+import type { EdgeState, Issue } from "kzkt/simulation/output";
 import type { RequestClassKind } from "kzkt/simulation/workload";
 
 interface EdgeStatusSectionProps {
@@ -34,7 +34,7 @@ interface CarriedRates {
 
 const FIGURE_LABELS: readonly string[] = ["Wait", "Wait p50", "Wait p99", "Errors"];
 
-const isOnThisEdge = (edgeId: string) => (finding: Finding) =>
+const isOnThisEdge = (edgeId: string) => (finding: Issue) =>
   finding.subjects.some((subject) => subject.kind === "edge" && subject.id === edgeId);
 
 /** What the edge carries of each kind. With one request class there is no split to read. */

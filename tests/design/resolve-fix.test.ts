@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 import type { Design, Edge } from "kzkt/design/design";
 import type { Command } from "kzkt/design/history";
 import type { ChangeRule, Rule } from "kzkt/registry/rule";
-import type { Finding, SolveInput, SolveResult } from "kzkt/simulation/output";
+import type { Issue, SolveInput, SolveResult } from "kzkt/simulation/output";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /**
@@ -140,7 +140,7 @@ const resolveHotShard = (
   design: Design,
   rps: number,
   writeShare: number,
-): { commands: readonly Command[]; repairedFindings: Finding[] } => {
+): { commands: readonly Command[]; repairedFindings: Issue[] } => {
   const rule = ruleFor("datastore.hot-shard");
   const { input, solution } = solveStore(design, rps, writeShare);
   const [finding] = evaluateRules(
@@ -166,8 +166,8 @@ const resolveHotShard = (
   };
 };
 
-/** Findings for one rule against one design, at one traffic factor. */
-const findingsAt = (rule: Rule, design: Design, trafficFactor = 0): Finding[] => {
+/** Issues for one rule against one design, at one traffic factor. */
+const findingsAt = (rule: Rule, design: Design, trafficFactor = 0): Issue[] => {
   const { input, solution } = solveDesign(design, trafficFactor);
   return evaluateRules(
     [rule],

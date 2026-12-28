@@ -21,7 +21,7 @@ import type { EdgeState } from "kzkt/simulation/output";
 /**
  * The order is the drawing order, and it is fixed rather than sorted.
  *
- * Findings first because a rule that fired outranks a property of the design,
+ * Issues first because a rule that fired outranks a property of the design,
  * and slot 0 is the one that never moves.
  */
 export type EdgeBadgeKind = "finding" | "async" | "awaited";

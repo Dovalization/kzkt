@@ -48,7 +48,7 @@ import type { ClickTarget } from "./click-target";
 import type { EdgeBadgeKind } from "@/board/edge-badges";
 import type { EdgeLabelIconSpot } from "@/board/edge-label-placement";
 import type { ComponentDefinition } from "kzkt/registry/component";
-import type { Finding, SolveResult } from "kzkt/simulation/output";
+import type { Issue, SolveResult } from "kzkt/simulation/output";
 
 /**
  * Pointer and wheel input, translated into camera moves, selection and
@@ -92,7 +92,7 @@ export interface ViewportControlsOptions {
    * pointer counts one mark fewer than the eye sees and every badge on a flagged
    * node resolves to the one before it.
    */
-  nodeFindings: () => ReadonlyMap<string, Finding>;
+  nodeFindings: () => ReadonlyMap<string, Issue>;
   /** The footers the board draws open, read lazily for the same reason — `createFooterHold`. */
   openFooterNodeIds: () => ReadonlySet<string>;
   /**

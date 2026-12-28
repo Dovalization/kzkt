@@ -16,7 +16,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Design, Edge, NodeInstance } from "kzkt/design/design";
 import type { Command } from "kzkt/design/history";
-import type { Finding, SolveInput } from "kzkt/simulation/output";
+import type { Issue, SolveInput } from "kzkt/simulation/output";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /**
@@ -83,7 +83,7 @@ const resolveOn = (ruleId: string, loaded: Loaded): Command => {
     .command;
 };
 
-const findingAfter = (ruleId: string, loaded: Loaded, command: Command): Finding | undefined =>
+const findingAfter = (ruleId: string, loaded: Loaded, command: Command): Issue | undefined =>
   findingOf(ruleId, { ...loaded, design: applyCommand(loaded.design, command).design }).finding;
 
 const reasonFor = (ruleId: string, loaded: Loaded) => {

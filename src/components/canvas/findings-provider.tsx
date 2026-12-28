@@ -13,7 +13,7 @@ import { components, rules } from "./registry";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
 import { useRefusingWithoutCaches } from "./use-refusing-without-caches";
 
-import type { Finding } from "kzkt/simulation/output";
+import type { Issue } from "kzkt/simulation/output";
 import type { ReactNode } from "react";
 
 /**
@@ -24,7 +24,7 @@ import type { ReactNode } from "react";
  * design, and `SolveResult.findings` stays solver-only. Nested inside the solution provider, because
  * rules read the solution and never feed it.
  */
-const FindingsContext = createContext<Finding[] | null>(null);
+const IssuesContext = createContext<Issue[] | null>(null);
 
 /**
  * Whether the list is empty because nothing fired, or because the gate is shut.
@@ -44,16 +44,16 @@ const WithheldContext = createContext(false);
 
 /** The issues that the project switches off. They are in no count and on no mark. */
 export interface IgnoredIssues extends IgnoreList {
-  findings: readonly Finding[];
+  findings: readonly Issue[];
 }
 
 const IgnoredContext = createContext<IgnoredIssues>({ ...NO_IGNORE_LIST, findings: [] });
 
-interface FindingsProviderProps {
+interface IssuesProviderProps {
   children: ReactNode;
 }
 
-export function FindingsProvider({ children }: FindingsProviderProps) {
+export function IssuesProvider({ children }: IssuesProviderProps) {
   const design = useSolvedDesign();
   const solution = useSolution();
   // For `carriesKind` — which request classes are writes. The RESOLVED workload —
@@ -111,15 +111,15 @@ export function FindingsProvider({ children }: FindingsProviderProps) {
   return (
     <WithheldContext value={isWithheld}>
       <IgnoredContext value={ignored}>
-        <FindingsContext value={findings}>{children}</FindingsContext>
+        <IssuesContext value={findings}>{children}</IssuesContext>
       </IgnoredContext>
     </WithheldContext>
   );
 }
 
-export function useFindings(): Finding[] {
-  const findings = useContext(FindingsContext);
-  if (!findings) throw new Error("useFindings must be called inside <FindingsProvider>");
+export function useFindings(): Issue[] {
+  const findings = useContext(IssuesContext);
+  if (!findings) throw new Error("useFindings must be called inside <IssuesProvider>");
   return findings;
 }
 

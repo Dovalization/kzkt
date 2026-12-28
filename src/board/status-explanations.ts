@@ -2,7 +2,7 @@ import { RULES } from "kzkt/registry/loader";
 import { buildWorstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
 
 import type { NodeStatus } from "kzkt/primitives";
-import type { Finding, NodeState, SolveResult } from "kzkt/simulation/output";
+import type { Issue, NodeState, SolveResult } from "kzkt/simulation/output";
 
 const RULE_BY_ID = new Map(RULES.map((rule) => [rule.id, rule]));
 
@@ -10,7 +10,7 @@ const RULE_BY_ID = new Map(RULES.map((rule) => [rule.id, rule]));
  * A finding explains a node's status when its rule matches a node in that status. The status mark
  * then stands for both, so that one fact has one mark and one panel.
  */
-const isExplanationOf = (finding: Finding, status: NodeStatus): boolean => {
+const isExplanationOf = (finding: Issue, status: NodeStatus): boolean => {
   if (status !== "queueing") return false;
   const match = RULE_BY_ID.get(finding.ruleId)?.match;
   if (match?.kind !== "node") return false;
@@ -19,10 +19,10 @@ const isExplanationOf = (finding: Finding, status: NodeStatus): boolean => {
 };
 
 export const findStatusExplanation = (
-  ranked: readonly Finding[],
+  ranked: readonly Issue[],
   nodeId: string,
   status: NodeStatus,
-): Finding | undefined =>
+): Issue | undefined =>
   ranked.find(
     (finding) =>
       finding.subjects.some((subject) => subject.kind === "node" && subject.id === nodeId) &&
@@ -31,9 +31,9 @@ export const findStatusExplanation = (
 
 /** The findings that take a mark of their own on the board. The Issues panel keeps them all. */
 export const listMarkFindings = (
-  ranked: readonly Finding[],
+  ranked: readonly Issue[],
   nodes: Readonly<Record<string, NodeState>>,
-): Finding[] =>
+): Issue[] =>
   ranked.map((finding) => ({
     ...finding,
     subjects: finding.subjects.filter((subject) => {
@@ -44,7 +44,7 @@ export const listMarkFindings = (
 
 /** The finding that takes each node's mark on the board. */
 export const buildNodeMarks = (
-  ranked: readonly Finding[],
+  ranked: readonly Issue[],
   solution: Pick<SolveResult, "nodes">,
-): ReadonlyMap<string, Finding> =>
+): ReadonlyMap<string, Issue> =>
   buildWorstFindingBySubject(listMarkFindings(ranked, solution.nodes), "node");

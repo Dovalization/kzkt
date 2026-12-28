@@ -2,7 +2,7 @@ import { isAwaited } from "kzkt/simulation/solver/edge";
 
 import type { Design, Edge } from "kzkt/design/design";
 import type { Rule } from "kzkt/registry/rule";
-import type { Finding, SolveResult } from "kzkt/simulation/output";
+import type { Issue, SolveResult } from "kzkt/simulation/output";
 
 /**
  * The share of the calls on an edge that fail, from which the edge passes a failure up. Above each
@@ -16,22 +16,22 @@ const FAILING_CALL_SHARE = 0.001;
  * call or node that has an issue which explains a failure.
  */
 export const attachFailingNodes = (
-  findings: readonly Finding[],
+  findings: readonly Issue[],
   design: Design,
   solution: SolveResult,
   rules: readonly Rule[],
-): Finding[] => {
+): Issue[] => {
   const explaining = new Set(rules.filter((rule) => rule.explainsFailures).map((rule) => rule.id));
   const errors = findings.filter(
     (finding) => finding.severity === "error" || explaining.has(finding.ruleId),
   );
-  const findCause = (kind: "node" | "edge", id: string): Finding | undefined =>
+  const findCause = (kind: "node" | "edge", id: string): Issue | undefined =>
     errors.find((finding) =>
       finding.subjects.some((subject) => subject.kind === kind && subject.id === id),
     );
   const getFailingShare = (edge: Edge): number => solution.edges[edge.id]?.errorRate ?? 0;
 
-  const findCauses = (nodeId: string, seen: Set<string>): Finding[] =>
+  const findCauses = (nodeId: string, seen: Set<string>): Issue[] =>
     design.edges
       .filter((edge) => edge.from.nodeId === nodeId && isAwaited(edge) && getFailingShare(edge) > 0)
       .flatMap((edge) => {
@@ -50,7 +50,7 @@ export const attachFailingNodes = (
       });
 
   // A node that a retry storm alone holds full is failing because of the calls into it.
-  const findStormCauses = (nodeId: string): Finding[] =>
+  const findStormCauses = (nodeId: string): Issue[] =>
     design.edges
       .filter(
         (edge) => edge.to.nodeId === nodeId && solution.edges[edge.id]?.retryStorm === "storm",

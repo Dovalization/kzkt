@@ -16,8 +16,8 @@ import type { MovedLimit } from "@/simulation/moved-limits";
 import type { Design } from "kzkt/design/design";
 import type { MessageLoss } from "kzkt/design/fix-proof";
 import type { LostMessageShares } from "kzkt/simulation/figure-moves";
-import type { Finding, FindingSubject, SolveResult } from "kzkt/simulation/output";
-import type { FindingsComparison } from "kzkt/simulation/rules/findings-pipeline";
+import type { Issue, IssueSubject, SolveResult } from "kzkt/simulation/output";
+import type { IssuesComparison } from "kzkt/simulation/rules/findings-pipeline";
 import type { ReactNode } from "react";
 
 /**
@@ -31,9 +31,9 @@ export interface FixEffects {
   design: Design;
   currentSystem: SolveResult["system"];
   resultingSystem: SolveResult["system"];
-  findings: FindingsComparison;
+  findings: IssuesComparison;
   /** The issue that the fix is for, where the design still has it after the fix. */
-  remainingIssue: Finding | undefined;
+  remainingIssue: Issue | undefined;
   /** The nodes that the fix gives another size. */
   sizedNodeIds: ReadonlySet<string>;
   /** The nodes that refuse requests after the fix, which is news. */
@@ -50,7 +50,7 @@ export interface FixEffects {
 
 export interface UnmovedFailure {
   share: number;
-  subject: FindingSubject;
+  subject: IssueSubject;
 }
 
 type FixMessage =
@@ -58,7 +58,7 @@ type FixMessage =
   | { kind: "servesLessAtHigherLoad"; loss: HigherLoadLoss }
   | { kind: "movesLimit"; limit: MovedLimit }
   | { kind: "losesMessages"; loss: MessageLoss }
-  | { kind: "keepsIssue"; issue: Finding }
+  | { kind: "keepsIssue"; issue: Issue }
   | { kind: "makesLarge"; size: LargeSize }
   | { kind: "failsElsewhere"; failure: UnmovedFailure }
   | { kind: "addsIssues" };
@@ -76,7 +76,7 @@ const MESSAGE_TONE: Record<FixMessage["kind"], MessageTone> = {
   addsIssues: "warning",
 };
 
-const isIssueAt = (nodeId: string, issue: Finding | undefined, design: Design): boolean =>
+const isIssueAt = (nodeId: string, issue: Issue | undefined, design: Design): boolean =>
   issue?.subjects.some(({ kind, id }) =>
     kind === "node" ? id === nodeId : getEdge(design, id)?.to.nodeId === nodeId,
   ) ?? false;
@@ -147,7 +147,7 @@ interface NodeInTextProps {
 }
 
 interface RemainingPlacesProps {
-  issue: Finding;
+  issue: Issue;
   effects: FixEffects;
   onSelect: () => void;
 }

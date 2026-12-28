@@ -10,7 +10,7 @@ import {
 import { getIconScale, getRowIcon } from "@/render/type-icons";
 
 import type { Archetype } from "kzkt/registry/component";
-import type { Finding, NodeState } from "kzkt/simulation/output";
+import type { Issue, NodeState } from "kzkt/simulation/output";
 
 /**
  * Which figures a card shows, and in what order.
@@ -498,7 +498,7 @@ describe("what a card says when something is wrong", () => {
  * happens to read like a fault cannot borrow a fault's mark.
  */
 describe("a finding on the badge row", () => {
-  const finding: Finding = {
+  const finding: Issue = {
     ruleId: "spof.single-instance-store",
     severity: "warn",
     subjects: [{ kind: "node", id: "db" }],
@@ -560,7 +560,7 @@ describe("a finding on the badge row", () => {
  * that the runs come out worst first.
  */
 describe("badge groups", () => {
-  const warnFinding: Finding = {
+  const warnFinding: Issue = {
     ruleId: "spof.single-instance-store",
     severity: "warn",
     subjects: [{ kind: "node", id: "db" }],
@@ -574,7 +574,7 @@ describe("badge groups", () => {
     // The deliberate half. They are different KINDS of claim — one graded, one
     // measured — and a user triaging a node wants everything at a level
     // together. The glyphs still say which is which inside the run.
-    const errorFinding: Finding = { ...warnFinding, severity: "error" };
+    const errorFinding: Issue = { ...warnFinding, severity: "error" };
     const failing = state({ status: "saturated", errorRate: 0.4 });
     const groups = buildStatusBadgeGroups(failing, errorFinding);
     const lost = groups.find((group) => group.level === "lost");
@@ -601,7 +601,7 @@ describe("badge groups", () => {
   });
 
   it("gives the geometry the size of each group, worst first", () => {
-    const errorFinding: Finding = { ...warnFinding, severity: "error" };
+    const errorFinding: Issue = { ...warnFinding, severity: "error" };
     const badgeGroupCounts = toBadgeGroupCounts(
       buildStatusBadgeGroups(state({ status: "saturated", errorRate: 0.4 }), errorFinding),
     );

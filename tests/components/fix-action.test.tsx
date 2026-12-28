@@ -11,7 +11,7 @@ import { FixAction, getFixLabel } from "@/components/canvas/fix-action";
 import { useInteraction } from "@/components/canvas/interaction-provider";
 
 import type { Design } from "kzkt/design/design";
-import type { Finding } from "kzkt/simulation/output";
+import type { Issue } from "kzkt/simulation/output";
 
 /** What the board offers for a finding: a fix to preview, a figure to give, or nothing. */
 
@@ -211,7 +211,7 @@ describe("the board's help with a finding", () => {
   });
 
   it("has words for each rule with help, and none for a rule or a solver finding without", () => {
-    const findingOf = (ruleId: string): Finding => ({
+    const findingOf = (ruleId: string): Issue => ({
       ruleId,
       severity: "error",
       subjects: [],

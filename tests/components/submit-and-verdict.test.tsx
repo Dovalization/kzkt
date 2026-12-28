@@ -22,7 +22,7 @@ import { FIXTURE_SCENARIO } from "./scenario-fixture";
  */
 
 /** The findings that reached a consumer, so the gate is observed and not inferred. */
-function FindingsProbe() {
+function IssuesProbe() {
   return <output data-testid="findings">{useFindings().length}</output>;
 }
 
@@ -40,7 +40,7 @@ const mount = () =>
   render(
     <CanvasProviders scene={FIXTURE_SCENARIO}>
       <ScenarioPanel />
-      <FindingsProbe />
+      <IssuesProbe />
     </CanvasProviders>,
   );
 

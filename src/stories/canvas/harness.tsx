@@ -20,7 +20,7 @@ import type { Camera } from "@/board/projection";
 import type { LinkedSubject } from "@/board/subject-links";
 import type { EdgeSide } from "kzkt/design/design";
 import type { Design } from "kzkt/design/design";
-import type { Finding, SolveResult } from "kzkt/simulation/output";
+import type { Issue, SolveResult } from "kzkt/simulation/output";
 import type { ReactNode, RefObject } from "react";
 
 /**
@@ -135,11 +135,11 @@ export const solveSeeded = (trafficFactor: number): SolveResult => {
  * What the rule corpus says about the seeded design, at a chosen multiplier.
  *
  * Real findings rather than hand-written ones, for the same reason the states
- * are real: a `Finding` invented in a story could describe a subject the
+ * are real: an `Issue` invented in a story could describe a subject the
  * matcher would never select, or a severity the rule does not declare, and the
  * panel showing it would prove nothing about what ships.
  */
-export const findingsAt = (trafficFactor: number): Finding[] => {
+export const findingsAt = (trafficFactor: number): Issue[] => {
   const scene = designScene();
   if (scene.name !== "design") throw new Error("designScene should return a design scene");
 

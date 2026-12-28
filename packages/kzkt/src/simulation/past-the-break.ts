@@ -2,7 +2,7 @@ import { FAILING_ERROR_SHARE } from "./node-status";
 
 import type { Edge } from "kzkt/design/design";
 import type { LoadStatus } from "kzkt/primitives";
-import type { EdgeState, Finding, NodeState } from "kzkt/simulation/output";
+import type { EdgeState, Issue, NodeState } from "kzkt/simulation/output";
 
 /** A node in one of these refuses calls, so its own figures and the rate it passes on are a model's guess. */
 const REFUSING_STATUSES: readonly LoadStatus[] = ["saturated", "shedding", "limited"];
@@ -30,7 +30,7 @@ export interface PastBreakInput {
   designEdges: readonly Edge[];
   /** The nodes where traffic enters, whose latency and errors the top bar shows. */
   entryNodeIds: readonly string[];
-  findings: readonly Finding[];
+  findings: readonly Issue[];
 }
 
 /** Which figures are past the break: rounded and marked with ≈ on every surface. */

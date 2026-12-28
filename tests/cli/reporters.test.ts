@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import type { DesignSource } from "kzkt/cli/check";
 import type { Report } from "kzkt/cli/reporters";
-import type { Finding } from "kzkt/simulation/output";
+import type { Issue } from "kzkt/simulation/output";
 
 /**
  * What the three reporters put on the wire.
@@ -113,7 +113,7 @@ describe("where an annotation points", () => {
   });
 
   it("gives a finding with no subject the file and no line", () => {
-    const wholeDesign: Finding = {
+    const wholeDesign: Issue = {
       ruleId: "solve.did-not-settle",
       severity: "error",
       subjects: [],
@@ -129,7 +129,7 @@ describe("where an annotation points", () => {
   });
 
   it("emits one annotation per subject, the way the Issues panel files them", () => {
-    const twoSubjects: Finding = {
+    const twoSubjects: Issue = {
       ruleId: "spof.single-instance",
       severity: "warn",
       subjects: [

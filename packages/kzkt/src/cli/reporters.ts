@@ -8,7 +8,7 @@ import type { CheckResult } from "./check";
 import type { PositionMap } from "kzkt/design/format/positions";
 import type { FileSlip } from "kzkt/design/format/slips";
 import type { Severity } from "kzkt/registry/rule";
-import type { Finding, FindingSubject } from "kzkt/simulation/output";
+import type { Issue, IssueSubject } from "kzkt/simulation/output";
 
 /**
  * Three ways to say the same thing: to a person, to GitHub, to any tool.
@@ -59,7 +59,7 @@ export interface Report {
  * Where a subject sits in the file.
  */
 const getLineNumber = (
-  subject: FindingSubject,
+  subject: IssueSubject,
   positions: PositionMap | undefined,
 ): number | undefined =>
   positions?.get(`${subject.kind === "node" ? "nodes" : "edges"}.${subject.id}`)?.line;
@@ -69,7 +69,7 @@ const getLineNumber = (
  * A finding naming three nodes is three places a user has to look.
  */
 export const annotations = (
-  finding: Finding,
+  finding: Issue,
   file: string,
   positions: PositionMap | undefined,
   profile: string | undefined,
@@ -390,7 +390,7 @@ export const toReport = (
     // file level rather than guessing — FORMAT §8.4.
     const positions = outcome.migrated ? undefined : positionsFor(designPath);
     // The findings arrive errors first, and a note on the text of the file goes after them.
-    const toPlaces = (finding: Finding, profile: string | undefined) =>
+    const toPlaces = (finding: Issue, profile: string | undefined) =>
       annotations(finding, designPath, positions, profile, (nodeId) => outcome.getNodeName(nodeId));
     return [
       ...outcome.profiles.flatMap((each) =>

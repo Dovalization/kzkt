@@ -17,7 +17,7 @@ import type { Design, Edge, NodeInstance, RetryPolicy } from "./design";
 import type { Command } from "./history";
 import type { ComponentDefinition } from "kzkt/registry/component";
 import type { ChangeFix, ChangeRule, Matcher, NumericPredicate, Rule } from "kzkt/registry/rule";
-import type { Finding, FindingSubject, SolveInput, SolveResult } from "kzkt/simulation/output";
+import type { Issue, IssueSubject, SolveInput, SolveResult } from "kzkt/simulation/output";
 
 /**
  * Why more replicas do not clear a finding:
@@ -54,14 +54,14 @@ export interface ResolvedFix {
 export class FixUnreachable extends Error {
   readonly reason: FixUnreachableReason;
   /** The one subject with no fix, because a finding can name several. */
-  readonly subject: FindingSubject;
+  readonly subject: IssueSubject;
   /** Set for `stillFails`. */
   readonly remaining: RemainingFailure | undefined;
 
   constructor(
     message: string,
     reason: FixUnreachableReason,
-    subject: FindingSubject,
+    subject: IssueSubject,
     remaining?: RemainingFailure,
   ) {
     super(message);
@@ -270,7 +270,7 @@ interface CapacityFix {
  */
 interface FixContext {
   rule: Rule;
-  subject: FindingSubject;
+  subject: IssueSubject;
   design: Design;
   components: ReadonlyMap<string, ComponentDefinition>;
   solution: SolveResult;
@@ -321,7 +321,7 @@ const requireEdgeSubject = (context: FixContext, valueSource: string): EdgeSubje
 type CapacityFixKind = Exclude<NonNullable<ChangeFix["valueFrom"]>["kind"], "callerWait">;
 
 interface CapacitySearch {
-  subjectKind: FindingSubject["kind"];
+  subjectKind: IssueSubject["kind"];
   /** The figure that the rule states a boundary for, where it states one. */
   read: (solution: SolveResult, subjectId: string) => number | undefined;
   isCleared: (
@@ -486,7 +486,7 @@ const requireSizedNode = (context: FixContext, kind: CapacityFixKind): NodeInsta
 const readUnreachableReason = (
   { solution, hasRoom }: Trial,
   nodeId: string,
-  subject: FindingSubject,
+  subject: IssueSubject,
   kind: CapacityFixKind,
 ): FixUnreachableReason => {
   if (solution.status !== "converged") return "unsettled";
@@ -771,7 +771,7 @@ const buildTrafficSolver = (
 /** The change that the `field` of a rule's fix names, for one subject. */
 const resolveChange = (
   rule: ChangeRule,
-  subject: FindingSubject,
+  subject: IssueSubject,
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
   solution: SolveResult,
@@ -797,7 +797,7 @@ const resolveChange = (
 
 export const resolveFix = (
   rule: ChangeRule,
-  subject: FindingSubject,
+  subject: IssueSubject,
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
   solution: SolveResult,
@@ -874,7 +874,7 @@ const resolveSizesTogether = (
  */
 export const resolveFixForFinding = (
   rule: ChangeRule,
-  finding: Pick<Finding, "subjects">,
+  finding: Pick<Issue, "subjects">,
   design: Design,
   components: ReadonlyMap<string, ComponentDefinition>,
   solution: SolveResult,

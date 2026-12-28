@@ -32,17 +32,17 @@ import { StatusIcon } from "./status-icon";
 import { SubjectLink } from "./subject-link";
 
 import type { ErrorSources } from "kzkt/simulation/figure-sources";
-import type { Finding, NodeState } from "kzkt/simulation/output";
+import type { Issue, NodeState } from "kzkt/simulation/output";
 
 interface BadgeContext {
   state: NodeState;
   /** The finding that the status mark stands for too. */
-  explanation: Finding | undefined;
+  explanation: Issue | undefined;
   /** The finding with a badge of its own, where the panel is kept and so can be pressed. */
-  pressable: Finding | undefined;
+  pressable: Issue | undefined;
   cause: NodeCause | undefined;
   /** The issues at the cause, where this node fails only because of them. */
-  causeIssues: readonly Finding[];
+  causeIssues: readonly Issue[];
   errorSources: ErrorSources;
   shedAbove: number;
   /** A component that states neither a rate nor a pool has no utilisation to show. */
@@ -56,7 +56,7 @@ interface BadgeSectionProps {
 }
 
 interface CauseIssuesProps {
-  issues: readonly Finding[];
+  issues: readonly Issue[];
 }
 
 interface BoardErrorsRowsProps {

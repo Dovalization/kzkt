@@ -30,7 +30,7 @@ import { SubjectLink } from "./subject-link";
 import { useFileLinesByIgnore } from "./use-file-lines-by-ignore";
 
 import type { Rule, Severity } from "kzkt/registry/rule";
-import type { Finding, FindingSubject } from "kzkt/simulation/output";
+import type { Issue, IssueSubject } from "kzkt/simulation/output";
 
 /**
  * What the rules noticed, one line for each issue. An issue on one node or call has its name beside
@@ -38,19 +38,19 @@ import type { Finding, FindingSubject } from "kzkt/simulation/output";
  */
 
 interface IssueLineProps {
-  finding: Finding;
+  finding: Issue;
   onShow: () => void;
 }
 
 interface SeverityOrFixProps {
-  finding: Finding;
+  finding: Issue;
   /** Absent for a finding of the solver, which has no rule. */
   rule: Rule | undefined;
   fixRef: Ref<HTMLButtonElement>;
 }
 
 interface RuleReferenceProps {
-  finding: Finding;
+  finding: Issue;
   /** The words of the fix, where the rule offers one. */
   fixLabel: string | undefined;
   onFix: () => void;
@@ -61,7 +61,7 @@ interface RowExplanationProps extends RuleReferenceProps {
 }
 
 interface IssuePlaceProps {
-  finding: Finding;
+  finding: Issue;
   onSelect: () => void;
 }
 
@@ -70,7 +70,7 @@ interface AlsoFailingProps {
 }
 
 interface IssueRowProps {
-  finding: Finding;
+  finding: Issue;
   onShow: () => void;
   /** What the fix reaches, where the row stands under one subject of several: "on 3 nodes". */
   reach?: string | undefined;
@@ -80,10 +80,10 @@ interface IssueRowProps {
 }
 
 /** Selects what a finding is about, which the inspector then shows. */
-export function useShowFinding(): (finding: Finding) => void {
+export function useShowFinding(): (finding: Issue) => void {
   const interaction = useInteractionStore();
 
-  return (finding: Finding) => {
+  return (finding: Issue) => {
     interaction.getState().setSelection({
       nodes: new Set(
         finding.subjects.filter((subject) => subject.kind === "node").map((subject) => subject.id),
@@ -151,7 +151,7 @@ export function IssuesPanel() {
     return <p className={NO_ISSUES_CLASS}>No issues at the current traffic.</p>;
   }
 
-  const toLine = (finding: Finding) => (
+  const toLine = (finding: Issue) => (
     <IssueLine
       key={finding.ruleId}
       finding={finding}
@@ -186,7 +186,7 @@ const NO_ISSUES_CLASS = "px-3 py-6 text-sm leading-relaxed text-muted-foreground
 const SUBJECT_CLASS = "min-w-0 font-normal text-muted-foreground";
 
 /** "5 calls", or "1 node, 2 calls". */
-const countSubjects = (subjects: readonly FindingSubject[]): string => {
+const countSubjects = (subjects: readonly IssueSubject[]): string => {
   const nodeCount = subjects.filter((subject) => subject.kind === "node").length;
   const callCount = subjects.length - nodeCount;
   return [
@@ -195,7 +195,7 @@ const countSubjects = (subjects: readonly FindingSubject[]): string => {
   ].join(", ");
 };
 
-const toSubjectLinks = (subjects: readonly FindingSubject[]) =>
+const toSubjectLinks = (subjects: readonly IssueSubject[]) =>
   subjects.map((subject) => ({
     key: `${subject.kind}:${subject.id}`,
     linked: toLinkedSubject(subject.kind, subject.id),

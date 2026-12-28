@@ -4,7 +4,7 @@ import { isEmpty, matchSubjects } from "./matcher";
 import type { RuleContext } from "./context";
 import type { Edge, IgnoreEntry } from "kzkt/design/design";
 import type { Rule, Severity } from "kzkt/registry/rule";
-import type { Finding, FindingSubject } from "kzkt/simulation/output";
+import type { Issue, IssueSubject } from "kzkt/simulation/output";
 
 /**
  * Rules in, findings out — then both lists ranked as one.
@@ -32,12 +32,12 @@ const SEVERITY_RANK: Record<Severity, number> = { error: 2, warn: 1, info: 0 };
  * A rule that matches nothing produces nothing. There is no "passed" finding —
  * an advisory surface listing what is fine is a surface nobody reads.
  */
-export const evaluateRules = (rules: readonly Rule[], context: RuleContext): Finding[] =>
+export const evaluateRules = (rules: readonly Rule[], context: RuleContext): Issue[] =>
   rules.flatMap((rule) => {
     const subjects = matchSubjects(rule.match, context);
     if (isEmpty(subjects)) return [];
 
-    const named: FindingSubject[] = [
+    const named: IssueSubject[] = [
       ...[...subjects.nodes].map((id) => ({ kind: "node" as const, id })),
       ...[...subjects.edges].map((id) => ({ kind: "edge" as const, id })),
     ];
@@ -58,10 +58,10 @@ export const evaluateRules = (rules: readonly Rule[], context: RuleContext): Fin
 /** A finding of the solver says that the figures have no end value, so it counts everywhere. */
 const isSolverFindingId = (ruleId: string): boolean => ruleId.startsWith("solve.");
 
-const toSubjectKey = ({ kind, id }: FindingSubject): string => `${kind}:${id}`;
+const toSubjectKey = ({ kind, id }: IssueSubject): string => `${kind}:${id}`;
 
 /** Whether an entry switches the rule of a finding off at this place. */
-const isOffAt = (finding: Finding, placeId: string, off: readonly IgnoreEntry[]): boolean =>
+const isOffAt = (finding: Issue, placeId: string, off: readonly IgnoreEntry[]): boolean =>
   off.some(({ rule, at }) => rule === finding.ruleId && (at === undefined || at === placeId));
 
 /**
@@ -69,7 +69,7 @@ const isOffAt = (finding: Finding, placeId: string, off: readonly IgnoreEntry[])
  * switched-off place covers only itself, so that nothing else is hidden with it.
  */
 const listCoveredKeys = (
-  finding: Finding,
+  finding: Issue,
   calledByEdge: ReadonlyMap<string, string>,
   off: readonly IgnoreEntry[],
 ): string[] =>
@@ -85,11 +85,11 @@ const listCoveredKeys = (
  * To the solver it yields everywhere. What fired counts, also where it yielded in its turn.
  */
 const findReportedFindings = (
-  findings: readonly Finding[],
+  findings: readonly Issue[],
   rules: readonly Rule[],
   edges: readonly Edge[],
   off: readonly IgnoreEntry[],
-): Finding[] => {
+): Issue[] => {
   const calledByEdge = new Map(edges.map((edge) => [edge.id, edge.to.nodeId]));
   const yieldsTo = new Map(rules.map((rule) => [rule.id, new Set(rule.supersededBy)]));
 
@@ -121,7 +121,7 @@ const findReportedFindings = (
  * one naming a single edge more likely to be a detail of it. It is a heuristic,
  * not a truth, and it is the only ranking signal available that is not severity.
  */
-const compareByRank = (left: Finding, right: Finding): number =>
+const compareByRank = (left: Issue, right: Issue): number =>
   SEVERITY_RANK[right.severity] - SEVERITY_RANK[left.severity] ||
   right.subjects.length - left.subjects.length ||
   (left.ruleId < right.ruleId ? -1 : left.ruleId > right.ruleId ? 1 : 0);
@@ -135,14 +135,14 @@ const compareByRank = (left: Finding, right: Finding): number =>
  * returned a fresh array; `toSorted` would say so more plainly but is ES2023,
  * and this project's lib is ES2022 on purpose.
  */
-export const collectFindings = (rules: readonly Rule[], context: RuleContext): Finding[] =>
+export const collectFindings = (rules: readonly Rule[], context: RuleContext): Issue[] =>
   collectSplitFindings(rules, context, []).findings;
 
 /** The part of a finding that `ignore` switches off, and the part that counts. */
 export const splitFinding = (
-  finding: Finding,
+  finding: Issue,
   entries: readonly IgnoreEntry[],
-): { counted: Finding | undefined; ignored: Finding | undefined } => {
+): { counted: Issue | undefined; ignored: Issue | undefined } => {
   const ofRule = entries.filter((entry) => entry.rule === finding.ruleId);
   if (ofRule.some(({ at }) => at === undefined)) return { counted: undefined, ignored: finding };
 
@@ -157,9 +157,9 @@ export const splitFinding = (
   };
 };
 
-export interface SplitFindings {
-  findings: Finding[];
-  ignored: Finding[];
+export interface SplitIssues {
+  findings: Issue[];
+  ignored: Issue[];
 }
 
 /**
@@ -173,7 +173,7 @@ export const collectSplitFindings = (
   ignore: readonly IgnoreEntry[],
   /** What is switched off and stays in the findings, as the config file's rules do in a report. */
   offElsewhere: readonly IgnoreEntry[] = [],
-): SplitFindings => {
+): SplitIssues => {
   const reported = findReportedFindings(
     [...context.solution.findings, ...evaluateRules(rules, context)],
     rules,
@@ -203,10 +203,10 @@ export const collectSplitFindings = (
  * and the second one would be the one nobody knew existed.
  */
 export const buildWorstFindingBySubject = (
-  ranked: readonly Finding[],
-  kind: FindingSubject["kind"],
-): ReadonlyMap<string, Finding> =>
-  ranked.reduce<Map<string, Finding>>((worst, finding) => {
+  ranked: readonly Issue[],
+  kind: IssueSubject["kind"],
+): ReadonlyMap<string, Issue> =>
+  ranked.reduce<Map<string, Issue>>((worst, finding) => {
     finding.subjects.forEach((subject) => {
       if (subject.kind !== kind || worst.has(subject.id)) return;
       worst.set(subject.id, finding);
@@ -216,9 +216,9 @@ export const buildWorstFindingBySubject = (
 
 /** What changed between two lists of findings — `compareSolves`'s counterpart
  *  for the claims a ruleset makes rather than the numbers the solver does. */
-export interface FindingsComparison {
-  cleared: readonly Finding[];
-  appeared: readonly Finding[];
+export interface IssuesComparison {
+  cleared: readonly Issue[];
+  appeared: readonly Issue[];
 }
 
 /**
@@ -230,9 +230,9 @@ export interface FindingsComparison {
  * neither cleared nor newly appeared.
  */
 export const compareFindings = (
-  before: readonly Finding[],
-  after: readonly Finding[],
-): FindingsComparison => {
+  before: readonly Issue[],
+  after: readonly Issue[],
+): IssuesComparison => {
   const afterIds = new Set(after.map((finding) => finding.ruleId));
   const beforeIds = new Set(before.map((finding) => finding.ruleId));
 

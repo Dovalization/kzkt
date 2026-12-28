@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { formatNoEndValue } from "@/board/unsettled-nodes";
 
 import type { Design, Edge } from "kzkt/design/design";
-import type { Finding } from "kzkt/simulation/output";
+import type { Issue } from "kzkt/simulation/output";
 
 const call = (from: string, to: string, mode: Edge["mode"]): Edge => ({
   id: `${from}-${to}`,
@@ -14,7 +14,7 @@ const call = (from: string, to: string, mode: Edge["mode"]): Edge => ({
   fanout: 1,
 });
 
-const neverSettles: Finding = {
+const neverSettles: Issue = {
   ruleId: "solve.did-not-converge",
   severity: "error",
   subjects: [

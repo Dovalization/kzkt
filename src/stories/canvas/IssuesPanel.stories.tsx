@@ -43,7 +43,7 @@ type Story = StoryObj<typeof meta>;
  *
  * A link to an edge wears the edge mark before its two ends.
  */
-export const OneFindingTwoSubjects: Story = {
+export const OneIssueTwoSubjects: Story = {
   decorators: [canvasHarness({ scene: designScene() })],
   play: async ({ canvas, canvasElement, userEvent }) => {
     // Each link to an edge holds one arrow, the edge's mark, and no mark for its ends.

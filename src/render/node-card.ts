@@ -23,7 +23,7 @@ import type { DetailTier } from "@/board/detail-tier";
 import type { Point, Projector } from "@/board/projection";
 import type { WorldRect } from "@/board/projection";
 import type { ComponentDefinition } from "kzkt/registry/component";
-import type { Finding, NodeState } from "kzkt/simulation/output";
+import type { Issue, NodeState } from "kzkt/simulation/output";
 import type { Graphics } from "pixi.js";
 
 /**
@@ -63,7 +63,7 @@ interface CardContext {
    */
   isStepperShown: boolean;
   /** The worst finding naming this node, or nothing on a design it never fired on. */
-  finding: Finding | undefined;
+  finding: Issue | undefined;
   /**
    * What this zoom permits the card to say.
    */
@@ -357,7 +357,7 @@ const renderStatusBadges = (
   position: Point,
   state: NodeState,
   scale: number,
-  finding: Finding | undefined,
+  finding: Issue | undefined,
   opacity: number,
 ): void => {
   const groups = buildStatusBadgeGroups(state, finding);

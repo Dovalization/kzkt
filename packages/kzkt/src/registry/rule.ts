@@ -330,7 +330,7 @@ export const Matcher: z.ZodType<Matcher> = z.lazy(() =>
  * anything is shown, because a surface that is collapsed by default has to
  * decide what the one visible line says.
  *
- * Named rather than inlined on `Rule` so `Finding` and the ranking comparator
+ * Named rather than inlined on `Rule` so `Issue` and the ranking comparator
  * can both refer to it. Three levels against the board's six-level status ramp
  * is deliberate — severity is how much this matters, not how loaded a node is.
  */

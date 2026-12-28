@@ -466,8 +466,8 @@ export function Board({
   }, [solution, solvedReplicaCounts]);
 
   // Its own arm, like every subscription below: one pushed value per effect, so
-  // a change to either is not a reason to re-push both. Findings are a separate
-  // mechanism from the solve rather than a field of it — `FindingsProvider`
+  // a change to either is not a reason to re-push both. Issues are a separate
+  // mechanism from the solve rather than a field of it — `IssuesProvider`
   // nests inside the solution provider precisely to say so.
   useEffect(() => {
     edgeFindingsRef.current = edgeFindings;

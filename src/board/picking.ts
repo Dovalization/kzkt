@@ -22,7 +22,7 @@ import type { EdgeEndNode } from "./edge-geometry";
 import type { Point, Projector, WorldRect } from "./projection";
 import type { Design, EdgeSide } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
-import type { Finding, NodeState } from "kzkt/simulation/output";
+import type { Issue, NodeState } from "kzkt/simulation/output";
 
 /**
  * What the board is currently DRAWING per node, which the pointer has to agree with:
@@ -77,7 +77,7 @@ export interface BoardShowing {
    *
    * Kinds rather than findings — a hit test decides WHAT was pointed at, and
    * which finding that is belongs to whoever renders the answer. Passing
-   * `Finding` here would put a rules-layer type in the geometry.
+   * `Issue` here would put a rules-layer type in the geometry.
    */
   edgeBadges?: ReadonlyMap<string, readonly EdgeBadgeKind[]>;
   /**
@@ -117,7 +117,7 @@ export const buildBoardShowing = (
   },
   hoveredNodeId: string | undefined,
   nodeStates: Readonly<Record<string, NodeState>>,
-  nodeFindings: ReadonlyMap<string, Finding>,
+  nodeFindings: ReadonlyMap<string, Issue>,
   /** The footers the board draws open — `BoardShowing.openFooterNodeIds`. */
   openFooterNodeIds: ReadonlySet<string>,
   edgeBadges: ReadonlyMap<string, readonly EdgeBadgeKind[]>,

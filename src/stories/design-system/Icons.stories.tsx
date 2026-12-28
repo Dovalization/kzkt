@@ -224,7 +224,7 @@ export const AllIcons: Story = {
         </Section>
 
         <Section
-          title="Findings"
+          title="Issues"
           hint="A shape per severity, ranked by ink — SEVERITY_COLOUR carries the rest."
         >
           {(["error", "warn", "info"] as const).map((severity) => (

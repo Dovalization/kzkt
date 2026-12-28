@@ -10,7 +10,7 @@ import type { FixUnreachableReason } from "kzkt/design/fix";
 import type { RemainingFailure } from "kzkt/design/fix-proof";
 import type { Command } from "kzkt/design/history";
 import type { ChangeRule } from "kzkt/registry/rule";
-import type { FindingSubject, SolveInput, SolveResult } from "kzkt/simulation/output";
+import type { IssueSubject, SolveInput, SolveResult } from "kzkt/simulation/output";
 import type { SolveComparison } from "kzkt/simulation/solve-diff";
 import type { SolveStart } from "kzkt/simulation/solver/graph";
 
@@ -21,7 +21,7 @@ import type { SolveStart } from "kzkt/simulation/solver/graph";
 export interface FixAsk {
   kind: "fix";
   rule: ChangeRule;
-  subjects: FindingSubject[];
+  subjects: IssueSubject[];
   input: SolveInput;
   solution: SolveResult;
 }
@@ -31,7 +31,7 @@ export type FixResolution =
   | {
       kind: "unreachable";
       reason: FixUnreachableReason;
-      subject: FindingSubject;
+      subject: IssueSubject;
       remaining?: RemainingFailure;
     };
 

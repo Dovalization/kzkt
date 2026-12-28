@@ -18,11 +18,11 @@ import { useSolution, useSolveInput } from "./solution-provider";
 import { useShowInInspector } from "./use-show-in-inspector";
 
 import type { AskFix, Rule } from "kzkt/registry/rule";
-import type { Finding, FindingSubject } from "kzkt/simulation/output";
+import type { Issue, IssueSubject } from "kzkt/simulation/output";
 import type { ReactElement } from "react";
 
 interface FixActionProps {
-  finding: Finding;
+  finding: Issue;
   /** Absent for a finding of the solver, which has no rule. */
   rule: Rule | undefined;
   /** What the user presses. Without one, a button with the words of `getFixLabel`. */
@@ -32,7 +32,7 @@ interface FixActionProps {
 }
 
 interface AskActionProps {
-  finding: Finding;
+  finding: Issue;
   field: AskFix["field"];
   trigger: NonNullable<FixActionProps["trigger"]> | undefined;
 }
@@ -40,7 +40,7 @@ interface AskActionProps {
 /** What the button for each figure says, the field that it leads to, and what holds the field. */
 const ASK_FIELDS: Record<
   AskFix["field"],
-  { label: string; selector: string; subjectKind: FindingSubject["kind"] }
+  { label: string; selector: string; subjectKind: IssueSubject["kind"] }
 > = {
   networkMs: { label: "Set network time", selector: NETWORK_FIELD, subjectKind: "edge" },
   timeoutMs: { label: "Show timeout", selector: TIMEOUT_FIELD, subjectKind: "edge" },
@@ -52,7 +52,7 @@ const ASK_FIELDS: Record<
 const SET_RATE_LIMIT_LABEL = "Set a rate limit";
 
 /** The words of the board's help with a finding. Undefined where it offers none. */
-export const getFixLabel = (rule: Rule | undefined, finding: Finding): string | undefined => {
+export const getFixLabel = (rule: Rule | undefined, finding: Issue): string | undefined => {
   if (finding.ruleId === NEVER_SETTLES_RULE_ID) return SET_RATE_LIMIT_LABEL;
   if (!rule?.fix) return undefined;
   return rule.fix.kind === "ask" ? ASK_FIELDS[rule.fix.field].label : "Preview fix";

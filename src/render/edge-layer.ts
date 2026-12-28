@@ -34,7 +34,7 @@ import type { RenderableNode } from "./graph-layer";
 import type { EdgeAttachment } from "@/board/edge-attachments";
 import type { Design } from "kzkt/design/design";
 import type { Severity } from "kzkt/registry/rule";
-import type { EdgeState, Finding, SolveResult } from "kzkt/simulation/output";
+import type { EdgeState, Issue, SolveResult } from "kzkt/simulation/output";
 
 /**
  * Edges, their flow and their arrowheads.
@@ -340,7 +340,7 @@ export const renderEdges = (
   /** The marks each edge draws, in row order. The hit test is handed the same map. */
   edgeBadges: ReadonlyMap<string, readonly EdgeBadgeKind[]>,
   /** The worst finding naming each edge, already ranked. Empty is a clean design. */
-  findingByEdge: ReadonlyMap<string, Finding>,
+  findingByEdge: ReadonlyMap<string, Issue>,
   /** The chain the system's p99 waits on, walked from the workload's sources. */
   criticalEdges: ReadonlySet<string>,
   /** The edges a selected or hovered card waits on, which brighten to say so. */
@@ -598,7 +598,7 @@ export const buildEdgeBadges = (
   design: Design,
   byId: Map<string, RenderableNode>,
   edgeBadges: ReadonlyMap<string, readonly EdgeBadgeKind[]>,
-  findingByEdge: ReadonlyMap<string, Finding>,
+  findingByEdge: ReadonlyMap<string, Issue>,
   /** How far each node's bottom port sits below its card — `getOpenFooterDrop`. */
   getFooterDrop: (nodeId: string) => number,
   /** The replica count each node ran — `BoardViewState.solvedReplicaCounts`. */

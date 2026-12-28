@@ -43,7 +43,7 @@ import { useShowInInspector } from "./use-show-in-inspector";
 import type { FixAsk, FixResolution } from "./solve-protocol";
 import type { Command } from "kzkt/design/history";
 import type { ChangeRule } from "kzkt/registry/rule";
-import type { Finding, SolveResult } from "kzkt/simulation/output";
+import type { Issue, SolveResult } from "kzkt/simulation/output";
 import type { ReactElement } from "react";
 
 /**
@@ -59,7 +59,7 @@ import type { ReactElement } from "react";
  */
 
 interface FixPreviewProps {
-  finding: Finding;
+  finding: Issue;
   rule: ChangeRule;
   /**
    * What opens it. Cloned with an `onClick`, so it has to be a single element
@@ -120,7 +120,7 @@ type Outcome =
 interface PendingFix {
   ruleId: string;
   ask: FixAsk;
-  currentFindings: Finding[];
+  currentFindings: Issue[];
   /** The switched-off rules, but the one that the fix is for. */
   ignoredRuleIds: ReadonlySet<string>;
   /** The trigger was pressed with the keyboard. */

@@ -15,7 +15,7 @@ import type { Design } from "kzkt/design/design";
  * The gate, through the provider rather than through its predicate.
  *
  * `tests/scenario/findings-gate.test.ts` covers `shouldWithholdFindings` — the decision.
- * What it cannot reach is whether `FindingsProvider` asks it, and whether the
+ * What it cannot reach is whether `IssuesProvider` asks it, and whether the
  * answer survives four layers of context to the consumers that read it. That is
  * the half Phase 4.5 step 4 asks for, and the half a pure function cannot
  * give: the provider could stop calling the gate entirely and every existing
@@ -35,7 +35,7 @@ const scenarioOrThrow = () => {
 };
 
 /** The findings that reached a consumer, as text an assertion can read. */
-function FindingsProbe() {
+function IssuesProbe() {
   const findings = useFindings();
 
   return <output data-testid="findings">{findings.map((each) => each.ruleId).join(" ")}</output>;
@@ -44,7 +44,7 @@ function FindingsProbe() {
 const mount = (scene: CanvasScene) =>
   render(
     <CanvasProviders scene={scene}>
-      <FindingsProbe />
+      <IssuesProbe />
     </CanvasProviders>,
   );
 

@@ -31,7 +31,7 @@ import type { PoolWaits } from "./closed-network";
 import type { Means } from "./lognormal";
 import type { Design, Edge, NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
-import type { FindingSubject, SolveInput } from "kzkt/simulation/output";
+import type { IssueSubject, SolveInput } from "kzkt/simulation/output";
 
 export interface DesignIndexEntry {
   node: NodeInstance;
@@ -424,7 +424,7 @@ export type KeyedField = "fanout" | "trafficShare" | "timeoutMs" | "retry" | "ra
 /** A node or edge value that names a request class the workload does not declare. */
 export type UnknownRequestClassValue =
   | {
-      subject: FindingSubject;
+      subject: IssueSubject;
       name: string;
       field: "carries";
       requestClassIds: readonly string[];
@@ -432,7 +432,7 @@ export type UnknownRequestClassValue =
       isCarryingNothing: boolean;
     }
   | {
-      subject: FindingSubject;
+      subject: IssueSubject;
       name: string;
       field: KeyedField;
       requestClassId: string;
@@ -463,7 +463,7 @@ export const findUnknownRequestClassValues = (
   );
 
   const edgeValues = input.design.edges.flatMap((edge): UnknownRequestClassValue[] => {
-    const subject: FindingSubject = { kind: "edge", id: edge.id };
+    const subject: IssueSubject = { kind: "edge", id: edge.id };
     const name = getEdgeDisplayName(
       edge.id,
       input.design,

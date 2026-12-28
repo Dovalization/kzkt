@@ -33,8 +33,8 @@ import type { ComponentDefinition } from "kzkt/registry/component";
 import type { Severity } from "kzkt/registry/rule";
 import type {
   EdgeState,
-  Finding,
-  FindingSubject,
+  Issue,
+  IssueSubject,
   LatencySplit,
   NodeState,
   SolveInput,
@@ -296,7 +296,7 @@ const withPastBreakEdges = (
 /** The nodes of a cycle that never settles show `unconverged`, from the same issue the board reads. */
 const withUnconvergedStatus = (
   nodes: Record<string, NodeState>,
-  findings: readonly Finding[],
+  findings: readonly Issue[],
 ): Record<string, NodeState> => {
   const unconvergedNodeIds = new Set(findNeverSettlingNodeIds(findings));
   if (unconvergedNodeIds.size === 0) return nodes;
@@ -494,7 +494,7 @@ interface SolveFacts {
   getNodeName: (nodeId: string) => string;
 }
 
-interface SolveFinding {
+interface SolveIssue {
   ruleId: string;
   /** Whether a config file can stop it from blocking a build. */
   isSwitchable: boolean;
@@ -507,7 +507,7 @@ interface SolveFinding {
    * Entries with nothing to quote spell it `() =>`, which keeps one shape.
    */
   message: (facts: SolveFacts) => string;
-  /** The two texts are static on purpose: they explain the CLASS. See `Finding`. */
+  /** The two texts are static on purpose: they explain the CLASS. See `Issue`. */
   meaning: string;
   howToFix: string;
   /** The fix for this design, with its names, where one can be found. `kzkt explain` shows `howToFix`. */
@@ -519,16 +519,16 @@ interface SolveFinding {
    * reporting whether or not `getDivergence` could pick a node to blame, so
    * `when` has already decided it fires.
    */
-  subjects: (facts: SolveFacts) => FindingSubject[];
+  subjects: (facts: SolveFacts) => IssueSubject[];
 }
 
-const toNodeSubjects = (ids: readonly string[]): FindingSubject[] =>
+const toNodeSubjects = (ids: readonly string[]): IssueSubject[] =>
   ids.map((id) => ({ kind: "node", id }));
 
-const listDivergentSubjects = ({ flow }: SolveFacts): FindingSubject[] =>
+const listDivergentSubjects = ({ flow }: SolveFacts): IssueSubject[] =>
   toNodeSubjects(flow.divergence ? [flow.divergence.nodeId] : []);
 
-const listLoopSubjects = (facts: SolveFacts): FindingSubject[] =>
+const listLoopSubjects = (facts: SolveFacts): IssueSubject[] =>
   facts.flow.divergingCycle
     ? toNodeSubjects(facts.flow.divergingCycle.nodeIds)
     : listDivergentSubjects(facts);
@@ -580,7 +580,7 @@ const describeGrowth = ({ flow, getNodeName }: SolveFacts): string => {
 };
 
 /** The nodes that the text of "Figures keep moving" names. */
-const listMovingSubjects = ({ lastIterations }: SolveFacts): FindingSubject[] => {
+const listMovingSubjects = ({ lastIterations }: SolveFacts): IssueSubject[] => {
   const cause = lastIterations?.cause;
   const causeIds =
     cause === undefined
@@ -599,7 +599,7 @@ const isStalled = ({ flow }: SolveFacts): boolean =>
   (flow.status === "oscillating" || flow.status === "unfinished") &&
   flow.unsettledCycleNodeIds.length === 0;
 
-const SOLVE_FINDINGS: readonly SolveFinding[] = [
+const SOLVE_FINDINGS: readonly SolveIssue[] = [
   {
     ruleId: "solve.did-not-converge",
     isSwitchable: false,
@@ -734,7 +734,7 @@ const describeUnknownRequestClassValue = (unknown: UnknownRequestClassValue): st
 const describeBoundedValue = ({ subject, field, given, used }: BoundedValue): string =>
   `${field}${subject === undefined ? "" : ` on ${subject.id}`} is ${String(given)}, and the solve used ${used === undefined ? "the default" : String(used)}`;
 
-const listUniqueSubjects = (boundedValues: readonly BoundedValue[]): FindingSubject[] => [
+const listUniqueSubjects = (boundedValues: readonly BoundedValue[]): IssueSubject[] => [
   ...new Map(
     boundedValues.flatMap(({ subject }) =>
       subject ? [[`${subject.kind}:${subject.id}`, subject] as const] : [],
@@ -754,7 +754,7 @@ export const SOLVE_FINDING_CATALOGUE = SOLVE_FINDINGS.map(
   }),
 );
 
-const solveFindings = (facts: SolveFacts): Finding[] =>
+const solveFindings = (facts: SolveFacts): Issue[] =>
   SOLVE_FINDINGS.filter((spec) => spec.when(facts)).map(
     ({ ruleId, severity, title, message, meaning, howToFix, describeFixInDesign, subjects }) => ({
       ruleId,

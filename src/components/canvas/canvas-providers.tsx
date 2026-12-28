@@ -2,7 +2,7 @@
 
 import { AttemptProvider } from "./attempt-provider";
 import { DesignProvider } from "./design-provider";
-import { FindingsProvider } from "./findings-provider";
+import { IssuesProvider } from "./findings-provider";
 import { HeadroomProvider } from "./headroom-provider";
 import { InteractionProvider } from "./interaction-provider";
 import { KeptMarkKeeper } from "./kept-mark-keeper";
@@ -24,9 +24,9 @@ import type { ReactNode } from "react";
  *   Solution     solve(design, workload, trafficFactor) — needs both above
  *   Attempt      what has been submitted, and whether findings are showing —
  *                submitting freezes the solve input, so it reads Solution
- *   Findings     rules over the solution, gated by Attempt
+ *   Issues     rules over the solution, gated by Attempt
  *
- * Attempt and Findings look mergeable and are not. `AttemptState` folds in
+ * Attempt and Issues look mergeable and are not. `AttemptState` folds in
  * `usdPerCostUnit`, which a keystroke-buffered field in `scenario-panel.tsx` moves, so
  * one shared value would re-render every findings reader — the board included —
  * on each character typed into it. The split is buying render isolation, not
@@ -47,10 +47,10 @@ export function CanvasProviders({ children, scene }: CanvasProvidersProps) {
         <SelectionKeeper />
         <SolutionProvider>
           <AttemptProvider>
-            <FindingsProvider>
+            <IssuesProvider>
               <KeptMarkKeeper />
               <HeadroomProvider>{children}</HeadroomProvider>
-            </FindingsProvider>
+            </IssuesProvider>
           </AttemptProvider>
         </SolutionProvider>
       </InteractionProvider>

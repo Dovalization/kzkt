@@ -15,7 +15,7 @@ import { BADGE_LEVEL_COLOUR, STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colou
 import { Section } from "../design-system/scaffold";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import type { Finding, NodeState } from "kzkt/simulation/output";
+import type { Issue, NodeState } from "kzkt/simulation/output";
 
 /**
  * The footer under a node's card, which holds its badge row, drawn from the geometry the
@@ -58,7 +58,7 @@ const state = (over: Partial<NodeState>): NodeState => ({
   ...over,
 });
 
-const errorFinding: Finding = {
+const errorFinding: Issue = {
   ruleId: "sync.without-timeout-into-saturated",
   severity: "error",
   subjects: [{ kind: "node", id: "api" }],
@@ -71,7 +71,7 @@ const errorFinding: Finding = {
 interface Row {
   name: string;
   state: NodeState;
-  finding?: Finding;
+  finding?: Issue;
   /** The body row that writes the status, as label and value, which the play function checks. */
   statusRow: string;
 }

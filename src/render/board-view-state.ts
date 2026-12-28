@@ -9,7 +9,7 @@ import type { Camera, Point } from "@/board/projection";
 import type { LinkedSubject, MarkerPlacement } from "@/board/subject-links";
 import type { Design } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
-import type { Finding, SolveResult } from "kzkt/simulation/output";
+import type { Issue, SolveResult } from "kzkt/simulation/output";
 
 /**
  * Everything the board draws from — pushed in, never read from a store. That
@@ -53,7 +53,7 @@ export interface BoardViewState {
    * The worst finding naming each edge, keyed by edge id. Empty until the first
    * solve, and empty for a design nothing fired on.
    */
-  edgeFindings: ReadonlyMap<string, Finding>;
+  edgeFindings: ReadonlyMap<string, Issue>;
   /**
    * The marks each edge draws, in row order — the same map the hit test is given.
    *
@@ -66,7 +66,7 @@ export interface BoardViewState {
    * The worst finding naming each NODE, for its badge row.
    *
    */
-  nodeFindings: ReadonlyMap<string, Finding>;
+  nodeFindings: ReadonlyMap<string, Issue>;
   /**
    * The cards whose footer is open, hold included. Decided upstream, because the pointer
    * reads the same set: bottom ports and bottom-side edge ends snap to it, and only the

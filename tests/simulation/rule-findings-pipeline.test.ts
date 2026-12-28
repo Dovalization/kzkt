@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Design, Edge } from "kzkt/design/design";
 import type { Matcher, Rule } from "kzkt/registry/rule";
-import type { Finding } from "kzkt/simulation/output";
+import type { Issue } from "kzkt/simulation/output";
 
 const SOLVER_FINDING_IDS = ["solve.did-not-converge"];
 
@@ -391,12 +391,12 @@ describe("supersededBy", () => {
  * The reduction the board depends on: one chip per edge, and it must be the
  * same finding the panel puts at the top of the list for that edge.
  *
- * Findings are built here rather than solved for, because what is under test is
+ * Issues are built here rather than solved for, because what is under test is
  * the reduction over an ALREADY-RANKED list — feeding it a real solve would
  * test `byRank` a second time and say nothing about this.
  */
 describe("buildWorstFindingBySubject", () => {
-  const finding = (ruleId: string, severity: Rule["severity"], edges: string[]): Finding => ({
+  const finding = (ruleId: string, severity: Rule["severity"], edges: string[]): Issue => ({
     ruleId,
     severity,
     subjects: edges.map((id) => ({ kind: "edge", id })),
@@ -422,7 +422,7 @@ describe("buildWorstFindingBySubject", () => {
   });
 
   it("ignores the nodes a finding names", () => {
-    const mixed: Finding = {
+    const mixed: Issue = {
       ...finding("mixed", "error", ["a"]),
       subjects: [
         { kind: "node", id: "api" },
@@ -463,7 +463,7 @@ describe("buildWorstFindingBySubject", () => {
  * `ruleId`, the same unit `evaluateRules` itself produces one finding per.
  */
 describe("compareFindings", () => {
-  const finding = (ruleId: string, edges: string[] = ["a"]): Finding => ({
+  const finding = (ruleId: string, edges: string[] = ["a"]): Issue => ({
     ruleId,
     severity: "warn",
     subjects: edges.map((id) => ({ kind: "edge", id })),

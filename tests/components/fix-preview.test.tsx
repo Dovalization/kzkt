@@ -23,7 +23,7 @@ import { useInteraction, useInteractionStore } from "@/components/canvas/interac
 import { useSolveInput } from "@/components/canvas/solution-provider";
 
 import type { Design } from "kzkt/design/design";
-import type { Finding, SolveResult } from "kzkt/simulation/output";
+import type { Issue, SolveResult } from "kzkt/simulation/output";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /** What the preview of a fix says: what changes and where, what the design does, and what is wrong. */
@@ -233,7 +233,7 @@ describe("the message of a fix", () => {
       resultingSystem: system(900),
       movedLimits: [limit],
       largeSizes: [large],
-      remainingIssue: issue as Finding,
+      remainingIssue: issue as Issue,
     };
 
     expect(kindOf(all)).toBe("servesLess");
@@ -246,8 +246,8 @@ describe("the message of a fix", () => {
   });
 
   it("is never silent about an issue that stays", () => {
-    expect(kindOf({ remainingIssue: issue as Finding })).toBe("keepsIssue");
-    expect(readApplyTone({ kind: "keepsIssue", issue: issue as Finding })).toBe("warning");
+    expect(kindOf({ remainingIssue: issue as Issue })).toBe("keepsIssue");
+    expect(readApplyTone({ kind: "keepsIssue", issue: issue as Issue })).toBe("warning");
   });
 });
 

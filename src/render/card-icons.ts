@@ -26,7 +26,7 @@ import {
 
 import type { RenderableNode } from "./graph-layer";
 import type { Projector } from "@/board/projection";
-import type { Finding } from "kzkt/simulation/output";
+import type { Issue } from "kzkt/simulation/output";
 
 /** The pools of the icons on a card's own stage, one per kind of mark. */
 export interface CardIconPools {
@@ -44,7 +44,7 @@ export const renderCardIcons = (
   pools: CardIconPools,
   projector: Projector,
   renderables: readonly RenderableNode[],
-  nodeFindings: ReadonlyMap<string, Finding>,
+  nodeFindings: ReadonlyMap<string, Issue>,
   tier: DetailTier,
   getFooterOpening: (nodeId: string) => number,
 ): void => {

@@ -37,7 +37,7 @@ import type { HeaderReading } from "./node-readings";
 import type { NameAs, StatusFigure, StatusForm, StatusSize } from "./status-section";
 import type { NodeInstance } from "kzkt/design/design";
 import type { ComponentDefinition } from "kzkt/registry/component";
-import type { Finding, NodeState } from "kzkt/simulation/output";
+import type { Issue, NodeState } from "kzkt/simulation/output";
 import type { ReactNode } from "react";
 
 interface NodeStatusSectionProps {
@@ -60,7 +60,7 @@ interface NodeStatusSectionProps {
 }
 
 interface IssuesProps {
-  findings: readonly Finding[];
+  findings: readonly Issue[];
 }
 
 type IssuesLineProps = IssuesProps;
@@ -112,7 +112,7 @@ const toFigure = (reading: HeaderReading): StatusFigure => ({
   tone: reading.tone,
 });
 
-const isOnThisNode = (nodeId: string) => (finding: Finding) =>
+const isOnThisNode = (nodeId: string) => (finding: Issue) =>
   finding.subjects.some((subject) => subject.kind === "node" && subject.id === nodeId);
 
 /**
@@ -267,7 +267,7 @@ function StatusPanel({ now, figure, bar, after }: StatusPanelProps) {
  * Where a finding is about more than one thing, its fix reaches all of them: "on 3 nodes", "on 1 node
  * and 2 calls". A finding about this one thing alone has nothing to say.
  */
-const describeReach = (finding: Finding): string | undefined => {
+const describeReach = (finding: Issue): string | undefined => {
   if (finding.subjects.length < 2) return undefined;
   const nodeCount = finding.subjects.filter((subject) => subject.kind === "node").length;
   const callCount = finding.subjects.length - nodeCount;

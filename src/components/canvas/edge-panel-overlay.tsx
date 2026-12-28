@@ -23,7 +23,7 @@ import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider
 import { StatusIcon } from "./status-icon";
 
 import type { Edge } from "kzkt/design/design";
-import type { Finding } from "kzkt/simulation/output";
+import type { Issue } from "kzkt/simulation/output";
 
 interface EdgeOverlayPanelProps {
   /** The board's host, for turning a host-relative rect into a client one. */
@@ -35,7 +35,7 @@ interface EdgePanelContent {
   tone: Tone;
   body: ReactNode;
   /** The issue of the mark, where the panel is about it and can offer its fix. */
-  finding: Finding | undefined;
+  finding: Issue | undefined;
 }
 
 interface ModeNoteProps {
@@ -152,7 +152,7 @@ const useEdgePanelContent = (
   return { tone: "status-idle", body, finding: undefined };
 };
 
-const buildIssueContent = (finding: Finding): EdgePanelContent => {
+const buildIssueContent = (finding: Issue): EdgePanelContent => {
   const tone = SEVERITY_COLOUR[finding.severity];
   const icon = <StatusIcon severity={finding.severity} aria-hidden />;
   const body = (
