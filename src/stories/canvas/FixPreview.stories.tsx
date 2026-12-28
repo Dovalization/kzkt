@@ -22,7 +22,7 @@ import type { ChangeRule } from "kzkt/registry/rule";
  * design again with the change applied. What goes as expected is not said. A yellow or a red message
  * says what does not.
  *
- * Each story is a starter of the registry with a real finding, so no figure is written by hand.
+ * Each story is a starter of the registry with a real issue, so no figure is written by hand.
  */
 
 interface FixOfProps {
@@ -35,11 +35,11 @@ interface FixOfProps {
 
 function FixOf({ ruleId, trafficFactor = 1, adjust }: FixOfProps) {
   const solvedTrafficFactor = useSolveInput().trafficFactor;
-  const finding = useIssues().find((each) => each.ruleId === ruleId);
+  const issue = useIssues().find((each) => each.ruleId === ruleId);
   const rule = rules.filter(hasChangeFix).find((each) => each.id === ruleId);
   if (solvedTrafficFactor !== trafficFactor) return null;
-  if (!finding || !rule) return <p>The design has no issue of the rule {ruleId}.</p>;
-  return <FixPreview finding={finding} rule={adjust ? adjust(rule) : rule} />;
+  if (!issue || !rule) return <p>The design has no issue of the rule {ruleId}.</p>;
+  return <FixPreview issue={issue} rule={adjust ? adjust(rule) : rule} />;
 }
 
 const screen = within(document.body);

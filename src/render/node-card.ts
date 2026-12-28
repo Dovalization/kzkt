@@ -62,8 +62,8 @@ interface CardContext {
    * a plate nobody can see must not be hittable either.
    */
   isStepperShown: boolean;
-  /** The worst finding naming this node, or nothing on a design it never fired on. */
-  finding: Issue | undefined;
+  /** The worst issue naming this node, or nothing on a design it never fired on. */
+  issue: Issue | undefined;
   /**
    * What this zoom permits the card to say.
    */
@@ -108,7 +108,7 @@ export const renderCard = (
   graphics: Graphics,
   projector: Projector,
   { position, component, state, nominalRps, unsettled }: RenderableNode,
-  { selected, isLinked, isStepperShown, finding, tier, footerDrop, footerOpening }: CardContext,
+  { selected, isLinked, isStepperShown, issue, tier, footerDrop, footerOpening }: CardContext,
 ): void => {
   graphics.clear();
 
@@ -156,7 +156,7 @@ export const renderCard = (
     renderUtilisationBar(graphics, projector, position, state, component, nominalRps, scale);
     // At every tier: at `shape` a badge is a plain disc, and its colour still reads.
     if (footerOpening > 0) {
-      renderStatusBadges(graphics, projector, position, state, scale, finding, footerOpening);
+      renderStatusBadges(graphics, projector, position, state, scale, issue, footerOpening);
     }
   }
 
@@ -357,10 +357,10 @@ const renderStatusBadges = (
   position: Point,
   state: NodeState,
   scale: number,
-  finding: Issue | undefined,
+  issue: Issue | undefined,
   opacity: number,
 ): void => {
-  const groups = buildStatusBadgeGroups(state, finding);
+  const groups = buildStatusBadgeGroups(state, issue);
   const badgeGroupCounts = toBadgeGroupCounts(groups);
 
   groups.forEach((group, groupIndex) => {

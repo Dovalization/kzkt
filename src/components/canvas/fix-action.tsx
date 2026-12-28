@@ -22,8 +22,8 @@ import type { Issue, IssueSubject } from "kzkt/simulation/output";
 import type { ReactElement } from "react";
 
 interface FixActionProps {
-  finding: Issue;
-  /** Absent for a finding of the solver, which has no rule. */
+  issue: Issue;
+  /** Absent for an issue of the solver, which has no rule. */
   rule: Rule | undefined;
   /** What the user presses. Without one, a button with the words of `getFixLabel`. */
   trigger?: ReactElement<{ onClick?: () => void }>;
@@ -32,7 +32,7 @@ interface FixActionProps {
 }
 
 interface AskActionProps {
-  finding: Issue;
+  issue: Issue;
   field: AskFix["field"];
   trigger: NonNullable<FixActionProps["trigger"]> | undefined;
 }
@@ -51,23 +51,23 @@ const ASK_FIELDS: Record<
 /** The button where the load of a loop never settles. */
 const SET_RATE_LIMIT_LABEL = "Set a rate limit";
 
-/** The words of the board's help with a finding. Undefined where it offers none. */
-export const getFixLabel = (rule: Rule | undefined, finding: Issue): string | undefined => {
-  if (finding.ruleId === NEVER_SETTLES_RULE_ID) return SET_RATE_LIMIT_LABEL;
+/** The words of the board's help with an issue. Undefined where it offers none. */
+export const getFixLabel = (rule: Rule | undefined, issue: Issue): string | undefined => {
+  if (issue.ruleId === NEVER_SETTLES_RULE_ID) return SET_RATE_LIMIT_LABEL;
   if (!rule?.fix) return undefined;
   return rule.fix.kind === "ask" ? ASK_FIELDS[rule.fix.field].label : "Preview fix";
 };
 
-/** The board's help with a finding: a fix to preview, or the way to a figure only the user knows. */
-export function FixAction({ finding, rule, trigger, findFocusAfterApply }: FixActionProps) {
-  if (finding.ruleId === NEVER_SETTLES_RULE_ID) {
-    return <RateLimitAction finding={finding} trigger={trigger} />;
+/** The board's help with an issue: a fix to preview, or the way to a figure only the user knows. */
+export function FixAction({ issue, rule, trigger, findFocusAfterApply }: FixActionProps) {
+  if (issue.ruleId === NEVER_SETTLES_RULE_ID) {
+    return <RateLimitAction issue={issue} trigger={trigger} />;
   }
   if (!rule?.fix) return null;
   if (hasChangeFix(rule)) {
     return (
       <FixPreview
-        finding={finding}
+        issue={issue}
         rule={rule}
         findFocusAfterApply={findFocusAfterApply}
         {...(trigger && { trigger })}
@@ -75,20 +75,20 @@ export function FixAction({ finding, rule, trigger, findFocusAfterApply }: FixAc
     );
   }
   return rule.fix.kind === "ask" ? (
-    <AskAction finding={finding} field={rule.fix.field} trigger={trigger} />
+    <AskAction issue={issue} field={rule.fix.field} trigger={trigger} />
   ) : null;
 }
 
 /**
- * Leads to the figure on the first subject of the finding that holds it, and changes nothing. A
- * subject with the figure leaves the finding, so the next press leads to the next subject.
+ * Leads to the figure on the first subject of the issue that holds it, and changes nothing. A
+ * subject with the figure leaves the issue, so the next press leads to the next subject.
  */
-function AskAction({ finding, field, trigger }: AskActionProps) {
+function AskAction({ issue, field, trigger }: AskActionProps) {
   const showInInspector = useShowInInspector();
   const { label, selector, subjectKind } = ASK_FIELDS[field];
 
   const showField = (): void => {
-    const holder = finding.subjects.find((subject) => subject.kind === subjectKind);
+    const holder = issue.subjects.find((subject) => subject.kind === subjectKind);
     if (holder) showInInspector(toLinkedSubject(holder.kind, holder.id), selector);
   };
 
@@ -105,11 +105,11 @@ function AskAction({ finding, field, trigger }: AskActionProps) {
  * Leads to the rate limit of the busiest node on a loop whose load never settles, and changes
  * nothing: the user knows what the limit is.
  */
-function RateLimitAction({ finding, trigger }: Omit<AskActionProps, "field">) {
+function RateLimitAction({ issue, trigger }: Omit<AskActionProps, "field">) {
   const showInInspector = useShowInInspector();
   const solution = useSolution();
   const { design } = useSolveInput();
-  const loopNodeIds = finding.subjects.flatMap((subject) =>
+  const loopNodeIds = issue.subjects.flatMap((subject) =>
     subject.kind === "node" ? [subject.id] : [],
   );
   const getOfferedRps = (nodeId: string): number => solution.nodes[nodeId]?.offeredRps ?? 0;

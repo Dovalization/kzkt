@@ -367,7 +367,7 @@ describe("a malformed rule", () => {
 
   it("rejects an empty comparison, which would match every number", () => {
     // The failure this gate exists for. It parses as a rule, it names a real
-    // archetype, and it fires on every datastore in every design — a finding
+    // archetype, and it fires on every datastore in every design — an issue
     // that is always true carries nothing, and looks deliberate.
     expect(() => parseBrokenRule("rule-empty-comparison.yaml")).toThrow(
       /matches every number[\s\S]*always fires/,

@@ -4,7 +4,7 @@ import { findStatusExplanation, listMarkIssues } from "@/board/status-explanatio
 
 import type { Issue, NodeState } from "kzkt/simulation/output";
 
-const finding = (ruleId: string, nodeIds: string[]): Issue => ({
+const issue = (ruleId: string, nodeIds: string[]): Issue => ({
   ruleId,
   severity: "warn",
   subjects: nodeIds.map((id) => ({ kind: "node", id })),
@@ -19,9 +19,9 @@ const nodes = {
   quiet: { status: "healthy" },
 } as unknown as Record<string, NodeState>;
 
-const POOL = finding("service.thread-pool-full", ["full", "quiet"]);
+const POOL = issue("service.thread-pool-full", ["full", "quiet"]);
 
-describe("a finding that explains a node's status", () => {
+describe("an issue that explains a node's status", () => {
   it("takes no mark of its own on the node in that status, and keeps its other marks", () => {
     const [marked] = listMarkIssues([POOL], nodes);
 
@@ -33,8 +33,8 @@ describe("a finding that explains a node's status", () => {
     expect(findStatusExplanation([POOL], "quiet", "healthy")).toBeUndefined();
   });
 
-  it("leaves a finding whose rule matches no status with its mark", () => {
-    const other = finding("datastore.too-small-without-its-cache", ["full"]);
+  it("leaves an issue whose rule matches no status with its mark", () => {
+    const other = issue("datastore.too-small-without-its-cache", ["full"]);
 
     expect(listMarkIssues([other], nodes)[0]?.subjects).toHaveLength(1);
   });

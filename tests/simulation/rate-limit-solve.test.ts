@@ -216,26 +216,26 @@ describe("a limit for each request class puts its refusals on the class it limit
         { design, workload: workload(100), registryVersion: "rate-limit" },
         { components: COMPONENTS },
       );
-      const findings = collectIssues(
+      const issues = collectIssues(
         rules,
         buildRuleContext(design, solution, COMPONENTS, workload(100)),
       );
-      return { solution, findings };
+      return { solution, issues };
     };
 
     const browseAmplification = (gateway: Partial<NodeInstance>) =>
       split(gateway, retried, {}).solution.edges["browse"]?.amplification;
     const retryIssueSubjects = split(limitedCheckout, {}, retried)
-      .findings.filter((finding) => finding.ruleId === "retry.into-rate-limit")
-      .flatMap((finding) => finding.subjects.map((subject) => subject.id));
+      .issues.filter((issue) => issue.ruleId === "retry.into-rate-limit")
+      .flatMap((issue) => issue.subjects.map((subject) => subject.id));
 
     expect(browseAmplification(limitedCheckout)).toBe(browseAmplification({}));
     expect(retryIssueSubjects).toEqual(["buy"]);
 
     const bothRetried = split(limitedCheckout, retried, retried);
-    const bothRetriedSubjects = bothRetried.findings
-      .filter((finding) => finding.ruleId === "retry.into-rate-limit")
-      .flatMap((finding) => finding.subjects.map((subject) => subject.id));
+    const bothRetriedSubjects = bothRetried.issues
+      .filter((issue) => issue.ruleId === "retry.into-rate-limit")
+      .flatMap((issue) => issue.subjects.map((subject) => subject.id));
 
     expect(bothRetried.solution.edges["browse"]?.amplification).toBeGreaterThan(1);
     expect(bothRetriedSubjects).toEqual(["buy"]);
@@ -265,8 +265,8 @@ describe("a retry on one edge into a limit for each request class", () => {
       { components: COMPONENTS },
     );
     return collectIssues(rules, buildRuleContext(retried, solution, COMPONENTS, workload(100)))
-      .filter((finding) => finding.ruleId === "retry.into-rate-limit")
-      .flatMap((finding) => finding.subjects.map((subject) => subject.id));
+      .filter((issue) => issue.ruleId === "retry.into-rate-limit")
+      .flatMap((issue) => issue.subjects.map((subject) => subject.id));
   };
 
   it("stays quiet where the edge retries only a class that the limit lets through", () => {

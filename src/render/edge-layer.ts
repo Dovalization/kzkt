@@ -339,7 +339,7 @@ export const renderEdges = (
   selectedEdgeIds: ReadonlySet<string>,
   /** The marks each edge draws, in row order. The hit test is handed the same map. */
   edgeBadges: ReadonlyMap<string, readonly EdgeBadgeKind[]>,
-  /** The worst finding naming each edge, already ranked. Empty is a clean design. */
+  /** The worst issue naming each edge, already ranked. Empty is a clean design. */
   issueByEdge: ReadonlyMap<string, Issue>,
   /** The chain the system's p99 waits on, walked from the workload's sources. */
   criticalEdges: ReadonlySet<string>,
@@ -570,7 +570,7 @@ export interface EdgeBadge {
   kind: EdgeBadgeKind;
   /** The disc's fill. The icon knocked out of it is always `errorGlyph`. */
   colour: number;
-  /** Set only for a `"finding"` entry — `getIssueIcon` needs it to pick a shape. */
+  /** Set only for a `"issue"` entry — `getIssueIcon` needs it to pick a shape. */
   severity?: Severity;
   /** World space, on the curve. */
   centre: Point;
@@ -630,12 +630,12 @@ export const buildEdgeBadges = (
       id: edge.id,
       kind,
       colour:
-        kind === "finding" && issueSeverity !== undefined
+        kind === "issue" && issueSeverity !== undefined
           ? getThemeColour(SEVERITY_COLOUR[issueSeverity])
           : getThemeColour(MODE_COLOUR),
       // `exactOptionalPropertyTypes` refuses an explicit `undefined` — omitted rather than
-      // set when this is not a finding badge, or the finding somehow carries no severity.
-      ...(kind === "finding" && issueSeverity !== undefined ? { severity: issueSeverity } : {}),
+      // set when this is not an issue badge, or the issue somehow carries no severity.
+      ...(kind === "issue" && issueSeverity !== undefined ? { severity: issueSeverity } : {}),
       centre: getEdgeBadgeCentre(start, end, index, attachment),
     }));
   });

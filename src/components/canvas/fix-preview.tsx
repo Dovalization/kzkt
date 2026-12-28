@@ -59,7 +59,7 @@ import type { ReactElement } from "react";
  */
 
 interface FixPreviewProps {
-  finding: Issue;
+  issue: Issue;
   rule: ChangeRule;
   /**
    * What opens it. Cloned with an `onClick`, so it has to be a single element
@@ -116,7 +116,7 @@ type Outcome =
   | { kind: "preview"; preview: Preview }
   | { kind: "unreachable"; resolution: Extract<FixResolution, { kind: "unreachable" }> };
 
-/** What a click on the trigger captured: the question for the worker, and the findings now. */
+/** What a click on the trigger captured: the question for the worker, and the issues now. */
 interface PendingFix {
   ruleId: string;
   ask: FixAsk;
@@ -127,7 +127,7 @@ interface PendingFix {
   isFocusShown: boolean;
 }
 
-/** The preview of a resolved command: one solve at the slider, and the findings it leaves. */
+/** The preview of a resolved command: one solve at the slider, and the issues it leaves. */
 const buildOutcome = (pending: PendingFix, work: FixWork): Outcome | undefined => {
   if (work.kind === "none") return undefined;
   if (work.kind === "working") return { kind: "working" };
@@ -165,7 +165,7 @@ const buildOutcome = (pending: PendingFix, work: FixWork): Outcome | undefined =
         design: input.design,
         currentSystem: solution.system,
         resultingSystem: after.system,
-        findings: compareIssues(pending.currentIssues, candidateIssues),
+        issues: compareIssues(pending.currentIssues, candidateIssues),
         remainingIssue: candidateIssues.find((each) => each.ruleId === pending.ruleId),
         sizedNodeIds,
         movedLimits: findMovedLimits(solution, after, sizedNodeIds),
@@ -179,7 +179,7 @@ const buildOutcome = (pending: PendingFix, work: FixWork): Outcome | undefined =
   };
 };
 
-export function FixPreview({ finding, rule, trigger, findFocusAfterApply }: FixPreviewProps) {
+export function FixPreview({ issue, rule, trigger, findFocusAfterApply }: FixPreviewProps) {
   const isAppliedRef = useRef(false);
   const isFocusShownRef = useRef(false);
   const input = useSolveInput();
@@ -201,12 +201,9 @@ export function FixPreview({ finding, rule, trigger, findFocusAfterApply }: FixP
   const run = () => {
     setPending({
       ruleId: rule.id,
-      ask: { kind: "fix", rule, subjects: finding.subjects, input, solution },
+      ask: { kind: "fix", rule, subjects: issue.subjects, input, solution },
       // The issue that the fix is for stays in the comparison, also where its rule is switched off.
-      currentIssues: [
-        ...shownIssues,
-        ...ignored.findings.filter((each) => each.ruleId === rule.id),
-      ],
+      currentIssues: [...shownIssues, ...ignored.issues.filter((each) => each.ruleId === rule.id)],
       ignoredRuleIds: new Set([...ignored.ruleIds].filter((ruleId) => ruleId !== rule.id)),
       isFocusShown: findShownFocus() !== null,
     });
@@ -366,8 +363,8 @@ export function FixPreview({ finding, rule, trigger, findFocusAfterApply }: FixP
 }
 
 /** Nothing where the issue of the window stays, because the others are not what the fix is for. */
-const countCleared = ({ findings, remainingIssue }: FixEffects): number =>
-  remainingIssue ? 0 : findings.cleared.length;
+const countCleared = ({ issues, remainingIssue }: FixEffects): number =>
+  remainingIssue ? 0 : issues.cleared.length;
 
 /**
  * The check above the slider can end while the pointer is on its way to a button. The dialog is

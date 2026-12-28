@@ -50,7 +50,7 @@ export interface BoardViewState {
    */
   groupKindsById: ReadonlyMap<string, readonly GroupKind[]>;
   /**
-   * The worst finding naming each edge, keyed by edge id. Empty until the first
+   * The worst issue naming each edge, keyed by edge id. Empty until the first
    * solve, and empty for a design nothing fired on.
    */
   edgeIssues: ReadonlyMap<string, Issue>;
@@ -63,7 +63,7 @@ export interface BoardViewState {
    */
   edgeBadges: ReadonlyMap<string, readonly EdgeBadgeKind[]>;
   /**
-   * The worst finding naming each NODE, for its badge row.
+   * The worst issue naming each NODE, for its badge row.
    *
    */
   nodeIssues: ReadonlyMap<string, Issue>;

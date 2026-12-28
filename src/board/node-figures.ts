@@ -105,7 +105,7 @@ export const formatIfAbove = (
   format: (value: number) => string,
 ): string | undefined => (value >= floor ? format(value) : undefined);
 
-/** Below this a key is even, and `×1.0` is not a finding. */
+/** Below this a key is even, and `×1.0` is not an issue. */
 export const MIN_SKEW_RATIO = 1.05;
 
 const UTILISATION: Figure = {
@@ -302,7 +302,7 @@ const FIGURES: Record<Archetype, readonly Figure[]> = {
    * invitation above the contradiction would have the card recommend the wrong fix first.
    *
    * Usually absent, since an even key gives `skewPenalty` of 1 and `×1.0` is not a
-   * finding — so a store normally leads with `utilisation` anyway, and this ordering only
+   * issue — so a store normally leads with `utilisation` anyway, and this ordering only
    * bites when it matters.
    */
   datastore: [

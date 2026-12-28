@@ -170,13 +170,13 @@ export function ScenarioPanel() {
 
             {/* The objectives above are LIVE — they grade whatever is on the
                 board right now. What submitting adds is a fixed point to
-                compare against, and the findings that say why. */}
+                compare against, and the issues that say why. */}
             <div className="flex flex-col gap-2 border-t border-border pt-3">
               {verdict && <VerdictSnapshot verdict={verdict} />}
 
               <div className="flex flex-col gap-2">
                 {/* Always reachable, which is the whole point. `Hide the
-                    findings` only appears once the gate is open, so a scenario
+                    issues` only appears once the gate is open, so a scenario
                     reopened in a later visit — where `readAttempt` has quietly
                     restored a saved design — had no way back to the problem as
                     authored without submitting first. */}
@@ -184,7 +184,7 @@ export function ScenarioPanel() {
 
                 {isRevealed ? (
                   <Button variant="outline" size="sm" className="flex-1" onClick={hideIssues}>
-                    Hide the findings
+                    Hide the issues
                   </Button>
                 ) : (
                   <Button size="sm" className="flex-1" onClick={submit}>

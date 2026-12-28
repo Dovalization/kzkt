@@ -16,7 +16,7 @@ import {
 } from "./cold-caches-scene";
 
 function Probe() {
-  const rules = useIssues().map((finding) => finding.ruleId);
+  const rules = useIssues().map((issue) => issue.ruleId);
   return <output data-testid="rules">{rules.join(" ")}</output>;
 }
 
@@ -30,7 +30,7 @@ describe("the second solve of an empty cache, with no worker", () => {
     const inCommandLine = collectIssues(
       buildRuleRegistry(),
       buildRuleContext(COLD_CACHE_DESIGN, solution, components, COLD_CACHE_WORKLOAD),
-    ).map((finding) => finding.ruleId);
+    ).map((issue) => issue.ruleId);
 
     render(
       <CanvasProviders scene={COLD_CACHE_SCENE}>

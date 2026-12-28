@@ -354,7 +354,7 @@ describe("the timeout and the retries of an edge", () => {
   });
 });
 
-describe("a finding on the starter of a scenario", () => {
+describe("an issue on the starter of a scenario", () => {
   const openStarter = () => {
     const starter = buildScenarioRegistry().get("checkout.fan-out");
     if (!starter) throw new Error("the corpus should have checkout.fan-out");
@@ -363,12 +363,12 @@ describe("a finding on the starter of a scenario", () => {
       design: { id: "starter", design: buildStarterDesign(starter), workload: starter.workload },
     });
   };
-  const FINDING = "Retries with no timeout";
+  const ISSUE = "Retries with no timeout";
 
   it("D5.2: about two calls is one row, and the tab and the status bar count it once", async () => {
     openStarter();
 
-    expect(await screen.findAllByText(FINDING)).toHaveLength(1);
+    expect(await screen.findAllByText(ISSUE)).toHaveLength(1);
     // The other line is the calls with no timeout and no retry.
     expect(screen.getByRole("tab", { name: /Issues/ })).toHaveTextContent(/Issues\s*2$/i);
     expect(
@@ -382,7 +382,7 @@ describe("a finding on the starter of a scenario", () => {
     await frame.user.click(
       await screen.findByRole("button", { name: /^Preview fix for retries with no timeout/i }),
     );
-    const preview = await screen.findByRole("dialog", { name: FINDING });
+    const preview = await screen.findByRole("dialog", { name: ISSUE });
 
     expect(preview).toHaveTextContent(/Timeout None to 97ms/);
     expect(preview).toHaveTextContent(/Timeout None to 3280ms/);

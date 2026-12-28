@@ -17,11 +17,11 @@ import type { Issue } from "kzkt/simulation/output";
 import type { ReactNode } from "react";
 
 /**
- * Everything the surface has to say, ranked: the solver's findings and the registry's, merged through
+ * Everything the surface has to say, ranked: the solver's issues and the registry's, merged through
  * one comparator.
  *
  * A provider of its own, because `solve()` reports facts about an iteration, rules make claims about a
- * design, and `SolveResult.findings` stays solver-only. Nested inside the solution provider, because
+ * design, and `SolveResult.issues` stays solver-only. Nested inside the solution provider, because
  * rules read the solution and never feed it.
  */
 const IssuesContext = createContext<Issue[] | null>(null);
@@ -44,10 +44,10 @@ const WithheldContext = createContext(false);
 
 /** The issues that the project switches off. They are in no count and on no mark. */
 export interface IgnoredIssues extends IgnoreList {
-  findings: readonly Issue[];
+  issues: readonly Issue[];
 }
 
-const IgnoredContext = createContext<IgnoredIssues>({ ...NO_IGNORE_LIST, findings: [] });
+const IgnoredContext = createContext<IgnoredIssues>({ ...NO_IGNORE_LIST, issues: [] });
 
 interface IssuesProviderProps {
   children: ReactNode;
@@ -82,8 +82,8 @@ export function IssuesProvider({ children }: IssuesProviderProps) {
   const ignoreList = useMemo(() => readIgnoreList(configText), [configText]);
 
   /* Split as the command line splits, so that the board and the gate list the same issues. */
-  const { findings, ignored } = useMemo(() => {
-    if (isWithheld) return { findings: [], ignored: { ...ignoreList, findings: [] } };
+  const { issues, ignored } = useMemo(() => {
+    if (isWithheld) return { issues: [], ignored: { ...ignoreList, issues: [] } };
 
     const split = collectSplitIssues(
       rules,
@@ -97,7 +97,7 @@ export function IssuesProvider({ children }: IssuesProviderProps) {
       ),
       [...ignoreList.ruleIds].map((rule) => ({ rule })),
     );
-    return { findings: split.findings, ignored: { ...ignoreList, findings: split.ignored } };
+    return { issues: split.issues, ignored: { ...ignoreList, issues: split.ignored } };
   }, [
     design,
     solution,
@@ -111,19 +111,19 @@ export function IssuesProvider({ children }: IssuesProviderProps) {
   return (
     <WithheldContext value={isWithheld}>
       <IgnoredContext value={ignored}>
-        <IssuesContext value={findings}>{children}</IssuesContext>
+        <IssuesContext value={issues}>{children}</IssuesContext>
       </IgnoredContext>
     </WithheldContext>
   );
 }
 
 export function useIssues(): Issue[] {
-  const findings = useContext(IssuesContext);
-  if (!findings) throw new Error("useIssues must be called inside <IssuesProvider>");
-  return findings;
+  const issues = useContext(IssuesContext);
+  if (!issues) throw new Error("useIssues must be called inside <IssuesProvider>");
+  return issues;
 }
 
 export const useIgnoredIssues = (): IgnoredIssues => useContext(IgnoredContext);
 
-/** Whether an empty findings list means "withheld" rather than "nothing fired". */
+/** Whether an empty issues list means "withheld" rather than "nothing fired". */
 export const useIssuesWithheld = (): boolean => useContext(WithheldContext);

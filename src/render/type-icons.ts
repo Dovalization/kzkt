@@ -494,7 +494,7 @@ export const getStatusBadgeIcon = (badge: {
   isFailing?: boolean;
   severity?: Severity;
 }): ResolvedIcon | undefined => {
-  // The SAME icon an edge's finding disc wears for this severity — see `getIssueIcon`.
+  // The SAME icon an edge's issue disc wears for this severity — see `getIssueIcon`.
   if (badge.severity) return getIssueIcon(badge.severity);
 
   if (badge.status) {
@@ -511,7 +511,7 @@ export const getStatusBadgeIcon = (badge: {
 };
 
 /**
- * The icon for a finding sitting on an edge, one per severity.
+ * The icon for an issue sitting on an edge, one per severity.
  */
 export const getIssueIcon = (severity: Severity): ResolvedIcon => {
   if (severity === "info")

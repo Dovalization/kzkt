@@ -23,7 +23,7 @@ import type { ComponentDefinition } from "kzkt/registry/component";
  *
  * ── Why the rectangle is computed HERE ───────────────────────
  *
- * Two marks raise a tooltip — a node's status badge and an edge's finding disc
+ * Two marks raise a tooltip — a node's status badge and an edge's issue disc
  * — and both are drawn in Pixi, so neither has a DOM element to anchor to. The
  * answer is a virtual anchor over the mark's own screen box, and the box has to
  * be measured somewhere that holds the camera and the hit at the same moment.

@@ -354,7 +354,7 @@ export default defineConfig([
      * `BoardViewState` is a published language: fully resolved before it
      * crosses, one way, no back-channel. The file says so at length — the
      * registry is "handed in, never loaded here", the renderer "never calls
-     * `solve()` itself", it "must not hold a second opinion about which finding
+     * `solve()` itself", it "must not hold a second opinion about which issue
      * matters most" — and until now every word of that was a convention held by
      * comments.
      *

@@ -73,7 +73,7 @@ const open = () => {
   );
 };
 
-const keep = (badge: "finding" | "awaited") => {
+const keep = (badge: "issue" | "awaited") => {
   act(() => {
     tap.store?.getState().setKept({
       mark: { kind: "edgeBadge", edgeId: "out", badge, screen: screenRect, panelSide: "top" },
@@ -86,7 +86,7 @@ describe("the panel of a mark on an edge", () => {
   it("says the issue alone, with its fix, where the mark is an issue's", async () => {
     open();
 
-    keep("finding");
+    keep("issue");
 
     const panel = await screen.findByRole("dialog", { name: "Retries with no timeout" });
     expect(panel).toHaveTextContent("This call retries and has no timeout");

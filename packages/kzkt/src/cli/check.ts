@@ -41,7 +41,7 @@ export interface DesignSource {
 export interface CheckedProfile {
   /** The profile's id, or `undefined` for the workload as declared. */
   profile: string | undefined;
-  findings: readonly Issue[];
+  issues: readonly Issue[];
   /** What the design's `ignore` list switches off. Reported, and never blocking. */
   ignored: readonly Issue[];
 }

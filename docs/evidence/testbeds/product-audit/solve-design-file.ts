@@ -59,8 +59,8 @@ design.nodes.forEach((node) => {
   );
 });
 
-const findings = collectIssues(
+const issues = collectIssues(
   buildRuleRegistry(),
   buildRuleContext(design, solution, components, workload),
 );
-console.log(`findings: ${findings.map((finding) => finding.ruleId).join(", ") || "none"}`);
+console.log(`issues: ${issues.map((issue) => issue.ruleId).join(", ") || "none"}`);

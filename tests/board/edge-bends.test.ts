@@ -264,7 +264,7 @@ describe("a handle and the badge row that starts at the apex", () => {
     const attachment = attachmentIn(wide);
     const showing = {
       edgeIdsWithHandles: new Set(["api-db"]),
-      edgeBadges: new Map([["api-db", ["finding" as const]]]),
+      edgeBadges: new Map([["api-db", ["issue" as const]]]),
     };
     const discPixel = projector.project(
       getEdgeBadgeCentre(attachment.from, attachment.to, 0, attachment),

@@ -11,7 +11,7 @@ interface PanelLayout {
 /**
  * Calls `reframe` when the height of the bottom panel changes because the user chose it, and
  * never when the content of the panel changed it. The Issues list grows and shrinks with the
- * findings, which the slider moves, so a reframe on every change made the board zoom and shift
+ * issues, which the slider moves, so a reframe on every change made the board zoom and shift
  * under a drag.
  *
  * A user choice is a different tab or an open or shut panel. Its height arrives one render

@@ -16,7 +16,7 @@ import type { ChangeRule } from "kzkt/registry/rule";
 
 const rules = buildRuleRegistry().filter(hasChangeFix);
 
-/** The starter as a plain design: a scenario's attempt withholds its findings until revealed. */
+/** The starter as a plain design: a scenario's attempt withholds its issues until revealed. */
 const sceneOf = (starterId: string): CanvasScene => {
   const scenario = buildScenarioRegistry().get(starterId);
   if (!scenario) throw new Error(`the corpus should carry \`${starterId}\``);
@@ -38,14 +38,12 @@ const withTightTimeout = (rule: ChangeRule): ChangeRule => ({
 });
 
 function FixFor({ ruleId, adjust }: { ruleId: string; adjust?: (rule: ChangeRule) => ChangeRule }) {
-  const finding = useIssues().find((each) => each.ruleId === ruleId);
+  const issue = useIssues().find((each) => each.ruleId === ruleId);
   const shipped = rules.find((each) => each.id === ruleId);
-  if (!finding || !shipped) return null;
+  if (!issue || !shipped) return null;
   const rule = adjust ? adjust(shipped) : shipped;
 
-  return (
-    <FixPreview finding={finding} rule={rule} trigger={<button type="button">Preview</button>} />
-  );
+  return <FixPreview issue={issue} rule={rule} trigger={<button type="button">Preview</button>} />;
 }
 
 const preview = async (

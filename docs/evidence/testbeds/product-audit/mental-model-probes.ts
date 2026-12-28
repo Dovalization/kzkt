@@ -130,11 +130,11 @@ const headline = (harness: Harness, watchedNodeId: string): string => {
 
 const firedRuleIds = (harness: Harness): string[] => {
   const solution = solveAt(harness);
-  const findings = collectIssues(
+  const issues = collectIssues(
     rules,
     buildRuleContext(harness.design, solution, components, harness.workload),
   );
-  return [...new Set(findings.map((finding) => finding.ruleId))].sort();
+  return [...new Set(issues.map((issue) => issue.ruleId))].sort();
 };
 
 const probe = (id: string, question: string, rows: [string, string][]): void => {

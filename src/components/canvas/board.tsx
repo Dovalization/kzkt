@@ -371,24 +371,24 @@ export function Board({
   // The camera the board last framed. While the store still holds it, nobody has moved the camera.
   const framedCameraRef = useRef<Camera | null>(null);
   const solution = useSolution();
-  const findings = useIssues();
+  const issues = useIssues();
 
   /**
-   * One finding per edge, reduced here rather than in the renderer.
+   * One issue per edge, reduced here rather than in the renderer.
    *
    * This file is the seam between the stores and the board, so what crosses it
-   * is resolved. `render/` holding its own idea of which finding is worst would
+   * is resolved. `render/` holding its own idea of which issue is worst would
    * be a second ranking, and the panel's is the one that exists.
    */
-  const edgeIssues = useMemo(() => buildWorstIssueBySubject(findings, "edge"), [findings]);
+  const edgeIssues = useMemo(() => buildWorstIssueBySubject(issues, "edge"), [issues]);
 
   /**
-   * The worst finding naming each NODE, for the badge row under its card.
+   * The worst issue naming each NODE, for the badge row under its card.
    *
    * Resolved here as the edge half is: the row is packed, so its order makes a slot
    * mean a mark, and the renderer, the pointer and the tooltip read one list.
    */
-  const nodeIssues = useMemo(() => buildNodeMarks(findings, solution), [findings, solution]);
+  const nodeIssues = useMemo(() => buildNodeMarks(issues, solution), [issues, solution]);
 
   /**
    * The marks each edge draws, resolved ONCE and handed to both the renderer and

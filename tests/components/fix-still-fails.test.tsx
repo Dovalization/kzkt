@@ -43,18 +43,14 @@ const storeBehindAFleet = (call: Partial<Edge>): Design => ({
 });
 
 function FixOf({ ruleId }: { ruleId: string }) {
-  const finding = useIssues().find((each) => each.ruleId === ruleId);
+  const issue = useIssues().find((each) => each.ruleId === ruleId);
   const rule = rules.find((each) => each.id === ruleId);
   const selection = useInteraction((state) => state.selection);
   return (
     <>
       <output aria-label="selected">{[...selection.nodes, ...selection.edges].join(" ")}</output>
-      {finding && rule && (
-        <FixPreview
-          finding={finding}
-          rule={rule}
-          trigger={<button type="button">Preview</button>}
-        />
+      {issue && rule && (
+        <FixPreview issue={issue} rule={rule} trigger={<button type="button">Preview</button>} />
       )}
     </>
   );

@@ -8,7 +8,7 @@ import type { Measured, WaitingClients } from "./simulate";
 
 /**
  * Clients that wait for an answer, against the open arrivals that the board assumes.
- * `docs/reference/MODEL.md` §9.6 has the table, and these are three of its findings.
+ * `docs/reference/MODEL.md` §9.6 has the table, and these are three of its issues.
  */
 
 const regimeNamed = (name: string): Regime => {

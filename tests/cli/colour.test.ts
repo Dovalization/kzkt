@@ -98,7 +98,7 @@ describe("the text for people", () => {
     expect(painted).toContain("\u001b[31msaturated\u001b[0m → \u001b[32mhealthy\u001b[0m");
   });
 
-  it("gives a finding's severity its colour", () => {
+  it("gives an issue's severity its colour", () => {
     const painted = outputOf(["check", "--format", "human", "kzkt"], true);
 
     expect(painted).toContain("\u001b[33mwarn \u001b[0m");

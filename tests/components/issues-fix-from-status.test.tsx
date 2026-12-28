@@ -21,10 +21,10 @@ const scene = {
   },
 };
 
-/** The issues of a node's status, with the one finding that the starter fires. */
+/** The issues of a node's status, with the one issue that the starter fires. */
 function StatusIssues() {
-  const findings = useIssues().filter((finding) => finding.ruleId === RULE_ID);
-  return <Issues findings={findings} />;
+  const issues = useIssues().filter((issue) => issue.ruleId === RULE_ID);
+  return <Issues issues={issues} />;
 }
 
 const renderIssues = () => {

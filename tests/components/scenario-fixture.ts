@@ -16,7 +16,7 @@ import type { CanvasScene } from "@/app/scenes";
  * missing scenario. Throwing here names the cause once, at import, for every
  * file that mounts one.
  *
- * `checkout.fan-out` specifically: it is the only scenario that ships a finding
+ * `checkout.fan-out` specifically: it is the only scenario that ships an issue
  * in its starter, so it is the only one that can show the gate withholding
  * something and then handing it over.
  */
@@ -25,7 +25,7 @@ export const FIXTURE_SCENARIO_ID = "checkout.fan-out";
 if (!buildScenarioRegistry().has(FIXTURE_SCENARIO_ID)) {
   throw new Error(
     `The component tests mount \`${FIXTURE_SCENARIO_ID}\` and the corpus no longer carries it. ` +
-      `Either restore the scenario or point these tests at another one that ships a finding in its starter.`,
+      `Either restore the scenario or point these tests at another one that ships an issue in its starter.`,
   );
 }
 

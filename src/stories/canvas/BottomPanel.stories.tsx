@@ -11,7 +11,7 @@ import type { ReactNode } from "react";
  * The strip along the foot of the board, with the Issues list in it.
  *
  * The panel overlays the board, so its height is the board it covers. The Issues list is capped
- * at one height and scrolls past it, however many findings there are.
+ * at one height and scrolls past it, however many issues there are.
  */
 const meta = {
   title: "Canvas/BottomPanel",
@@ -39,11 +39,11 @@ export const ShortList: Story = {
   },
 };
 
-/** Many findings: the list stops at its cap and scrolls, so it does not cover more of the board. */
+/** Many issues: the list stops at its cap and scrolls, so it does not cover more of the board. */
 export const ManyIssues: Story = {
   decorators: [canvasHarness({ scene: designScene(), trafficFactor: 12 })],
   play: async ({ canvasElement, canvas }) => {
-    // A finding the starter has only under load, so the list is measured after the loaded solve.
+    // An issue the starter has only under load, so the list is measured after the loaded solve.
     await canvas.findAllByText("Retry storm", {}, { timeout: 5000 });
     const list = listOf(canvasElement);
 

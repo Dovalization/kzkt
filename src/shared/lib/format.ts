@@ -187,7 +187,7 @@ export const formatFactor = (factor: number): string =>
  * "1 node" / "12 nodes" — the count, and getting it right at one.
  *
  * Both words are given rather than an "s" appended, because English is not the
- * only caller: "1 entry"/"12 entries" and "1 finding"/"12 findings" do not share
+ * only caller: "1 entry"/"12 entries" and "1 issue"/"12 issues" do not share
  * a rule.
  */
 export const plural = (count: number, one: string, many: string): string =>

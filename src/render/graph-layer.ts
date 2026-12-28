@@ -83,7 +83,7 @@ export const buildRenderableNodes = (
   components: ReadonlyMap<string, ComponentDefinition>,
   solution?: SolveResult,
 ): RenderableNode[] => {
-  const unsettledNodes = findUnsettledNodes(design.edges, solution?.findings ?? []);
+  const unsettledNodes = findUnsettledNodes(design.edges, solution?.issues ?? []);
   return buildPlacedNodes(design).map(({ node, position }) => {
     const state = solution?.nodes[node.id];
     const unsettled = unsettledNodes.get(node.id);
@@ -196,7 +196,7 @@ export const renderNodes = (
       isStepperShown:
         (selected || hoveredNodeId === renderable.id) &&
         offersReplicaStepper(renderable.component, renderable.autoscales),
-      finding: nodeIssues.get(renderable.id),
+      issue: nodeIssues.get(renderable.id),
       tier,
       footerDrop: footer.getDrop(renderable.id),
       footerOpening: footer.getOpening(renderable.id),

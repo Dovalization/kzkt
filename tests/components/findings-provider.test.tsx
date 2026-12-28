@@ -34,11 +34,11 @@ const scenarioOrThrow = () => {
   return scenario;
 };
 
-/** The findings that reached a consumer, as text an assertion can read. */
+/** The issues that reached a consumer, as text an assertion can read. */
 function IssuesProbe() {
-  const findings = useIssues();
+  const issues = useIssues();
 
-  return <output data-testid="findings">{findings.map((each) => each.ruleId).join(" ")}</output>;
+  return <output data-testid="issues">{issues.map((each) => each.ruleId).join(" ")}</output>;
 }
 
 const mount = (scene: CanvasScene) =>
@@ -48,9 +48,9 @@ const mount = (scene: CanvasScene) =>
     </CanvasProviders>,
   );
 
-const firedIssues = () => screen.getByTestId("findings").textContent ?? "";
+const firedIssues = () => screen.getByTestId("issues").textContent ?? "";
 
-describe("findings reaching a consumer", () => {
+describe("issues reaching a consumer", () => {
   it.each<AttemptHome>([{ kind: "account", accountId: "test-account" }, { kind: "visitor" }])(
     "says nothing while a scenario is unsubmitted, for an attempt kept by $kind",
     (attempt) => {
@@ -79,8 +79,8 @@ describe("findings reaching a consumer", () => {
     expect(firedIssues()).toContain("retry.without-timeout");
   });
 
-  it("withholds the finding that design would otherwise show", () => {
-    // Ties the two together. `checkout.fan-out` ships its retry finding IN the
+  it("withholds the issue that design would otherwise show", () => {
+    // Ties the two together. `checkout.fan-out` ships its retry issue IN the
     // starter, so before the gate it handed the user the answer before they
     // had read the brief — the concrete thing being prevented.
     mount({

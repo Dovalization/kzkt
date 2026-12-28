@@ -28,8 +28,8 @@ const getRefusingCalls = (
   solution: SolveResult = solveAt(design, workload),
 ): string[] =>
   readIssues(design, workload, solution)
-    .filter((finding) => finding.ruleId === RULE_ID)
-    .flatMap((finding) => finding.subjects.map((subject) => subject.id));
+    .filter((issue) => issue.ruleId === RULE_ID)
+    .flatMap((issue) => issue.subjects.map((subject) => subject.id));
 
 const readTestbed = (name: string): { design: Design; workload: WorkloadInput } => {
   const { document } = parseDesignText(
@@ -125,21 +125,21 @@ describe("a consumer that refuses part of what its queue gives it", () => {
       { components: shortQueue },
     );
     const consumer = solution.nodes["consumer"];
-    const findings = collectIssues(rules, buildRuleContext(design, solution, shortQueue, workload));
+    const issues = collectIssues(rules, buildRuleContext(design, solution, shortQueue, workload));
 
     expect(consumer?.throughputRps).toBeLessThan(consumer?.offeredRps ?? 0);
     expect(consumer?.status).toBe("healthy");
-    expect(findings.map((finding) => finding.ruleId)).not.toContain(RULE_ID);
+    expect(issues.map((issue) => issue.ruleId)).not.toContain(RULE_ID);
   });
 
   it("has the issue beside the full thread pool that causes it", () => {
     const { design, workload } = readTestbed("checkout-queued");
-    const findings = readIssues(design, workload, solveAt(design, workload, 2.15));
+    const issues = readIssues(design, workload, solveAt(design, workload, 2.15));
 
-    expect(findings.map((finding) => finding.ruleId)).toEqual(
+    expect(issues.map((issue) => issue.ruleId)).toEqual(
       expect.arrayContaining(["service.thread-pool-full", RULE_ID]),
     );
-    expect(findings.find((finding) => finding.ruleId === RULE_ID)?.subjects).toEqual([
+    expect(issues.find((issue) => issue.ruleId === RULE_ID)?.subjects).toEqual([
       { kind: "edge", id: "requests-worker" },
     ]);
   });

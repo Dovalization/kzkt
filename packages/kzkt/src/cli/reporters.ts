@@ -22,10 +22,10 @@ export interface ReportVersions {
   rules: string;
 }
 
-/** One finding, one subject, one place to point. */
+/** One issue, one subject, one place to point. */
 export interface Annotation {
   file: string;
-  /** Absent for a finding about the whole design, and for a migrated file. */
+  /** Absent for an issue about the whole design, and for a migrated file. */
   line: number | undefined;
   severity: Severity;
   ruleId: string;
@@ -66,28 +66,28 @@ const getLineNumber = (
 
 /**
  * One annotation per SUBJECT.
- * A finding naming three nodes is three places a user has to look.
+ * An issue naming three nodes is three places a user has to look.
  */
 export const annotations = (
-  finding: Issue,
+  issue: Issue,
   file: string,
   positions: PositionMap | undefined,
   profile: string | undefined,
   getNodeName: (nodeId: string) => string = (nodeId) => nodeId,
 ): Annotation[] => {
   const shared = {
-    alsoFailing: finding.alsoFailing?.map(getNodeName).join(", "),
+    alsoFailing: issue.alsoFailing?.map(getNodeName).join(", "),
     file,
-    severity: finding.severity,
-    ruleId: finding.ruleId,
-    title: finding.title,
-    message: finding.message,
+    severity: issue.severity,
+    ruleId: issue.ruleId,
+    title: issue.title,
+    message: issue.message,
     profile,
   };
 
-  if (finding.subjects.length === 0) return [{ ...shared, line: undefined }];
+  if (issue.subjects.length === 0) return [{ ...shared, line: undefined }];
 
-  return finding.subjects.map((subject) => ({
+  return issue.subjects.map((subject) => ({
     ...shared,
     line: getLineNumber(subject, positions),
     placeId: subject.id,
@@ -149,7 +149,7 @@ const formatIgnoredCount = (annotations: readonly Annotation[]): string[] => {
 };
 
 /**
- * What a finding from a rule new in this version says after its message, in every format — so a
+ * What an issue from a rule new in this version says after its message, in every format — so a
  * green build that reports a warning explains itself.
  */
 const formatReportOnlyNote = (report: Report, ruleId: string): string =>
@@ -389,16 +389,16 @@ export const toReport = (
     // A migrated file has no positions to point at, and says so at
     // file level rather than guessing — FORMAT §8.4.
     const positions = outcome.migrated ? undefined : positionsFor(designPath);
-    // The findings arrive errors first, and a note on the text of the file goes after them.
-    const toPlaces = (finding: Issue, profile: string | undefined) =>
-      annotations(finding, designPath, positions, profile, (nodeId) => outcome.getNodeName(nodeId));
+    // The issues arrive errors first, and a note on the text of the file goes after them.
+    const toPlaces = (issue: Issue, profile: string | undefined) =>
+      annotations(issue, designPath, positions, profile, (nodeId) => outcome.getNodeName(nodeId));
     return [
       ...outcome.profiles.flatMap((each) =>
-        each.findings.flatMap((finding) => toPlaces(finding, each.profile)),
+        each.issues.flatMap((issue) => toPlaces(issue, each.profile)),
       ),
       ...outcome.profiles.flatMap((each) =>
         each.ignored
-          .flatMap((finding) => toPlaces(finding, each.profile))
+          .flatMap((issue) => toPlaces(issue, each.profile))
           .map((place) => ({ ...place, isIgnored: true })),
       ),
       ...outcome.slips

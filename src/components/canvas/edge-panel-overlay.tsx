@@ -35,7 +35,7 @@ interface EdgePanelContent {
   tone: Tone;
   body: ReactNode;
   /** The issue of the mark, where the panel is about it and can offer its fix. */
-  finding: Issue | undefined;
+  issue: Issue | undefined;
 }
 
 interface ModeNoteProps {
@@ -76,11 +76,11 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
   if (!isEdgeHovered || !content) return null;
 
   // A kept panel can be pressed, so it has the fix of the issue that it says.
-  const { finding } = content;
-  const rule = finding && rules.find((each) => each.id === finding.ruleId);
-  const fix = kept && finding && rule?.fix !== undefined && (
+  const { issue } = content;
+  const rule = issue && rules.find((each) => each.id === issue.ruleId);
+  const fix = kept && issue && rule?.fix !== undefined && (
     <div className="flex justify-end px-3 pb-3">
-      <FixAction finding={finding} rule={rule} findFocusAfterApply={findFocusForSelection} />
+      <FixAction issue={issue} rule={rule} findFocusAfterApply={findFocusForSelection} />
     </div>
   );
 
@@ -88,7 +88,7 @@ export function EdgeOverlayPanel({ hostRef }: EdgeOverlayPanelProps) {
   const isModeMark = badge === "async" || badge === "awaited";
   const edgeName = getEdgeDisplayName(hovered.edgeId, design, components, workload.requestClasses);
   const keptPanel = kept && {
-    name: finding?.title ?? edgeName,
+    name: issue?.title ?? edgeName,
     isFromKeyboard: kept.isFromKeyboard,
     onDismiss: () => {
       interaction.getState().setKept(undefined);
@@ -123,7 +123,7 @@ const useEdgePanelContent = (
 ): EdgePanelContent | undefined => {
   const design = useSolvedDesign();
   const solution = useSolution();
-  const findings = useIssues();
+  const issues = useIssues();
 
   if (edgeId === undefined) return undefined;
 
@@ -133,13 +133,13 @@ const useEdgePanelContent = (
   if (!edge || !state) return undefined;
   if (!hasEdgePanel(state.attemptedRps, badge)) return undefined;
 
-  if (badge === "finding") {
-    const finding = buildWorstIssueBySubject(findings, "edge").get(edgeId);
-    return finding && buildIssueContent(finding);
+  if (badge === "issue") {
+    const issue = buildWorstIssueBySubject(issues, "edge").get(edgeId);
+    return issue && buildIssueContent(issue);
   }
   const isModeMark = badge === "async" || badge === "awaited";
   if (isModeMark && edge.mode === "async") {
-    return { tone: "status-idle", body: <ModeNote mode={badge} />, finding: undefined };
+    return { tone: "status-idle", body: <ModeNote mode={badge} />, issue: undefined };
   }
 
   const body = (
@@ -149,25 +149,25 @@ const useEdgePanelContent = (
       {badge === "label" && <Annotations edge={edge} />}
     </>
   );
-  return { tone: "status-idle", body, finding: undefined };
+  return { tone: "status-idle", body, issue: undefined };
 };
 
-const buildIssueContent = (finding: Issue): EdgePanelContent => {
-  const tone = SEVERITY_COLOUR[finding.severity];
-  const icon = <StatusIcon severity={finding.severity} aria-hidden />;
+const buildIssueContent = (issue: Issue): EdgePanelContent => {
+  const tone = SEVERITY_COLOUR[issue.severity];
+  const icon = <StatusIcon severity={issue.severity} aria-hidden />;
   const body = (
     <>
       <PanelCardHeader tone={tone} icon={icon}>
-        <PanelCardTitle>{finding.title}</PanelCardTitle>
+        <PanelCardTitle>{issue.title}</PanelCardTitle>
       </PanelCardHeader>
       {/* `message`, not `meaning`: the texts that teach are in the Issues panel. */}
       <PanelCardBody className="pb-2">
-        <p className="text-muted-foreground">{finding.message}</p>
+        <p className="text-muted-foreground">{issue.message}</p>
       </PanelCardBody>
     </>
   );
 
-  return { tone, body, finding };
+  return { tone, body, issue };
 };
 
 /** What a mode mark says, on a panel with no colour. */

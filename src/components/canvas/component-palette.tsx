@@ -222,7 +222,7 @@ function PaletteBody({ onPlace }: ComponentPaletteProps) {
    * orderings — `accepts` RANKS and never forbids (invariant 7), so everything
    * stays listed and stays selectable. What the second group does is say so out
    * loud: a component outside `accepts` is unusual here, not unavailable, and a
-   * user who picks one gets a rule finding rather than a refusal.
+   * user who picks one gets a rule issue rather than a refusal.
    */
   const pulledEdge = useInteraction((state) =>
     state.gesture.kind === "newEdge" ? state.gesture : undefined,

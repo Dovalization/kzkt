@@ -160,7 +160,7 @@ export const createBoardView = async (
   const badgePool = new Map<string, PooledIcon>();
   const rowIconPool = new Map<string, PooledIcon>();
   /**
-   * The flag knocked out of an edge's finding disc.
+   * The flag knocked out of an edge's issue disc.
    */
   const edgeBadgePool = new Map<string, PooledIcon>();
   const labelIconPool = new Map<string, PooledIcon>();
@@ -548,11 +548,11 @@ export const createBoardView = async (
     );
 
     /*
-     * The icon knocked out of each edge's finding or async disc.
+     * The icon knocked out of each edge's issue or async disc.
      *
      * `badge.severity ?? "info"` is a
      * defensive fallback, not a real case: `buildEdgeBadges` only ever sets it
-     * alongside `kind === "finding"`, and this branch never runs otherwise.
+     * alongside `kind === "issue"`, and this branch never runs otherwise.
      *
      * The slot IS the badge kind, which is what makes an edge carrying both keep
      * two pooled `Graphics` instead of evicting one each frame. `buildEdgeBadges`
@@ -577,7 +577,7 @@ export const createBoardView = async (
         {
           slot: badge.kind,
           icon:
-            badge.kind === "finding"
+            badge.kind === "issue"
               ? getIssueIcon(badge.severity ?? "info")
               : badge.kind === "awaited"
                 ? buildAwaitedIcon()

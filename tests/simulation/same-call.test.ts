@@ -33,8 +33,8 @@ const WORKLOAD: WorkloadInput = {
 const evaluate = (design: Design, workload: WorkloadInput = WORKLOAD) => {
   const solution = solve({ design, workload, registryVersion: "test" }, { components: COMPONENTS });
   const context = buildRuleContext(design, solution, COMPONENTS, workload);
-  const finding = collectIssues(RULES, context).find((each) => each.ruleId === RULE_ID);
-  return { solution, edgeIds: finding?.subjects.map((subject) => subject.id).sort() ?? [] };
+  const issue = collectIssues(RULES, context).find((each) => each.ruleId === RULE_ID);
+  return { solution, edgeIds: issue?.subjects.map((subject) => subject.id).sort() ?? [] };
 };
 
 const call = (id: string, more: Partial<Edge> = {}): Edge => ({

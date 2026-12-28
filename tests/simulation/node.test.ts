@@ -435,7 +435,7 @@ describe("getScaledReplicas", () => {
    * it is offered against a per-replica rate — a capacity planner's arithmetic —
    * and it is deliberately blind to the shard skew and the replication cost that
    * `toCapacity` knows about. That blindness is why a hot partition survives
-   * autoscaling, which is the finding the model exists to keep.
+   * autoscaling, which is the issue the model exists to keep.
    */
   const resolved = resolveCapacity({ id: "n", componentId: "c", replicas: 1 }, undefined);
   const bounded = { ...resolved, replicaCapacityRps: 1000 };
@@ -476,7 +476,7 @@ describe("getScaledReplicas", () => {
     expect(getScaledReplicas(node(8, { maxReplicas: 100 }), bounded, 700)).toBe(8);
   });
 
-  it("stops at the ceiling, which is the finding rather than the failure", () => {
+  it("stops at the ceiling, which is the issue rather than the failure", () => {
     expect(getScaledReplicas(node(1, { maxReplicas: 12 }), bounded, 10_000)).toBe(12);
   });
 

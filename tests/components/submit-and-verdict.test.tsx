@@ -21,9 +21,9 @@ import { FIXTURE_SCENARIO } from "./scenario-fixture";
  * three properties.
  */
 
-/** The findings that reached a consumer, so the gate is observed and not inferred. */
+/** The issues that reached a consumer, so the gate is observed and not inferred. */
 function IssuesProbe() {
-  return <output data-testid="findings">{useIssues().length}</output>;
+  return <output data-testid="issues">{useIssues().length}</output>;
 }
 
 /**
@@ -44,7 +44,7 @@ const mount = () =>
     </CanvasProviders>,
   );
 
-const issueCount = () => screen.getByTestId("findings").textContent;
+const issueCount = () => screen.getByTestId("issues").textContent;
 const open = () => userEvent.click(screen.getByRole("button", { name: /the checkout that/i }));
 
 describe("submitting a scenario", () => {
@@ -56,7 +56,7 @@ describe("submitting a scenario", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Submit" }));
 
-    // `checkout.fan-out` ships its two timeout findings in the starter, so this is the
+    // `checkout.fan-out` ships its two timeout issues in the starter, so this is the
     // concrete thing being handed over rather than an abstract count.
     expect(issueCount()).toBe("2");
   });
@@ -71,16 +71,16 @@ describe("submitting a scenario", () => {
     expect(screen.getAllByText("2/2").length).toBeGreaterThan(0);
   });
 
-  it("closes the gate again when the findings are hidden", async () => {
+  it("closes the gate again when the issues are hidden", async () => {
     mount();
     await open();
     await userEvent.click(screen.getByRole("button", { name: "Submit" }));
     expect(issueCount()).toBe("2");
 
-    await userEvent.click(screen.getByRole("button", { name: "Hide the findings" }));
+    await userEvent.click(screen.getByRole("button", { name: "Hide the issues" }));
 
     // The verdict survives — it is the record of what you scored — while the
-    // findings go back behind the gate, so the next answer is yours.
+    // issues go back behind the gate, so the next answer is yours.
     expect(issueCount()).toBe("0");
     expect(screen.getByText("Attempt 1")).toBeInTheDocument();
   });
@@ -89,7 +89,7 @@ describe("submitting a scenario", () => {
     mount();
     await open();
     await userEvent.click(screen.getByRole("button", { name: "Submit" }));
-    await userEvent.click(screen.getByRole("button", { name: "Hide the findings" }));
+    await userEvent.click(screen.getByRole("button", { name: "Hide the issues" }));
     await userEvent.click(screen.getByRole("button", { name: "Submit again" }));
 
     expect(await screen.findByText("Attempt 2")).toBeInTheDocument();
@@ -112,7 +112,7 @@ describe("submitting a scenario", () => {
 /**
  * Starting over, which is a different thing from starting a fresh attempt.
  *
- * `hideIssues` re-hides the findings and leaves the board exactly as it was.
+ * `hideIssues` re-hides the issues and leaves the board exactly as it was.
  * That difference was invisible until a scenario was reopened in a later visit:
  * `readAttempt` restores the saved design with no announcement, so a `hard`
  * starter can arrive as four of its eight nodes and read as the problem rather
@@ -177,12 +177,12 @@ describe("starting over", () => {
     expect(screen.getByTestId("nodes").textContent).toBe(authored);
   });
 
-  it("closes the gate, so the findings are withheld again", async () => {
+  it("closes the gate, so the issues are withheld again", async () => {
     mountWithProbe();
     await open();
 
     await userEvent.click(screen.getByRole("button", { name: "Submit" }));
-    expect(screen.getByRole("button", { name: "Hide the findings" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Hide the issues" })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Reset to the starter" }));
     await userEvent.click(

@@ -20,7 +20,7 @@ import type { Issue, SolveInput } from "kzkt/simulation/output";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /**
- * "Preview fix" on a rule that adds capacity either gives a size that clears the finding, or says
+ * "Preview fix" on a rule that adds capacity either gives a size that clears the issue, or says
  * why no size does. A throw of any other kind leaves the dialog on "Working out the fix…".
  */
 
@@ -72,19 +72,19 @@ const issueOf = (ruleId: string, loaded: Loaded) => {
   };
   const solution = solve(input, { components: COMPONENTS });
   const context = buildRuleContext(loaded.design, solution, COMPONENTS, workload);
-  const [finding] = evaluateRules([ruleFor(ruleId)], context);
-  return { finding, input, solution };
+  const [issue] = evaluateRules([ruleFor(ruleId)], context);
+  return { issue, input, solution };
 };
 
 const resolveOn = (ruleId: string, loaded: Loaded): Command => {
-  const { finding, input, solution } = issueOf(ruleId, loaded);
-  if (!finding) throw new Error(`fixture: expected ${ruleId} to fire`);
-  return resolveFixForIssue(ruleFor(ruleId), finding, loaded.design, COMPONENTS, solution, input)
+  const { issue, input, solution } = issueOf(ruleId, loaded);
+  if (!issue) throw new Error(`fixture: expected ${ruleId} to fire`);
+  return resolveFixForIssue(ruleFor(ruleId), issue, loaded.design, COMPONENTS, solution, input)
     .command;
 };
 
 const issueAfter = (ruleId: string, loaded: Loaded, command: Command): Issue | undefined =>
-  issueOf(ruleId, { ...loaded, design: applyCommand(loaded.design, command).design }).finding;
+  issueOf(ruleId, { ...loaded, design: applyCommand(loaded.design, command).design }).issue;
 
 const reasonFor = (ruleId: string, loaded: Loaded) => {
   try {
@@ -98,7 +98,7 @@ const reasonFor = (ruleId: string, loaded: Loaded) => {
 
 const RULE = "circuit-breaker.would-be-tripping";
 
-describe("a size that clears the breaker's finding", () => {
+describe("a size that clears the breaker's issue", () => {
   const callOf = (rest: Partial<Edge>): Loaded => ({
     design: designOf(
       [node("api", "app-server")],
@@ -185,13 +185,13 @@ describe("why no size clears it", () => {
     const workload = { ...buildDefaultWorkload("client"), rps: 12_000 };
 
     const loaded = { design, trafficFactor: 1, workload };
-    const { finding, input, solution } = issueOf("retry.storm", loaded);
-    if (!finding) throw new Error("fixture: expected retry.storm to fire");
+    const { issue, input, solution } = issueOf("retry.storm", loaded);
+    if (!issue) throw new Error("fixture: expected retry.storm to fire");
     const stated = ruleFor("retry.storm");
     // Without the budget, which holds here: this is what the replica search says by itself.
     const rule = { ...stated, fix: { ...stated.fix, retryBudgetFirst: false } };
 
-    expect(() => resolveFixForIssue(rule, finding, design, COMPONENTS, solution, input)).toThrow(
+    expect(() => resolveFixForIssue(rule, issue, design, COMPONENTS, solution, input)).toThrow(
       expect.objectContaining({ reason: "failsWithCapacity" }) as Error,
     );
   });
@@ -222,7 +222,7 @@ describe("a store with a hot shard behind a caller that retries", () => {
   });
 });
 
-describe("one finding about two callers of one node", () => {
+describe("one issue about two callers of one node", () => {
   it("sets one size, the larger of the two", () => {
     const design = designOf(
       [
@@ -250,8 +250,8 @@ describe("one finding about two callers of one node", () => {
 describe("how far a search looks", () => {
   /** Each solve reads the component of each node, so the reads of one node count the solves. */
   const countSolves = (ruleId: string, loaded: Loaded): number => {
-    const { finding, input, solution } = issueOf(ruleId, loaded);
-    if (!finding) throw new Error(`fixture: expected ${ruleId} to fire`);
+    const { issue, input, solution } = issueOf(ruleId, loaded);
+    if (!issue) throw new Error(`fixture: expected ${ruleId} to fire`);
     const reads: string[] = [];
     const counting = new Map(COMPONENTS);
     counting.get = (componentId) => {
@@ -262,7 +262,7 @@ describe("how far a search looks", () => {
     const readsOfOneSolve = reads.splice(0).length;
 
     expect(() =>
-      resolveFixForIssue(ruleFor(ruleId), finding, loaded.design, counting, solution, input),
+      resolveFixForIssue(ruleFor(ruleId), issue, loaded.design, counting, solution, input),
     ).toThrow(FixUnreachable);
     return reads.length / readsOfOneSolve;
   };
@@ -331,9 +331,9 @@ describe("a node at its limit", () => {
       ),
       trafficFactor: 8,
     };
-    const { finding, solution } = solveAfter(loaded);
+    const { issue, solution } = solveAfter(loaded);
 
-    expect(finding).toBeUndefined();
+    expect(issue).toBeUndefined();
     expect(solution.nodes.db?.status).toBe("healthy");
   });
 
@@ -357,7 +357,7 @@ describe("a node at its limit", () => {
     expect(solveAfter(loaded).solution.nodes.busy?.status).toBe("healthy");
   });
 
-  it("sizes the nodes of one finding together, because each one lets more load through", () => {
+  it("sizes the nodes of one issue together, because each one lets more load through", () => {
     const scenario = buildScenarioRegistry().get("feed.read-path");
     if (!scenario) throw new Error("the corpus should carry `feed.read-path`");
     const starter = buildScenarioStarterDesign(scenario);
@@ -372,9 +372,9 @@ describe("a node at its limit", () => {
       trafficFactor: 8,
       workload: scenario.workload,
     };
-    const { finding } = issueOf(RULE_ID, loaded);
+    const { issue } = issueOf(RULE_ID, loaded);
 
-    expect(finding?.subjects.length).toBeGreaterThan(1);
+    expect(issue?.subjects.length).toBeGreaterThan(1);
     expect(issueAfter(RULE_ID, loaded, resolveOn(RULE_ID, loaded))).toBeUndefined();
   });
 });
@@ -531,12 +531,12 @@ describe("a fix that sets a count proves itself", () => {
     const solution = solve(input, { components: COMPONENTS });
     const context = buildRuleContext(design, solution, COMPONENTS, scenario.workload, 4);
     // The issue as the panel lists it, which names the fleet that takes the requests.
-    const finding = collectIssues(RULES, context).find((each) => each.ruleId === FIXED_FLEET);
-    if (!finding) throw new Error(`fixture: expected ${FIXED_FLEET} to fire`);
+    const issue = collectIssues(RULES, context).find((each) => each.ruleId === FIXED_FLEET);
+    if (!issue) throw new Error(`fixture: expected ${FIXED_FLEET} to fire`);
 
     const { command, after } = resolveFixForIssue(
       ruleFor(FIXED_FLEET),
-      finding,
+      issue,
       design,
       COMPONENTS,
       solution,
@@ -581,12 +581,12 @@ describe("a fix that sets a count proves itself", () => {
       trafficFactor: 1,
       workload: { ...buildDefaultWorkload("client"), rps: 8000 },
     };
-    const { finding, input, solution } = issueOf(FIXED_FLEET, loaded);
-    if (!finding) throw new Error(`fixture: expected ${FIXED_FLEET} to fire`);
+    const { issue, input, solution } = issueOf(FIXED_FLEET, loaded);
+    if (!issue) throw new Error(`fixture: expected ${FIXED_FLEET} to fire`);
 
     const { command, after } = resolveFixForIssue(
       ruleFor(FIXED_FLEET),
-      finding,
+      issue,
       loaded.design,
       COMPONENTS,
       solution,

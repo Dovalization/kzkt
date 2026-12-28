@@ -23,7 +23,7 @@ const solveAndRead = (
     { components },
   );
   const context = buildRuleContext(design, solution, components, workload);
-  return { solution, findings: collectIssues(rules, context) };
+  return { solution, issues: collectIssues(rules, context) };
 };
 
 const EXAMPLES = [
@@ -43,13 +43,13 @@ describe("the nodes that fail because of an issue", () => {
     if (!workload) throw new Error("an example has a workload");
 
     const silent = [1, 4, 16].flatMap((trafficFactor) => {
-      const { solution, findings } = solveAndRead(design, workload, trafficFactor);
+      const { solution, issues } = solveAndRead(design, workload, trafficFactor);
       const spoken = new Set(
-        findings
-          .filter((finding) => finding.severity === "error")
-          .flatMap((finding) => [
-            ...finding.subjects.map((subject) => subject.id),
-            ...(finding.alsoFailing ?? []),
+        issues
+          .filter((issue) => issue.severity === "error")
+          .flatMap((issue) => [
+            ...issue.subjects.map((subject) => subject.id),
+            ...(issue.alsoFailing ?? []),
           ]),
       );
       return Object.entries(solution.nodes)
@@ -84,9 +84,9 @@ describe("the nodes that fail because of an issue", () => {
   });
 
   it("lists each node above the full one on the issue at the cause, in the design's order", () => {
-    const { findings } = solveAndRead(buildChain("sync"), workload);
+    const { issues } = solveAndRead(buildChain("sync"), workload);
 
-    expect(findings.filter((finding) => finding.alsoFailing)).toMatchObject([
+    expect(issues.filter((issue) => issue.alsoFailing)).toMatchObject([
       { severity: "error", subjects: [{ id: "db" }], alsoFailing: ["client", "api", "worker"] },
     ]);
   });
@@ -102,19 +102,19 @@ describe("the nodes that fail because of an issue", () => {
       edges: [edge("client", "api"), edge("api", "cache", { fanout: 150 })],
     };
 
-    const { findings } = solveAndRead(design, { ...workload, rps: 200 });
+    const { issues } = solveAndRead(design, { ...workload, rps: 200 });
 
-    expect(findings.find((each) => each.ruleId === "call.many-calls-add-up")?.alsoFailing).toEqual([
+    expect(issues.find((each) => each.ruleId === "call.many-calls-add-up")?.alsoFailing).toEqual([
       "client",
       "api",
     ]);
   });
 
   it("passes no failure up a call that nothing waits on", () => {
-    const { findings } = solveAndRead(buildChain("async"), workload);
+    const { issues } = solveAndRead(buildChain("async"), workload);
 
     // The worker waits on the full store. Its caller does not wait on it.
-    expect(findings.flatMap((finding) => finding.alsoFailing ?? [])).toEqual(["worker"]);
+    expect(issues.flatMap((issue) => issue.alsoFailing ?? [])).toEqual(["worker"]);
   });
 });
 
@@ -142,29 +142,29 @@ describe("a store that a retry storm holds full", () => {
       { design, workload, registryVersion: "test", trafficFactor: 1 },
       { components },
     );
-    const findings = collectIssues(rules, buildRuleContext(design, solution, components, workload));
-    return { solution, findings };
+    const issues = collectIssues(rules, buildRuleContext(design, solution, components, workload));
+    return { solution, issues };
   };
-  const listRuleIdsOn = (findings: readonly { ruleId: string; subjects: { id: string }[] }[]) =>
-    findings
-      .filter((finding) => finding.subjects.some((subject) => subject.id === "db"))
-      .map((finding) => finding.ruleId);
+  const listRuleIdsOn = (issues: readonly { ruleId: string; subjects: { id: string }[] }[]) =>
+    issues
+      .filter((issue) => issue.subjects.some((subject) => subject.id === "db"))
+      .map((issue) => issue.ruleId);
 
   it("has its issue at the storm when it keeps up in the calm state", () => {
-    const { solution, findings } = readStorm(4, 3000, { retry: { attempts: 3 }, timeoutMs: 16 });
-    const storm = findings.find((finding) => finding.ruleId === "retry.storm");
+    const { solution, issues } = readStorm(4, 3000, { retry: { attempts: 3 }, timeoutMs: 16 });
+    const storm = issues.find((issue) => issue.ruleId === "retry.storm");
 
     expect(solution.nodes.db?.isHeldByStorm).toBe(true);
-    expect(listRuleIdsOn(findings)).not.toContain("capacity.at-limit");
+    expect(listRuleIdsOn(issues)).not.toContain("capacity.at-limit");
     expect(storm?.alsoFailing).toContain("db");
   });
 
   it("keeps its own issue when it is over its limit in the calm state too", () => {
-    const { solution, findings } = readStorm(8, 3500, { retry: { attempts: 2 }, timeoutMs: 25 });
+    const { solution, issues } = readStorm(8, 3500, { retry: { attempts: 2 }, timeoutMs: 25 });
 
     expect(solution.retryStorm?.state).toBe("retry-storm");
     expect(solution.nodes.db?.isHeldByStorm).toBeUndefined();
-    expect(listRuleIdsOn(findings)).toContain("capacity.at-limit");
-    expect(findings.map((finding) => finding.ruleId)).toContain("retry.storm");
+    expect(listRuleIdsOn(issues)).toContain("capacity.at-limit");
+    expect(issues.map((issue) => issue.ruleId)).toContain("retry.storm");
   });
 });

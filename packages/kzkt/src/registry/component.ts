@@ -25,7 +25,7 @@ export const Port = z.object({
    */
   accepts: z.array(Archetype).optional(),
 
-  /** A component with a required port left unconnected is a lint finding. */
+  /** A component with a required port left unconnected is a lint issue. */
   required: z.boolean().optional(),
 });
 export type Port = z.infer<typeof Port>;

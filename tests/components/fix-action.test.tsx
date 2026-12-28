@@ -13,7 +13,7 @@ import { useInteraction } from "@/components/canvas/interaction-provider";
 import type { Design } from "kzkt/design/design";
 import type { Issue } from "kzkt/simulation/output";
 
-/** What the board offers for a finding: a fix to preview, a figure to give, or nothing. */
+/** What the board offers for an issue: a fix to preview, a figure to give, or nothing. */
 
 const rules = buildRuleRegistry();
 const ruleFor = (ruleId: string) => rules.find((rule) => rule.id === ruleId);
@@ -54,14 +54,14 @@ const crossing: Design = {
 };
 
 function Crossing() {
-  const finding = useIssues().find((each) => each.ruleId === CROSSING);
+  const issue = useIssues().find((each) => each.ruleId === CROSSING);
   const selected = useInteraction((state) => [...state.selection.edges].join(" "));
   const edges = useDesign((state) => JSON.stringify(state.design.edges));
   return (
     <>
       <output aria-label="selected">{selected}</output>
       <output aria-label="edges">{edges}</output>
-      {finding && <FixAction finding={finding} rule={ruleFor(CROSSING)} />}
+      {issue && <FixAction issue={issue} rule={ruleFor(CROSSING)} />}
     </>
   );
 }
@@ -99,14 +99,14 @@ const loop: Design = {
 };
 
 function NeverSettles() {
-  const finding = useIssues().find((each) => each.ruleId === "solve.did-not-converge");
+  const issue = useIssues().find((each) => each.ruleId === "solve.did-not-converge");
   const selected = useInteraction((state) => [...state.selection.nodes].join(" "));
   const nodes = useDesign((state) => JSON.stringify(state.design.nodes));
   return (
     <>
       <output aria-label="selected">{selected}</output>
       <output aria-label="nodes">{nodes}</output>
-      {finding && <FixAction finding={finding} rule={undefined} />}
+      {issue && <FixAction issue={issue} rule={undefined} />}
     </>
   );
 }
@@ -133,19 +133,19 @@ const atMax: Design = {
 };
 
 function AtMax() {
-  const finding = useIssues().find((each) => each.ruleId === AT_MAX);
+  const issue = useIssues().find((each) => each.ruleId === AT_MAX);
   const selected = useInteraction((state) => [...state.selection.nodes].join(" "));
   const nodes = useDesign((state) => JSON.stringify(state.design.nodes));
   return (
     <>
       <output aria-label="selected">{selected}</output>
       <output aria-label="nodes">{nodes}</output>
-      {finding && <FixAction finding={finding} rule={ruleFor(AT_MAX)} />}
+      {issue && <FixAction issue={issue} rule={ruleFor(AT_MAX)} />}
     </>
   );
 }
 
-describe("the board's help with a finding", () => {
+describe("the board's help with an issue", () => {
   it("leads to the first edge with no network time, and changes nothing", async () => {
     render(
       <CanvasProviders
@@ -210,7 +210,7 @@ describe("the board's help with a finding", () => {
     expect(screen.getByLabelText("nodes").textContent).toBe(nodesBefore);
   });
 
-  it("has words for each rule with help, and none for a rule or a solver finding without", () => {
+  it("has words for each rule with help, and none for a rule or a solver issue without", () => {
     const issueOf = (ruleId: string): Issue => ({
       ruleId,
       severity: "error",

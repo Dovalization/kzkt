@@ -30,7 +30,7 @@ export interface PastBreakInput {
   designEdges: readonly Edge[];
   /** The nodes where traffic enters, whose latency and errors the top bar shows. */
   entryNodeIds: readonly string[];
-  findings: readonly Issue[];
+  issues: readonly Issue[];
 }
 
 /** Which figures are past the break: rounded and marked with ≈ on every surface. */
@@ -96,10 +96,8 @@ const findRateNodeIds = (
  * puts every figure past it.
  */
 export const findPastBreak = (input: PastBreakInput): PastBreak => {
-  const { nodes, edges, designEdges, entryNodeIds, findings } = input;
-  const hasNoFinalValue = findings.some((finding) =>
-    NO_FINAL_VALUE_RULE_IDS.includes(finding.ruleId),
-  );
+  const { nodes, edges, designEdges, entryNodeIds, issues } = input;
+  const hasNoFinalValue = issues.some((issue) => NO_FINAL_VALUE_RULE_IDS.includes(issue.ruleId));
   if (hasNoFinalValue) {
     const allNodeIds = new Set(Object.keys(nodes));
     const allEdgeIds = new Set(Object.keys(edges));

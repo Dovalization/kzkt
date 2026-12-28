@@ -76,7 +76,7 @@ export type Hovered =
    */
   | { kind: "port"; nodeId: string; side: EdgeSide }
   /**
-   * A disc on an edge — its worst finding, or its mode.
+   * A disc on an edge — its worst issue, or its mode.
    *
    * `edgeId` is the EDGE's. `badge` names WHICH disc rather than indexing a row: the
    * two sit at fixed points on the curve and each means one thing, where a
@@ -109,7 +109,7 @@ export const isSameHovered = (left: Hovered | undefined, right: Hovered | undefi
   (left?.kind === "badgeGroup" ? left.index : undefined) ===
     (right?.kind === "badgeGroup" ? right.index : undefined) &&
   // Two discs on ONE edge, so the id alone cannot tell them apart. Without this,
-  // crossing from an edge's mode disc to its finding disc left the first
+  // crossing from an edge's mode disc to its issue disc left the first
   // tooltip up, naming the mark the pointer had already left.
   (left?.kind === "edgeBadge" ? left.badge : undefined) ===
     (right?.kind === "edgeBadge" ? right.badge : undefined) &&

@@ -78,7 +78,7 @@ describe("a leaf matcher", () => {
   });
 
   it("returns subjects in document order, not sorted", () => {
-    // Issues inherit this ordering, and findings ride the same determinism
+    // Issues inherit this ordering, and issues ride the same determinism
     // contract solve() does. Ids here are anti-alphabetical on purpose.
     expect(nodesOf({ kind: "node", where: { node: { replicas: { gte: 1 } } } })).toEqual([
       "zeta-client",

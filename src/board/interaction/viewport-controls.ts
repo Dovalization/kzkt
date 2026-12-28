@@ -86,9 +86,9 @@ export interface ViewportControlsOptions {
    */
   getEdgeAnnotationIcons?: () => ReadonlyMap<string, EdgeLabelIconSpot>;
   /**
-   * The worst finding naming each node, read lazily for the same reason.
+   * The worst issue naming each node, read lazily for the same reason.
    *
-   * The badge row is packed, and a finding leads it — so without this the
+   * The badge row is packed, and an issue leads it — so without this the
    * pointer counts one mark fewer than the eye sees and every badge on a flagged
    * node resolves to the one before it.
    */
@@ -315,7 +315,7 @@ export function attachViewportControls({
 
       /*
        * Only a bare edge splices. A drop on an edge's MARK is a drop on the
-       * disc, which is about the finding it carries — and one pulled from a
+       * disc, which is about the issue it carries — and one pulled from a
        * port already has an edge of its own to attach, so splicing would leave
        * it holding two.
        */
@@ -410,7 +410,7 @@ export function attachViewportControls({
 
     // The disc belongs to its edge, so clicking it selects the edge — the same
     // reading a node's badge gets, where addressing a mark addresses the thing
-    // the mark is about. It also puts the finding's own edge under the
+    // the mark is about. It also puts the issue's own edge under the
     // inspector, which is where the numbers behind the claim are.
     /*
      * An end handle, picked up. Nothing is written until it lands somewhere —
@@ -551,12 +551,12 @@ export function attachViewportControls({
     const hasNodeMark = nodeId !== undefined && showing.badgeGroupCounts?.has(nodeId) === true;
     // Enter on an edge with an issue opens the panel of its mark, which has the fix.
     const hasEdgeIssueMark =
-      edgeId !== undefined && edgeBadges().get(edgeId)?.includes("finding") === true;
+      edgeId !== undefined && edgeBadges().get(edgeId)?.includes("issue") === true;
     const edgeHit: Hit | undefined =
       edgeId === undefined
         ? undefined
         : hasEdgeIssueMark
-          ? { kind: "edgeBadge", edgeId, badge: "finding" }
+          ? { kind: "edgeBadge", edgeId, badge: "issue" }
           : { kind: "edge", edgeId };
     const hit: Hit | undefined = hasNodeMark ? { kind: "badgeGroup", nodeId, index: 0 } : edgeHit;
     if (!hit) return;

@@ -15,7 +15,7 @@ import type { Design } from "kzkt/design/design";
  * reader can check by looking.
  */
 
-describe("withholding findings", () => {
+describe("withholding issues", () => {
   it("withholds from a scenario", () => {
     const scenario = buildScenarioRegistry().get("checkout.fan-out");
     if (!scenario) throw new Error("the corpus should carry `checkout.fan-out`");

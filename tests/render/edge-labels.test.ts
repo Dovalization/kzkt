@@ -99,7 +99,7 @@ const buildStarterObstacles = (design: Design, footerDropUnits: number) => {
       footerDropUnits,
       stackUnits: getStackDepth(getReplicas(design, nodeId)),
     })),
-    edgeBadges: new Map(design.edges.map((edge) => [edge.id, ["finding"] as const])),
+    edgeBadges: new Map(design.edges.map((edge) => [edge.id, ["issue"] as const])),
     projector,
     screen: SCREEN,
     coveredBottomPx: 0,

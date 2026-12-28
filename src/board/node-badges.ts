@@ -38,8 +38,8 @@ const buildStatusRows = (state: NodeState): CardRow[] => {
  */
 export const buildStatusBadges = (
   state: NodeState | undefined,
-  /** The worst finding naming this node, if a rule fired on it. */
-  finding?: Issue,
+  /** The worst issue naming this node, if a rule fired on it. */
+  issue?: Issue,
 ): StatusBadge[] => {
   if (!state) return [];
 
@@ -56,18 +56,18 @@ export const buildStatusBadges = (
   });
 
   /*
-   * The finding leads the row, and the reason is stability rather than rank.
+   * The issue leads the row, and the reason is stability rather than rank.
    *
    * Everything after it comes and goes with the traffic slider — a node picks up
-   * a status badge and three faults on the way to saturation — so a finding
+   * a status badge and three faults on the way to saturation — so an issue
    * anywhere else would slide sideways while you were reading it. At slot 0 it
    * holds still, and the marks that appear beside it append.
    *
    * It also happens to be the actionable one: the faults describe what is
-   * happening, the finding says what to change.
+   * happening, the issue says what to change.
    */
-  const flagged: StatusBadge[] = finding
-    ? [{ label: finding.title, description: finding.message, severity: finding.severity }]
+  const flagged: StatusBadge[] = issue
+    ? [{ label: issue.title, description: issue.message, severity: issue.severity }]
     : [];
 
   return [...flagged, ...status, ...faults];
@@ -132,18 +132,18 @@ export interface StatusBadgeGroup {
  * is the cost of a row that treats every mark as its own target. Grouped, the
  * colour is read once and the hover answers for the whole run.
  *
- * A finding and a fault CAN share a group, which is the deliberate half of this.
+ * An issue and a fault CAN share a group, which is the deliberate half of this.
  * They are different kinds of claim — one is graded, one is measured — but a
  * user triaging a node wants everything at a level together, and the glyphs
  * still say which is which inside the group.
  *
- * Order within a group is emission order, so the finding still leads its own.
+ * Order within a group is emission order, so the issue still leads its own.
  */
 export const buildStatusBadgeGroups = (
   state: NodeState | undefined,
-  finding?: Issue,
+  issue?: Issue,
 ): StatusBadgeGroup[] => {
-  const badges = buildStatusBadges(state, finding);
+  const badges = buildStatusBadges(state, issue);
 
   return LEVEL_ORDER.flatMap((level) => {
     const inLevel = badges.filter((badge) => getBadgeLevel(badge) === level);
@@ -170,11 +170,11 @@ export interface StatusBadge extends CardRow {
   /** One line on what it means, shown under the heading on hover. */
   description: string;
   /**
-   * Set on a FINDING badge only, and it is what separates the two kinds of mark
+   * Set on a ISSUE badge only, and it is what separates the two kinds of mark
    * this row now carries.
    *
    * A fault is a reading about this instant — requests are being lost, right
-   * now. A finding is a claim about the DESIGN, and it is graded rather than
+   * now. An issue is a claim about the DESIGN, and it is graded rather than
    * measured. Colour and glyph both branch on this rather than on the label, so
    * a rule whose title happens to read like a fault cannot borrow its mark.
    */
@@ -189,7 +189,7 @@ export interface StatusBadge extends CardRow {
  * already has for the card: writing a second, looser explanation for the
  * legend would drift from this one the first time either changed, and this
  * one is the authoritative reading of `NodeStatus` — the ramp it is drawn
- * from originates here, and a track's or a finding's borrowing of the same
+ * from originates here, and a track's or an issue's borrowing of the same
  * colour does not get its own meaning.
  */
 export const STATUS_MEANING: Record<NodeStatus, string> = {

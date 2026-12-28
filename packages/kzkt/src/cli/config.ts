@@ -12,8 +12,8 @@ import { type IgnoredRules, resolveIgnoredRules } from "./ignored-rules";
  *
  * The split this file exists for: **the workload declares what traffic EXISTS,
  * and the config declares what we GATE on.** A `--traffic` flag was rejected
- * for that reason — a finding quoted without its factor is a misleading
- * finding, and the traffic a team blocks merges at should be reviewable like
+ * for that reason — an issue quoted without its factor is a misleading
+ * issue, and the traffic a team blocks merges at should be reviewable like
  * everything else rather than living in a workflow argument somebody edited
  * once. `WorkloadInput.profiles` already means exactly this, so `gateProfiles`
  * names profiles rather than inventing a second way to say a number.
@@ -31,11 +31,11 @@ export const CliConfig = z.strictObject({
   /**
    * Rule ids the gate does not fail on. They are still reported.
    *
-   * Rule-level only. Per-finding suppression is what every linter eventually
+   * Rule-level only. Per-issue suppression is what every linter eventually
    * grows and what every linter's first attempt gets wrong: it wants a
    * justification field, an expiry story and a review conversation, and the
    * subject it would name here is a UUID that breaks silently when a node is
-   * recreated. Real usage says whether the need is per-finding or merely
+   * recreated. Real usage says whether the need is per-issue or merely
    * per-rule-per-directory, and the second is far cheaper to build.
    */
   ignore: z.array(z.string()).optional(),

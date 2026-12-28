@@ -60,7 +60,7 @@ interface NodeStatusSectionProps {
 }
 
 interface IssuesProps {
-  findings: readonly Issue[];
+  issues: readonly Issue[];
 }
 
 type IssuesLineProps = IssuesProps;
@@ -112,8 +112,8 @@ const toFigure = (reading: HeaderReading): StatusFigure => ({
   tone: reading.tone,
 });
 
-const isOnThisNode = (nodeId: string) => (finding: Issue) =>
-  finding.subjects.some((subject) => subject.kind === "node" && subject.id === nodeId);
+const isOnThisNode = (nodeId: string) => (issue: Issue) =>
+  issue.subjects.some((subject) => subject.kind === "node" && subject.id === nodeId);
 
 /**
  * The status of a node at the top of its inspector: the word and why, its utilisation in the
@@ -132,7 +132,7 @@ export function NodeStatusSection({
   nameAs,
   form = "section",
 }: NodeStatusSectionProps) {
-  const findings = useIssues().filter(isOnThisNode(node.id));
+  const issues = useIssues().filter(isOnThisNode(node.id));
   const design = useSolvedDesign();
   const isWithheld = useIssuesWithheld();
 
@@ -180,17 +180,18 @@ export function NodeStatusSection({
     rateLimitRps: node.rateLimitRps,
     shedAbove,
   });
-  const issues =
-    findings.length > 0 ? <Issues findings={findings} /> : getQuietWayOut(state.status);
+  const issueList = issues.length > 0 ? <Issues issues={issues} /> : getQuietWayOut(state.status);
   const idleReason = isSource ? (
     "no traffic in the workload"
   ) : (
     <SilentCallers callerIds={callerIds} />
   );
   // In a scenario the issues are the exercise, so the section claims none.
-  const wayOut = isIdle ? idleReason : (now.cause ?? statusWayOut ?? (isWithheld ? null : issues));
+  const wayOut = isIdle
+    ? idleReason
+    : (now.cause ?? statusWayOut ?? (isWithheld ? null : issueList));
   // Where the second line names a cause or a limit, the panel gives the issues after the cause.
-  const hasIssuesBelow = wayOut !== issues && !isWithheld && findings.length > 0;
+  const hasIssuesBelow = wayOut !== issueList && !isWithheld && issues.length > 0;
   const bar = hasBar && (
     <LoadBar
       reading={meterReading}
@@ -209,7 +210,7 @@ export function NodeStatusSection({
       bar={panelBar}
       after={
         <>
-          {hasIssuesBelow && <IssuesLine findings={findings} />}
+          {hasIssuesBelow && <IssuesLine issues={issues} />}
           <CeilingFormula node={node} component={component} state={state} />
         </>
       }
@@ -264,13 +265,13 @@ function StatusPanel({ now, figure, bar, after }: StatusPanelProps) {
 }
 
 /**
- * Where a finding is about more than one thing, its fix reaches all of them: "on 3 nodes", "on 1 node
- * and 2 calls". A finding about this one thing alone has nothing to say.
+ * Where an issue is about more than one thing, its fix reaches all of them: "on 3 nodes", "on 1 node
+ * and 2 calls". An issue about this one thing alone has nothing to say.
  */
-const describeReach = (finding: Issue): string | undefined => {
-  if (finding.subjects.length < 2) return undefined;
-  const nodeCount = finding.subjects.filter((subject) => subject.kind === "node").length;
-  const callCount = finding.subjects.length - nodeCount;
+const describeReach = (issue: Issue): string | undefined => {
+  if (issue.subjects.length < 2) return undefined;
+  const nodeCount = issue.subjects.filter((subject) => subject.kind === "node").length;
+  const callCount = issue.subjects.length - nodeCount;
   const nodes = plural(nodeCount, "node", "nodes");
   const calls = plural(callCount, "call", "calls");
   if (callCount === 0) return `on ${nodes}`;
@@ -278,39 +279,39 @@ const describeReach = (finding: Issue): string | undefined => {
 };
 
 /** The issues as the last line of a status's panel, below a cause that took the way out. */
-export function IssuesLine({ findings }: IssuesLineProps) {
+export function IssuesLine({ issues }: IssuesLineProps) {
   return (
     <PanelCardBody
       data-slot="status-issues"
       className="flex-row items-center gap-1 border-t border-border"
     >
-      <Issues findings={findings} />
+      <Issues issues={issues} />
     </PanelCardBody>
   );
 }
 
 /** "2 issues", with the shape of the worst of them, which opens them and their fixes. */
-export function Issues({ findings }: IssuesProps) {
+export function Issues({ issues }: IssuesProps) {
   const show = useShowIssue();
-  const worst = findings[0];
+  const worst = issues[0];
   if (!worst) return null;
   const Icon = SEVERITY_ICON[worst.severity];
-  const count = findings.length === 1 ? "1 issue" : `${String(findings.length)} issues`;
+  const count = issues.length === 1 ? "1 issue" : `${String(issues.length)} issues`;
 
   return (
     <>
       <Icon aria-hidden className="size-3.5 shrink-0 self-center text-muted-foreground" />
       <InfoPopover {...PANEL_PLACE} label={count} buttonLabel={count} popoverLabel="Issues">
         <div className="-mx-3 flex flex-col">
-          {findings.map((finding) => {
-            const reach = describeReach(finding);
+          {issues.map((issue) => {
+            const reach = describeReach(issue);
             return (
               <IssueRow
-                key={finding.ruleId}
-                finding={finding}
+                key={issue.ruleId}
+                issue={issue}
                 reach={reach}
                 onShow={() => {
-                  show(finding);
+                  show(issue);
                 }}
               />
             );

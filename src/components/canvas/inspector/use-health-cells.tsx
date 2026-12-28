@@ -685,8 +685,8 @@ function useCellWaits(work: BlastRadiusWork): { headroomWait: CellWait; diesWait
 /** The cell of the status, for the card of a node link, which has no headroom to work out. */
 export function useNowCell(input: NowCellInput): HealthCellWords {
   const { design } = useSolveInput();
-  const findings = useIssues();
-  const explanation = findStatusExplanation(findings, input.nodeId, input.status)?.message;
+  const issues = useIssues();
+  const explanation = findStatusExplanation(issues, input.nodeId, input.status)?.message;
 
   return withCause(buildNowCell(input), input, design, explanation);
 }

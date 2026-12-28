@@ -279,7 +279,7 @@ describe("toScreenRect", () => {
 });
 
 /**
- * The finding disc at the middle of an edge.
+ * The issue disc at the middle of an edge.
  *
  * Two properties, and the second is the one worth a test: the disc must WIN the
  * pointer from the line it sits on, and it must exist only where one is drawn.
@@ -288,7 +288,7 @@ describe("toScreenRect", () => {
  * close. Getting the second wrong puts an invisible hit target at the middle of
  * every edge on the board.
  */
-describe("the finding disc on an edge", () => {
+describe("the issue disc on an edge", () => {
   /*
    * Two nodes, not the usual three. `board()` puts `middle` at the origin,
    * which is exactly where a left-to-right edge's apex lands — and a node wins
@@ -329,14 +329,14 @@ describe("the finding disc on an edge", () => {
     CAMERAS.forEach(({ name, camera }) => {
       const projector = buildProjector(camera, SCREEN);
       const hit = pickAt(design, REGISTRY, projector, discPixel(design, projector), {
-        edgeBadges: new Map([["left-right", ["finding"] as const]]),
+        edgeBadges: new Map([["left-right", ["issue"] as const]]),
       });
 
-      expect(hit, name).toEqual({ kind: "edgeBadge", edgeId: "left-right", badge: "finding" });
+      expect(hit, name).toEqual({ kind: "edgeBadge", edgeId: "left-right", badge: "issue" });
     });
   });
 
-  it("is not there when the edge carries no finding", () => {
+  it("is not there when the edge carries no issue", () => {
     const design = flagged();
     const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
 
@@ -352,7 +352,7 @@ describe("the finding disc on an edge", () => {
     // `getHitNodeId` used to be `kind !== "edge"`, which silently reported an edge
     // id as a node's the moment a second edge-shaped hit existed.
     expect(
-      getHitNodeId({ kind: "edgeBadge", edgeId: "left-right", badge: "finding" }),
+      getHitNodeId({ kind: "edgeBadge", edgeId: "left-right", badge: "issue" }),
     ).toBeUndefined();
     expect(getHitNodeId({ kind: "edge", edgeId: "left-right" })).toBeUndefined();
     expect(getHitNodeId({ kind: "node", nodeId: "left" })).toBe("left");
@@ -398,7 +398,7 @@ describe("the hit width of an edge", () => {
 /**
  * The MODE disc, which sits a quarter along rather than at the apex.
  *
- * Its gate is different from the finding disc's and that is the point: whether a
+ * Its gate is different from the issue disc's and that is the point: whether a
  * rule fired is not knowable from the design, so `flaggedEdges` has to say — but
  * `edge.mode` is right there, so the pointer reads the same field the renderer
  * drew from and needs telling nothing.
@@ -441,17 +441,17 @@ describe("the mode disc on an edge", () => {
     });
   });
 
-  it("does not collide with the finding disc", () => {
+  it("does not collide with the issue disc", () => {
     // Both marks at once, each answering at its own point. If these ever
     // resolved to one another the two tooltips would swap.
     const design = twoNodes("async");
     const projector = buildProjector(DEFAULT_CAMERA, SCREEN);
-    // Packed: finding takes slot 0, async appends at slot 1.
-    const showing = { edgeBadges: new Map([["left-right", ["finding", "async"] as const]]) };
+    // Packed: issue takes slot 0, async appends at slot 1.
+    const showing = { edgeBadges: new Map([["left-right", ["issue", "async"] as const]]) };
 
     expect(
       pickAt(design, REGISTRY, projector, markPixel(design, projector, 0), showing),
-    ).toMatchObject({ badge: "finding" });
+    ).toMatchObject({ badge: "issue" });
     expect(
       pickAt(design, REGISTRY, projector, markPixel(design, projector, 1), showing),
     ).toMatchObject({ badge: "async" });

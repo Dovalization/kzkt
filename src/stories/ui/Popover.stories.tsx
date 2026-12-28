@@ -11,7 +11,7 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
 /**
  * The non-modal panel, which is this app's convention for anything the frame
- * hangs off a button — traffic, findings, share, the legend.
+ * hangs off a button — traffic, issues, share, the legend.
  *
  * Fixed at `w-72`. A panel that needs more than that passes a `className`, as
  * the traffic control does, rather than the primitive growing a size axis.

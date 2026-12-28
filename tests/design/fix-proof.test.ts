@@ -45,7 +45,7 @@ const solveOf = ({ requestsFailed, apiRefused, messagesSentRps, messagesLost }: 
   }) as unknown as SolveResult;
 
 const MORE_API: readonly Command[] = [{ op: "setReplicas", nodeId: "api", replicas: 4 }];
-const FINDING = { subjects: [{ kind: "node" as const, id: "api" }] };
+const ISSUE = { subjects: [{ kind: "node" as const, id: "api" }] };
 const BEFORE = solveOf({
   requestsFailed: 0.3,
   apiRefused: 0.3,
@@ -65,7 +65,7 @@ describe("a count fix that moves the failure to the messages", () => {
 
     expect(
       findRemainingFailure(
-        FINDING,
+        ISSUE,
         MORE_API,
         { design, solution: BEFORE },
         { design, solution: after },
@@ -84,7 +84,7 @@ describe("a count fix that moves the failure to the messages", () => {
 
     expect(
       findRemainingFailure(
-        FINDING,
+        ISSUE,
         MORE_API,
         { design, solution: BEFORE },
         { design, solution: after },

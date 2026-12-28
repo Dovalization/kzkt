@@ -81,15 +81,15 @@ describe("circuit-breaker.would-be-tripping", () => {
     const workload = { ...WORKLOAD, rps: 10_000 };
     const design = withBreaker({ errorRateThreshold: 0.13 }, 12);
     const [rule] = RULE;
-    const [finding] = issuesOn(design, workload);
-    if (rule === undefined || !hasChangeFix(rule) || finding === undefined) {
+    const [issue] = issuesOn(design, workload);
+    if (rule === undefined || !hasChangeFix(rule) || issue === undefined) {
       throw new Error("the rule did not fire, or has no fix to work out");
     }
 
     const input = { design, workload, registryVersion: "test", trafficFactor: 1 };
     const { command, after } = resolveFixForIssue(
       rule,
-      finding,
+      issue,
       design,
       COMPONENTS,
       solveWith(design, workload),

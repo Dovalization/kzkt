@@ -38,19 +38,19 @@ import type { Issue, IssueSubject } from "kzkt/simulation/output";
  */
 
 interface IssueLineProps {
-  finding: Issue;
+  issue: Issue;
   onShow: () => void;
 }
 
 interface SeverityOrFixProps {
-  finding: Issue;
-  /** Absent for a finding of the solver, which has no rule. */
+  issue: Issue;
+  /** Absent for an issue of the solver, which has no rule. */
   rule: Rule | undefined;
   fixRef: Ref<HTMLButtonElement>;
 }
 
 interface RuleReferenceProps {
-  finding: Issue;
+  issue: Issue;
   /** The words of the fix, where the rule offers one. */
   fixLabel: string | undefined;
   onFix: () => void;
@@ -61,7 +61,7 @@ interface RowExplanationProps extends RuleReferenceProps {
 }
 
 interface IssuePlaceProps {
-  finding: Issue;
+  issue: Issue;
   onSelect: () => void;
 }
 
@@ -70,7 +70,7 @@ interface AlsoFailingProps {
 }
 
 interface IssueRowProps {
-  finding: Issue;
+  issue: Issue;
   onShow: () => void;
   /** What the fix reaches, where the row stands under one subject of several: "on 3 nodes". */
   reach?: string | undefined;
@@ -79,17 +79,17 @@ interface IssueRowProps {
   className?: string;
 }
 
-/** Selects what a finding is about, which the inspector then shows. */
-export function useShowIssue(): (finding: Issue) => void {
+/** Selects what an issue is about, which the inspector then shows. */
+export function useShowIssue(): (issue: Issue) => void {
   const interaction = useInteractionStore();
 
-  return (finding: Issue) => {
+  return (issue: Issue) => {
     interaction.getState().setSelection({
       nodes: new Set(
-        finding.subjects.filter((subject) => subject.kind === "node").map((subject) => subject.id),
+        issue.subjects.filter((subject) => subject.kind === "node").map((subject) => subject.id),
       ),
       edges: new Set(
-        finding.subjects.filter((subject) => subject.kind === "edge").map((subject) => subject.id),
+        issue.subjects.filter((subject) => subject.kind === "edge").map((subject) => subject.id),
       ),
       groups: new Set(),
     });
@@ -97,15 +97,15 @@ export function useShowIssue(): (finding: Issue) => void {
 }
 
 export function IssuesPanel() {
-  const findings = useIssues();
+  const issues = useIssues();
   const isWithheld = useIssuesWithheld();
   const show = useShowIssue();
   const { ignoredSlips, ...fileLines } = useFileLinesByIgnore();
   const ignored = useIgnoredIssues();
   const hasFileLines = fileLines.slips.length > 0;
-  const ignoredCount = ignored.findings.length + ignoredSlips.length;
+  const ignoredCount = ignored.issues.length + ignoredSlips.length;
   const hasConfigLines = ignored.problem !== undefined || ignored.notices.length > 0;
-  const hasNothingToCount = findings.length === 0 && !hasFileLines;
+  const hasNothingToCount = issues.length === 0 && !hasFileLines;
 
   /*
    * Not `null`, unlike the popover this replaces. A tab that vanishes is a tab
@@ -113,7 +113,7 @@ export function IssuesPanel() {
    * asked.
    *
    * **Two empty states, because an empty list has two meanings and only one of
-   * them is "nothing is wrong".** A scenario withholds its findings, and the
+   * them is "nothing is wrong".** A scenario withholds its issues, and the
    * gate hands every surface the same `[]` it hands a clean design — which is
    * right for a mark that simply is not drawn, and wrong here, where the
    * absence becomes a sentence. Saying "no rule fired" to somebody looking at a
@@ -151,12 +151,12 @@ export function IssuesPanel() {
     return <p className={NO_ISSUES_CLASS}>No issues at the current traffic.</p>;
   }
 
-  const toLine = (finding: Issue) => (
+  const toLine = (issue: Issue) => (
     <IssueLine
-      key={finding.ruleId}
-      finding={finding}
+      key={issue.ruleId}
+      issue={issue}
       onShow={() => {
-        show(finding);
+        show(issue);
       }}
     />
   );
@@ -164,11 +164,11 @@ export function IssuesPanel() {
   return (
     <div className="flex flex-col py-1">
       {hasNothingToCount && <p className={NO_ISSUES_CLASS}>No issues at the current traffic.</p>}
-      {findings.map(toLine)}
+      {issues.map(toLine)}
       {hasFileLines && <FileGroup {...fileLines} />}
       {ignoredCount > 0 && (
         <IgnoredGroup count={ignoredCount}>
-          {ignored.findings.map(toLine)}
+          {ignored.issues.map(toLine)}
           {ignoredSlips.map((slip) => {
             const rowKey = slip.keyPath.join("/");
             return <FileRow key={rowKey} {...fileLines} slip={slip} />;
@@ -201,11 +201,11 @@ const toSubjectLinks = (subjects: readonly IssueSubject[]) =>
     linked: toLinkedSubject(subject.kind, subject.id),
   }));
 
-function IssueLine({ finding, onShow }: IssueLineProps) {
+function IssueLine({ issue, onShow }: IssueLineProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const links = toSubjectLinks(finding.subjects);
+  const links = toSubjectLinks(issue.subjects);
   const [only] = links;
-  const count = countSubjects(finding.subjects);
+  const count = countSubjects(issue.subjects);
 
   const toggle = () => {
     setIsOpen((wasOpen) => !wasOpen);
@@ -215,7 +215,7 @@ function IssueLine({ finding, onShow }: IssueLineProps) {
     <button
       type="button"
       aria-expanded={isOpen}
-      aria-label={`${count}: ${finding.title.toLowerCase()}`}
+      aria-label={`${count}: ${issue.title.toLowerCase()}`}
       onClick={toggle}
       className="focus-ring inline-flex shrink-0 items-center gap-1 rounded-sm text-sm text-muted-foreground"
     >
@@ -228,12 +228,12 @@ function IssueLine({ finding, onShow }: IssueLineProps) {
   return (
     <div>
       <IssueRow
-        finding={finding}
+        issue={issue}
         onShow={onShow}
         place={place && <span className="ml-2 flex min-w-0 text-sm">{place}</span>}
         className="pl-3"
       />
-      {finding.alsoFailing && <AlsoFailing nodeIds={finding.alsoFailing} />}
+      {issue.alsoFailing && <AlsoFailing nodeIds={issue.alsoFailing} />}
       {isOpen && links.length > 1 && (
         <ul className="flex flex-col items-start gap-1 pt-0.5 pr-3 pb-1.5 pl-9 text-sm">
           {links.map(({ key, linked }) => (
@@ -269,16 +269,16 @@ function AlsoFailing({ nodeIds }: AlsoFailingProps) {
  * One slot, two meanings: at rest the severity, and with the pointer on the row what can be done about
  * it. They are the same 16 pixels, so nothing shifts when the wrench appears.
  */
-function SeverityOrFix({ finding, rule, fixRef }: SeverityOrFixProps) {
-  const Icon = SEVERITY_ICON[finding.severity];
+function SeverityOrFix({ issue, rule, fixRef }: SeverityOrFixProps) {
+  const Icon = SEVERITY_ICON[issue.severity];
   const severity = (
     <Icon
       aria-hidden
-      className={cn("size-3.5 shrink-0", TEXT_TONE[SEVERITY_COLOUR[finding.severity]])}
+      className={cn("size-3.5 shrink-0", TEXT_TONE[SEVERITY_COLOUR[issue.severity]])}
     />
   );
 
-  const fixLabel = getFixLabel(rule, finding);
+  const fixLabel = getFixLabel(rule, issue);
   // The same slot with a wrench and without one, so that the titles start at one column.
   if (fixLabel === undefined) {
     return (
@@ -291,14 +291,14 @@ function SeverityOrFix({ finding, rule, fixRef }: SeverityOrFixProps) {
       <span className="absolute transition-opacity group-hover/row:opacity-0">{severity}</span>
 
       <FixAction
-        finding={finding}
+        issue={issue}
         rule={rule}
         findFocusAfterApply={findBottomPanelTab}
         trigger={
           <button
             ref={fixRef}
             type="button"
-            aria-label={`${fixLabel} for ${finding.title.toLowerCase()}`}
+            aria-label={`${fixLabel} for ${issue.title.toLowerCase()}`}
             className="focus-ring absolute inset-0 inline-flex items-center justify-center rounded-sm text-foreground opacity-0 transition-opacity group-hover/row:opacity-100 focus-visible:opacity-100"
           >
             <Wrench aria-hidden viewBox="2.17 1.08 20.75 20.75" className="size-3.5" />
@@ -328,9 +328,9 @@ export const SEVERITY_ICON: Record<Severity, typeof CircleX> = {
  * the claim selects the subjects, pressing the rule id opens the reasoning, and
  * a button inside a button is neither valid nor operable by keyboard.
  */
-export function IssueRow({ finding, onShow, reach, place, className }: IssueRowProps) {
-  const rule = rules.find((candidate) => candidate.id === finding.ruleId);
-  const fixLabel = getFixLabel(rule, finding);
+export function IssueRow({ issue, onShow, reach, place, className }: IssueRowProps) {
+  const rule = rules.find((candidate) => candidate.id === issue.ruleId);
+  const fixLabel = getFixLabel(rule, issue);
   // The row's wrench owns the fix, so its dialog outlives the popover that also offers it.
   const fixRef = useRef<HTMLButtonElement>(null);
   const handleFix = () => {
@@ -345,43 +345,43 @@ export function IssueRow({ finding, onShow, reach, place, className }: IssueRowP
         className,
       )}
     >
-      <SeverityOrFix finding={finding} rule={rule} fixRef={fixRef} />
+      <SeverityOrFix issue={issue} rule={rule} fixRef={fixRef} />
 
       <button
         type="button"
         onClick={onShow}
         className="focus-ring min-w-0 truncate text-left text-sm text-foreground"
       >
-        {finding.title}
+        {issue.title}
       </button>
       {reach && <span className="shrink-0 text-xs text-muted-foreground-subtle">{reach}</span>}
 
-      <RuleReference finding={finding} fixLabel={fixLabel} onFix={handleFix} />
+      <RuleReference issue={issue} fixLabel={fixLabel} onFix={handleFix} />
       {place}
     </div>
   );
 }
 
 /** The ⓘ of a row: what the issue is, where, what it means, how to fix it and its fix. */
-function RuleReference({ finding, fixLabel, onFix }: RuleReferenceProps) {
-  const ring = WINDOW_RING_TONE[SEVERITY_COLOUR[finding.severity]];
+function RuleReference({ issue, fixLabel, onFix }: RuleReferenceProps) {
+  const ring = WINDOW_RING_TONE[SEVERITY_COLOUR[issue.severity]];
 
   return (
     <InfoPopover
-      buttonLabel={`Why ${finding.title.toLowerCase()}`}
-      popoverLabel={finding.title}
+      buttonLabel={`Why ${issue.title.toLowerCase()}`}
+      popoverLabel={issue.title}
       popoverClassName={cn("max-h-(--available-height) w-96 gap-0 overflow-y-auto p-0", ring)}
     >
       {(close) => (
-        <RowExplanation finding={finding} fixLabel={fixLabel} onFix={onFix} onClose={close} />
+        <RowExplanation issue={issue} fixLabel={fixLabel} onFix={onFix} onClose={close} />
       )}
     </InfoPopover>
   );
 }
 
 /** The explanation in the popover, where a link and the fix both close it. */
-function RowExplanation({ finding, fixLabel, onFix, onClose }: RowExplanationProps) {
-  const place = <IssuePlace finding={finding} onSelect={onClose} />;
+function RowExplanation({ issue, fixLabel, onFix, onClose }: RowExplanationProps) {
+  const place = <IssuePlace issue={issue} onSelect={onClose} />;
   const handleFixPress = () => {
     onClose();
     onFix();
@@ -395,20 +395,20 @@ function RowExplanation({ finding, fixLabel, onFix, onClose }: RowExplanationPro
 
   return (
     <IssueExplanation
-      severity={finding.severity}
-      title={finding.title}
-      message={finding.message}
+      severity={issue.severity}
+      title={issue.title}
+      message={issue.message}
       place={place}
-      meaning={finding.meaning}
-      howToFix={finding.howToFix}
+      meaning={issue.meaning}
+      howToFix={issue.howToFix}
       fix={fix}
     />
   );
 }
 
 /** The nodes and edges that an issue is on, each as a link. */
-function IssuePlace({ finding, onSelect }: IssuePlaceProps) {
-  return toSubjectLinks(finding.subjects).map(({ key, linked }, index) => (
+function IssuePlace({ issue, onSelect }: IssuePlaceProps) {
+  return toSubjectLinks(issue.subjects).map(({ key, linked }, index) => (
     <Fragment key={key}>
       {index > 0 && ", "}
       <SubjectLink subject={linked} onSelect={onSelect} />

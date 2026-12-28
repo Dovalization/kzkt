@@ -156,7 +156,7 @@ function InspectorPanel() {
           fields. */}
       <InspectorToggle />
 
-      {/* One scrolling region: the findings left the sidebar for the traffic bar and then, in
+      {/* One scrolling region: the issues left the sidebar for the traffic bar and then, in
           Phase 18, for the panel at the bottom. `min-h-0` is still what lets it shrink below its
           content instead of growing the panel. */}
       <InspectorScroll />

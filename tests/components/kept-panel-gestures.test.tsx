@@ -153,7 +153,7 @@ describe("a panel that is kept open", () => {
   });
 
   it("is the panel of its issue by Enter on an edge that has one", () => {
-    const board = open(new Map([["out", ["finding"]]]));
+    const board = open(new Map([["out", ["issue"]]]));
     board.interaction.getState().setSelection(buildEdgeSelection("out"));
 
     board.enter();
@@ -161,7 +161,7 @@ describe("a panel that is kept open", () => {
     expect(board.interaction.getState().kept?.mark).toMatchObject({
       kind: "edgeBadge",
       edgeId: "out",
-      badge: "finding",
+      badge: "issue",
     });
   });
 

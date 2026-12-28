@@ -216,7 +216,7 @@ export function solve(
     ]),
   );
 
-  const findings = solveIssues({
+  const issues = solveIssues({
     flow: {
       ...flow,
       unsettledCycleNodeIds: toFileOrder(flow.unsettledCycleNodeIds, nodePositions),
@@ -234,13 +234,13 @@ export function solve(
     getNodeName: (nodeId) => getNodeDisplayName(nodeId, input.design, components),
   });
 
-  const statusNodes = withUnconvergedStatus(nodes, findings);
+  const statusNodes = withUnconvergedStatus(nodes, issues);
   const pastBreak = findPastBreak({
     nodes: statusNodes,
     edges,
     designEdges: input.design.edges,
     entryNodeIds: [...entries.keys()],
-    findings,
+    issues,
   });
 
   return {
@@ -259,7 +259,7 @@ export function solve(
       ),
       ...(pastBreak.isSystemPastBreak && { isPastBreak: true as const }),
     },
-    findings,
+    issues,
   };
 }
 
@@ -296,9 +296,9 @@ const withPastBreakEdges = (
 /** The nodes of a cycle that never settles show `unconverged`, from the same issue the board reads. */
 const withUnconvergedStatus = (
   nodes: Record<string, NodeState>,
-  findings: readonly Issue[],
+  issues: readonly Issue[],
 ): Record<string, NodeState> => {
-  const unconvergedNodeIds = new Set(findNeverSettlingNodeIds(findings));
+  const unconvergedNodeIds = new Set(findNeverSettlingNodeIds(issues));
   if (unconvergedNodeIds.size === 0) return nodes;
 
   return Object.fromEntries(
@@ -503,7 +503,7 @@ interface SolveIssue {
   /**
    * A function of the facts, not a fixed string. These are claims about ONE
    * solve, and the specific number is most of what makes them useful — "load
-   * keeps growing" is a category, "at 4.2× its own capacity" is a finding.
+   * keeps growing" is a category, "at 4.2× its own capacity" is an issue.
    * Entries with nothing to quote spell it `() =>`, which keeps one shape.
    */
   message: (facts: SolveFacts) => string;
@@ -544,7 +544,7 @@ const formatNameList = (names: readonly string[]): string => {
  *
  * A runaway loop reaches ratios like 4e18 by the iteration cap — the load is
  * doubling every round and the cap is 64. Printing those digits would claim a
- * precision the last pass does not have, in a finding whose own `meaning` says
+ * precision the last pass does not have, in an issue whose own `meaning` says
  * the numbers are not a settled answer. "Past 1000×" is the honest amount of
  * detail, and it is the same thing a user would take from the digits anyway.
  */
@@ -657,7 +657,7 @@ const SOLVE_ISSUES: readonly SolveIssue[] = [
     describeFixInDesign: ({ lastIterations, getNodeName }) =>
       describeFix(lastIterations?.cause, getNodeName),
     // Both stand down for `solve.sync-cycle-latency-unbounded`, which reaches the cap the same way
-    // and says why. `supersededBy` is the registry's spelling of this; the solver's own findings
+    // and says why. `supersededBy` is the registry's spelling of this; the solver's own issues
     // are a fixed list, so it is spelled in `when`.
     when: (facts) => isStalled(facts) && facts.lastIterations?.isClose !== true,
     subjects: listMovingSubjects,
@@ -742,7 +742,7 @@ const listUniqueSubjects = (boundedValues: readonly BoundedValue[]): IssueSubjec
   ).values(),
 ];
 
-/** What each of the solver's own findings is, with no solve: `kzkt explain` reads it. */
+/** What each of the solver's own issues is, with no solve: `kzkt explain` reads it. */
 export const SOLVE_ISSUE_CATALOGUE = SOLVE_ISSUES.map(
   ({ ruleId, isSwitchable, severity, title, meaning, howToFix }) => ({
     ruleId,

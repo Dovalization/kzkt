@@ -47,8 +47,8 @@ const DESIGN_EDGES = [
 const findWith = (
   nodes: Record<string, NodeState>,
   edges: Record<string, EdgeState> = {},
-  findings: Issue[] = [],
-) => findPastBreak({ nodes, edges, designEdges: DESIGN_EDGES, entryNodeIds: ["client"], findings });
+  issues: Issue[] = [],
+) => findPastBreak({ nodes, edges, designEdges: DESIGN_EDGES, entryNodeIds: ["client"], issues });
 
 const HEALTHY_NODES = {
   client: nodeOf("healthy"),

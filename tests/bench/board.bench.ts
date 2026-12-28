@@ -31,11 +31,11 @@ for (const size of [50, 250]) {
   const design = tree(size);
   const input = { design, workload: benchWorkload, registryVersion: "bench", trafficFactor: 1 };
   const solution = solve(input, { components });
-  const findings = collectIssues(
+  const issues = collectIssues(
     rules,
     buildRuleContext(design, solution, components, benchWorkload),
   );
-  const edgeIssues = buildWorstIssueBySubject(findings, "edge");
+  const edgeIssues = buildWorstIssueBySubject(issues, "edge");
   const sources = toSourceNodeIds(benchWorkload);
 
   describe(`${design.nodes.length.toString()} nodes`, () => {
@@ -50,8 +50,8 @@ for (const size of [50, 250]) {
     bench(
       "worstIssueBySubject x2",
       () => {
-        buildWorstIssueBySubject(findings, "edge");
-        buildWorstIssueBySubject(findings, "node");
+        buildWorstIssueBySubject(issues, "edge");
+        buildWorstIssueBySubject(issues, "node");
       },
       MIN_SAMPLES,
     );

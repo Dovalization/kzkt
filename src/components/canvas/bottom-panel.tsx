@@ -22,8 +22,8 @@ import type { ComponentProps, ReactNode } from "react";
 type TabChangeHandler = NonNullable<ComponentProps<typeof Tabs>["onValueChange"]>;
 
 /**
- * The strip under the board, with more than one thing in it: the findings, and the history of the design.
- * A bottom panel is a claim about the whole design, as the findings are.
+ * The strip under the board, with more than one thing in it: the issues, and the history of the design.
+ * A bottom panel is a claim about the whole design, as the issues are.
  */
 
 type TabId = "issues" | "history";
@@ -110,8 +110,8 @@ interface TabDefinition {
 export function BottomPanel() {
   // Here and not in the inspector, which mounts again with each selection.
   useKeptFocus();
-  const findings = useIssues();
-  const issueCount = findings.length + useFileLinesByIgnore().slips.length;
+  const issues = useIssues();
+  const issueCount = issues.length + useFileLinesByIgnore().slips.length;
   const { activeId, select, isCollapsed, toggleCollapsed, setPanelHeight } = usePanelShell();
   const panelRef = useRef<HTMLElement>(null);
 
@@ -210,7 +210,7 @@ export function BottomPanel() {
         refuses to be smaller than what is in it.
 
         Issues is capped at one height and scrolls its list past it. The panel
-        overlays the foot of the board, so a height that grew with every finding
+        overlays the foot of the board, so a height that grew with every issue
         covered more of the board each time a rule fired.
       */}
         {!isCollapsed && active && (

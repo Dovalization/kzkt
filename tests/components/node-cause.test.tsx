@@ -25,7 +25,7 @@ interface NodeCase {
   nodeId: string;
   trafficFactor: number;
   patch?: Partial<NodeInstance>;
-  /** A design of a scenario withholds its findings until they are revealed. */
+  /** A design of a scenario withholds its issues until they are revealed. */
   isScenario?: boolean;
 }
 
@@ -139,7 +139,7 @@ describe("the cause of a loud status", () => {
     expect(link.closest("p")).toHaveTextContent(/^Waits on Order ledger$/);
   });
 
-  it("says the status's own sentence while a scenario withholds its findings", async () => {
+  it("says the status's own sentence while a scenario withholds its issues", async () => {
     const { now } = open({
       scenarioId: "checkout.fan-out",
       nodeId: "orders",
@@ -179,7 +179,7 @@ describe("the cause of a loud status", () => {
     expect(await screen.findByRole("dialog", { name: "Issues" })).toBeInTheDocument();
   });
 
-  it("is followed by no issues while a scenario withholds its findings", async () => {
+  it("is followed by no issues while a scenario withholds its issues", async () => {
     const { now } = open({
       scenarioId: "checkout.fan-out",
       nodeId: "orders",

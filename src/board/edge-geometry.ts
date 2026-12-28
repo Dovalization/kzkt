@@ -317,7 +317,7 @@ const getApexFraction = (path: readonly Point[], sides?: EdgeSides): number => {
 };
 
 /**
- * The disc that marks a finding on an edge.
+ * The disc that marks an issue on an edge.
  *
  * A hair larger than a node's status badge, and for a reason rather than for
  * emphasis: this one is the ONLY thing at that spot, where a node's sits in a
@@ -348,7 +348,7 @@ export const ARROWHEAD_SIZE = 15;
  * `getStatusBadgeCentre` made the same choice for the node band and gave the same
  * reason — "a node with one mark starts at the same x as a node with four" — so
  * slot 0 sits exactly where a lone disc sat before there was a row, and adding a
- * badge appends rather than shuffling. Centring would have moved the finding disc
+ * badge appends rather than shuffling. Centring would have moved the issue disc
  * sideways the moment an edge became async, and a badge that shifts when a
  * neighbour appears is a badge you cannot point at.
  */

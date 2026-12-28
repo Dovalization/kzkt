@@ -57,7 +57,7 @@ export const buildRuleRegistry = (): Rule[] => {
   // failure nobody notices.
   assertNoSupersessionCycle(
     rules,
-    SOLVE_ISSUE_CATALOGUE.map((finding) => finding.ruleId),
+    SOLVE_ISSUE_CATALOGUE.map((issue) => issue.ruleId),
     "registry/rules",
   );
 
@@ -134,7 +134,7 @@ export const REGISTRY_VERSION: string = fnv1a(JSON.stringify(COMPONENT_DOCUMENTS
  * that number, on purpose.
  *
  * Scenarios are in neither. They seed a design and grade an attempt; nothing
- * about them reaches a solve or a finding.
+ * about them reaches a solve or an issue.
  */
 export const RULES_VERSION: string = fnv1a(JSON.stringify(RULE_DOCUMENTS));
 

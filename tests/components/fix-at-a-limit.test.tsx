@@ -61,7 +61,7 @@ const behindApp = (target: Partial<NodeInstance>, call: Partial<Edge> = {}): Des
 });
 
 function AtLimitFix({ rule }: { rule: ChangeRule }) {
-  const finding = useIssues().find(
+  const issue = useIssues().find(
     (each) => each.ruleId === rule.id && each.subjects[0]?.id === "target",
   );
   const selection = useInteraction((state) => state.selection);
@@ -69,12 +69,8 @@ function AtLimitFix({ rule }: { rule: ChangeRule }) {
   return (
     <>
       <output aria-label="selected">{selected}</output>
-      {finding && (
-        <FixPreview
-          finding={finding}
-          rule={rule}
-          trigger={<button type="button">Preview</button>}
-        />
+      {issue && (
+        <FixPreview issue={issue} rule={rule} trigger={<button type="button">Preview</button>} />
       )}
     </>
   );

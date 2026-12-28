@@ -13,13 +13,13 @@ import type { WorkloadInput } from "kzkt/simulation/workload";
 /**
  * Invariant 6 with values out of range: a visitor types nonsense into a field. Each numeric value a
  * design can hold is set, one at a time, to each value below. The solve must not throw, and it
- * must give finite figures on every node, or a finding that names the value.
+ * must give finite figures on every node, or an issue that names the value.
  */
 const OUT_OF_RANGE_VALUES = [Number.NaN, Number.POSITIVE_INFINITY, -1, 0, 1e18];
 
 interface Case {
   name: string;
-  /** What a finding must name for a non-finite figure to be accepted: the field's key or label. */
+  /** What an issue must name for a non-finite figure to be accepted: the field's key or label. */
   names: string[];
   subjectId: string;
   design: Design;
@@ -59,10 +59,10 @@ const namesTheValue = (testCase: Case, result: SolveResult): boolean =>
   collectIssues(
     RULES,
     buildRuleContext(testCase.design, result, COMPONENT_REGISTRY, testCase.workload),
-  ).some((finding) => {
-    const text = `${finding.title} ${finding.message}`.toLowerCase();
+  ).some((issue) => {
+    const text = `${issue.title} ${issue.message}`.toLowerCase();
     return (
-      finding.subjects.some((subject) => subject.id === testCase.subjectId) &&
+      issue.subjects.some((subject) => subject.id === testCase.subjectId) &&
       testCase.names.some((name) => text.includes(name.toLowerCase()))
     );
   });
@@ -333,7 +333,7 @@ describe.each([
   ["the workload", workloadCases()],
 ])("each numeric value of %s at an out-of-range value", (_kind, cases) => {
   it.each(cases.map((testCase) => [testCase.name, testCase] as const))(
-    "%s gives finite figures, or a finding that names it",
+    "%s gives finite figures, or an issue that names it",
     (_name, testCase) => {
       const result = solve(
         {

@@ -143,11 +143,11 @@ const resolveHotShard = (
 ): { commands: readonly Command[]; repairedIssues: Issue[] } => {
   const rule = ruleFor("datastore.hot-shard");
   const { input, solution } = solveStore(design, rps, writeShare);
-  const [finding] = evaluateRules(
+  const [issue] = evaluateRules(
     [rule],
     buildRuleContext(design, solution, COMPONENTS, input.workload),
   );
-  const [subject] = finding?.subjects ?? [];
+  const [subject] = issue?.subjects ?? [];
   if (!subject) throw new Error("fixture: expected the hot store to fire");
 
   const commands = resolveFix(rule, subject, design, COMPONENTS, solution, input);
@@ -195,10 +195,10 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design);
 
-    const [finding] = issuesAt(rule, design);
-    if (!finding) throw new Error("fixture: expected the trips design to fire");
-    const [subject] = finding.subjects;
-    if (!subject) throw new Error("fixture: expected a subject on the finding");
+    const [issue] = issuesAt(rule, design);
+    if (!issue) throw new Error("fixture: expected the trips design to fire");
+    const [subject] = issue.subjects;
+    if (!subject) throw new Error("fixture: expected a subject on the issue");
 
     expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toEqual([
       {
@@ -228,10 +228,10 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design);
 
-    const [finding] = issuesAt(rule, design);
-    if (!finding) throw new Error("fixture: expected the trips design to fire");
-    const [subject] = finding.subjects;
-    if (!subject) throw new Error("fixture: expected a subject on the finding");
+    const [issue] = issuesAt(rule, design);
+    if (!issue) throw new Error("fixture: expected the trips design to fire");
+    const [subject] = issue.subjects;
+    if (!subject) throw new Error("fixture: expected a subject on the issue");
     expect(subject).toEqual({ kind: "edge", id: "cache-db" });
 
     expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toEqual([
@@ -262,10 +262,10 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design, 8);
 
-    const [finding] = issuesAt(rule, design, 8);
-    if (!finding) throw new Error("fixture: expected the trips design to fire");
-    const [subject] = finding.subjects;
-    if (!subject) throw new Error("fixture: expected a subject on the finding");
+    const [issue] = issuesAt(rule, design, 8);
+    if (!issue) throw new Error("fixture: expected the trips design to fire");
+    const [subject] = issue.subjects;
+    if (!subject) throw new Error("fixture: expected a subject on the issue");
 
     expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toEqual([
       {
@@ -287,7 +287,7 @@ describe("resolveFix", () => {
      * The half a patch-shape assertion cannot reach. `toEqual` treats an
      * `undefined` property as absent, so `{ mode: "async" }` and
      * `{ mode: "async", awaited: undefined }` compare equal — and only one of
-     * them clears this finding. Applying the fix is what tells them apart.
+     * them clears this issue. Applying the fix is what tells them apart.
      *
      * It is also the case the rule used to miss entirely: `async` with
      * `awaited: true` put the session on the headline and fired nothing, which
@@ -304,10 +304,10 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design);
 
-    const [finding] = issuesAt(rule, design);
-    if (!finding) throw new Error("fixture: an awaited held connection should fire");
-    const [subject] = finding.subjects;
-    if (!subject) throw new Error("fixture: expected a subject on the finding");
+    const [issue] = issuesAt(rule, design);
+    if (!issue) throw new Error("fixture: an awaited held connection should fire");
+    const [subject] = issue.subjects;
+    if (!subject) throw new Error("fixture: expected a subject on the issue");
 
     const repaired = applyFix(
       design,
@@ -331,10 +331,10 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design);
 
-    const [finding] = issuesAt(rule, design);
-    if (!finding) throw new Error("fixture: expected the trips design to fire");
-    const [subject] = finding.subjects;
-    if (!subject) throw new Error("fixture: expected a subject on the finding");
+    const [issue] = issuesAt(rule, design);
+    if (!issue) throw new Error("fixture: expected the trips design to fire");
+    const [subject] = issue.subjects;
+    if (!subject) throw new Error("fixture: expected a subject on the issue");
 
     expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toEqual([
       {
@@ -345,7 +345,7 @@ describe("resolveFix", () => {
     ]);
 
     // The repair is what the rule is FOR, so the headline is asserted as well
-    // as the finding clearing: drawn sync this design reports a p99 of about
+    // as the issue clearing: drawn sync this design reports a p99 of about
     // fifteen minutes, which is the connection's whole lifetime charged to a
     // caller that was never waiting.
     expect(solution.system.p99).toBeGreaterThan(600_000);
@@ -371,10 +371,10 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design);
 
-    const [finding] = issuesAt(rule, design);
-    if (!finding) throw new Error("fixture: expected the trips design to fire");
-    const [subject] = finding.subjects;
-    if (!subject) throw new Error("fixture: expected a subject on the finding");
+    const [issue] = issuesAt(rule, design);
+    if (!issue) throw new Error("fixture: expected the trips design to fire");
+    const [subject] = issue.subjects;
+    if (!subject) throw new Error("fixture: expected a subject on the issue");
 
     expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toEqual([
       {
@@ -403,10 +403,10 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design);
 
-    const [finding] = issuesAt(rule, design);
-    if (!finding) throw new Error("fixture: expected the trips design to fire");
-    const [subject] = finding.subjects;
-    if (!subject) throw new Error("fixture: expected a subject on the finding");
+    const [issue] = issuesAt(rule, design);
+    if (!issue) throw new Error("fixture: expected the trips design to fire");
+    const [subject] = issue.subjects;
+    if (!subject) throw new Error("fixture: expected a subject on the issue");
     const commands = resolveFix(rule, subject, design, COMPONENTS, solution, input);
 
     expect(commands).toEqual([
@@ -438,10 +438,10 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design);
 
-    const [finding] = issuesAt(rule, design);
-    if (!finding) throw new Error("fixture: expected the trips design to fire");
-    const [subject] = finding.subjects;
-    if (!subject) throw new Error("fixture: expected a subject on the finding");
+    const [issue] = issuesAt(rule, design);
+    if (!issue) throw new Error("fixture: expected the trips design to fire");
+    const [subject] = issue.subjects;
+    if (!subject) throw new Error("fixture: expected a subject on the issue");
 
     expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toEqual([
       {
@@ -468,10 +468,10 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design, 8);
 
-    const [finding] = issuesAt(rule, design, 8);
-    if (!finding) throw new Error("fixture: expected the trips design to fire");
-    const [subject] = finding.subjects;
-    if (!subject) throw new Error("fixture: expected a subject on the finding");
+    const [issue] = issuesAt(rule, design, 8);
+    if (!issue) throw new Error("fixture: expected the trips design to fire");
+    const [subject] = issue.subjects;
+    if (!subject) throw new Error("fixture: expected a subject on the issue");
     const commands = resolveFix(rule, subject, design, COMPONENTS, solution, input);
 
     expect(commands).toEqual([
@@ -504,10 +504,10 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design, 8);
 
-    const [finding] = issuesAt(rule, design, 8);
-    if (!finding) throw new Error("fixture: expected the trips design to fire");
-    const [subject] = finding.subjects;
-    if (!subject) throw new Error("fixture: expected a subject on the finding");
+    const [issue] = issuesAt(rule, design, 8);
+    if (!issue) throw new Error("fixture: expected the trips design to fire");
+    const [subject] = issue.subjects;
+    if (!subject) throw new Error("fixture: expected a subject on the issue");
     const commands = resolveFix(rule, subject, design, COMPONENTS, solution, input);
 
     expect(commands).toEqual([
@@ -607,10 +607,10 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design, 15);
 
-    const [finding] = issuesAt(rule, design, 15);
-    if (!finding) throw new Error("fixture: expected the trips design to fire");
-    const [subject] = finding.subjects;
-    if (!subject) throw new Error("fixture: expected a subject on the finding");
+    const [issue] = issuesAt(rule, design, 15);
+    if (!issue) throw new Error("fixture: expected the trips design to fire");
+    const [subject] = issue.subjects;
+    if (!subject) throw new Error("fixture: expected a subject on the issue");
 
     expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toEqual([
       { op: "setReplicas", nodeId: "db", replicas: 8 },
@@ -664,11 +664,11 @@ describe("resolveFix", () => {
       edges: [edge("client-events", "client", "events")],
     };
     const { input, solution } = solveStore(design, 100_000, 0);
-    const [finding] = evaluateRules(
+    const [issue] = evaluateRules(
       [rule],
       buildRuleContext(design, solution, COMPONENTS, input.workload),
     );
-    const [subject] = finding?.subjects ?? [];
+    const [subject] = issue?.subjects ?? [];
     if (!subject) throw new Error("fixture: expected the stream to be at its limit");
 
     expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toEqual([
@@ -702,10 +702,10 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design, 4);
 
-    const [finding] = issuesAt(rule, design, 4);
-    if (!finding) throw new Error("fixture: expected the trips design to fire");
-    const [subject] = finding.subjects;
-    if (!subject) throw new Error("fixture: expected a subject on the finding");
+    const [issue] = issuesAt(rule, design, 4);
+    if (!issue) throw new Error("fixture: expected the trips design to fire");
+    const [subject] = issue.subjects;
+    if (!subject) throw new Error("fixture: expected a subject on the issue");
     expect(subject).toEqual({ kind: "edge", id: "client-api" });
 
     expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toEqual([
@@ -741,10 +741,10 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design, 8);
 
-    const [finding] = issuesAt(rule, design, 8);
-    if (!finding) throw new Error("fixture: expected the trips design to fire");
-    const [subject] = finding.subjects;
-    if (!subject) throw new Error("fixture: expected a subject on the finding");
+    const [issue] = issuesAt(rule, design, 8);
+    if (!issue) throw new Error("fixture: expected the trips design to fire");
+    const [subject] = issue.subjects;
+    if (!subject) throw new Error("fixture: expected a subject on the issue");
     expect(subject).toEqual({ kind: "edge", id: "api-db" });
 
     expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toEqual([
@@ -772,10 +772,10 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design, 4);
 
-    const [finding] = issuesAt(rule, design, 4);
-    if (!finding) throw new Error("fixture: expected the trips design to fire");
-    const [subject] = finding.subjects;
-    if (!subject) throw new Error("fixture: expected a subject on the finding");
+    const [issue] = issuesAt(rule, design, 4);
+    if (!issue) throw new Error("fixture: expected the trips design to fire");
+    const [subject] = issue.subjects;
+    if (!subject) throw new Error("fixture: expected a subject on the issue");
 
     expect(() => resolveFix(rule, subject, design, COMPONENTS, solution, input)).toThrow(
       /no capacity fix within reach/,
@@ -808,8 +808,8 @@ describe("resolveFix", () => {
       ],
     };
     const { input, solution } = solveDesign(design);
-    const [finding] = issuesAt(rule, design, 1);
-    const [subject] = finding?.subjects ?? [];
+    const [issue] = issuesAt(rule, design, 1);
+    const [subject] = issue?.subjects ?? [];
     if (!subject) throw new Error("fixture: expected the retried call to fire");
 
     const commands = resolveFix(rule, subject, design, COMPONENTS, solution, input);
@@ -910,10 +910,10 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design, 4);
 
-    const [finding] = issuesAt(rule, design, 4);
-    if (!finding) throw new Error("fixture: expected the trips design to fire");
-    const [subject] = finding.subjects;
-    if (!subject) throw new Error("fixture: expected a subject on the finding");
+    const [issue] = issuesAt(rule, design, 4);
+    if (!issue) throw new Error("fixture: expected the trips design to fire");
+    const [subject] = issue.subjects;
+    if (!subject) throw new Error("fixture: expected a subject on the issue");
     expect(subject).toEqual({ kind: "edge", id: "client-api" });
 
     expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toEqual([
@@ -945,10 +945,10 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design, 8);
 
-    const [finding] = issuesAt(rule, design, 8);
-    if (!finding) throw new Error("fixture: expected the trips design to fire");
-    const [subject] = finding.subjects;
-    if (!subject) throw new Error("fixture: expected a subject on the finding");
+    const [issue] = issuesAt(rule, design, 8);
+    if (!issue) throw new Error("fixture: expected the trips design to fire");
+    const [subject] = issue.subjects;
+    if (!subject) throw new Error("fixture: expected a subject on the issue");
     expect(subject).toEqual({ kind: "edge", id: "api-db" });
 
     expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toEqual([
@@ -1197,11 +1197,11 @@ describe("resolveFixForIssue", () => {
     };
     const { input, solution } = solveDesign(design);
 
-    const [finding] = issuesAt(rule, design);
-    if (!finding) throw new Error("fixture: expected the trips design to fire");
-    expect(finding.subjects).toHaveLength(2);
+    const [issue] = issuesAt(rule, design);
+    if (!issue) throw new Error("fixture: expected the trips design to fire");
+    expect(issue.subjects).toHaveLength(2);
 
-    expect(resolveFixForIssue(rule, finding, design, COMPONENTS, solution, input).command).toEqual({
+    expect(resolveFixForIssue(rule, issue, design, COMPONENTS, solution, input).command).toEqual({
       op: "setReplicas",
       nodeId: "cache",
       replicas: 2,
@@ -1270,7 +1270,7 @@ describe("resolveFixForIssue", () => {
     expect(subjects).toEqual([{ kind: "edge", id: "api-db" }]);
 
     const [subject] = subjects;
-    if (!subject) throw new Error("fixture: expected a subject on the finding");
+    if (!subject) throw new Error("fixture: expected a subject on the issue");
     expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toMatchObject([
       { op: "patchEdge", edgeId: "api-db", patch: { timeoutMs: expect.any(Number) as number } },
     ]);
@@ -1329,11 +1329,11 @@ describe("resolveFixForIssue", () => {
     };
     const { input, solution } = solveDesign(design);
 
-    const [finding] = issuesAt(rule, design);
-    if (!finding) throw new Error("fixture: expected the trips design to fire");
-    expect(finding.subjects).toHaveLength(2);
+    const [issue] = issuesAt(rule, design);
+    if (!issue) throw new Error("fixture: expected the trips design to fire");
+    expect(issue.subjects).toHaveLength(2);
 
-    const { command } = resolveFixForIssue(rule, finding, design, COMPONENTS, solution, input);
+    const { command } = resolveFixForIssue(rule, issue, design, COMPONENTS, solution, input);
     expect(command).toEqual({
       op: "batch",
       label: rule.title,
@@ -1356,14 +1356,14 @@ describe("resolveFixForIssue", () => {
     const design = hotStore(0.3);
     const { input, solution } = solveStore(design, 30_000, 1);
 
-    const [finding] = evaluateRules(
+    const [issue] = evaluateRules(
       [rule],
       buildRuleContext(design, solution, COMPONENTS, input.workload),
     );
-    if (!finding) throw new Error("fixture: expected the hot store to fire");
-    expect(finding.subjects).toHaveLength(1);
+    if (!issue) throw new Error("fixture: expected the hot store to fire");
+    expect(issue.subjects).toHaveLength(1);
 
-    const { command } = resolveFixForIssue(rule, finding, design, COMPONENTS, solution, input);
+    const { command } = resolveFixForIssue(rule, issue, design, COMPONENTS, solution, input);
     expect(command).toEqual({
       op: "batch",
       label: rule.title,
@@ -1404,9 +1404,9 @@ describe("a fix for a full thread pool", () => {
     const input: SolveInput = { design, workload, registryVersion: "test", trafficFactor };
     const solution = solve(input, { components: COMPONENTS });
     const context = buildRuleContext(design, solution, COMPONENTS, workload, trafficFactor);
-    const finding = evaluateRules([rule], context).find((each) => each.subjects[0]?.id === nodeId);
-    if (!finding) throw new Error(`fixture: expected the pool of "${nodeId}" to be full`);
-    return () => resolveFixForIssue(rule, finding, design, COMPONENTS, solution, input);
+    const issue = evaluateRules([rule], context).find((each) => each.subjects[0]?.id === nodeId);
+    if (!issue) throw new Error(`fixture: expected the pool of "${nodeId}" to be full`);
+    return () => resolveFixForIssue(rule, issue, design, COMPONENTS, solution, input);
   };
 
   const chain = (nodes: Design["nodes"], edges: Edge[]): Design => ({
@@ -1492,17 +1492,10 @@ describe("a fix for a node with no replicas", () => {
     };
     const { input, solution } = solveStore(design, 300, 0);
     const context = buildRuleContext(design, solution, COMPONENTS, input.workload, 1);
-    const [finding] = evaluateRules([rule], context);
-    if (!finding) throw new Error("fixture: expected a node with no replicas");
+    const [issue] = evaluateRules([rule], context);
+    if (!issue) throw new Error("fixture: expected a node with no replicas");
 
-    const { command, after } = resolveFixForIssue(
-      rule,
-      finding,
-      design,
-      COMPONENTS,
-      solution,
-      input,
-    );
+    const { command, after } = resolveFixForIssue(rule, issue, design, COMPONENTS, solution, input);
 
     expect(command).toMatchObject({ op: "setReplicas", nodeId: "api", replicas: 1 });
     expect(after.system.errorRate).toBeLessThan(0.01);
@@ -1527,11 +1520,11 @@ describe("a fix for messages that a full target loses", () => {
     const input: SolveInput = { design, workload, registryVersion: "test", trafficFactor: 1 };
     const solution = solve(input, { components: COMPONENTS });
     const context = buildRuleContext(design, solution, COMPONENTS, workload, 1);
-    const finding = evaluateRules([rule], context).find((each) => each.subjects[0]?.id === edgeId);
-    if (!finding) throw new Error(`fixture: expected \`${rule.id}\` on "${edgeId}"`);
+    const issue = evaluateRules([rule], context).find((each) => each.subjects[0]?.id === edgeId);
+    if (!issue) throw new Error(`fixture: expected \`${rule.id}\` on "${edgeId}"`);
     return {
       solution,
-      ...resolveFixForIssue(rule, finding, design, COMPONENTS, solution, input),
+      ...resolveFixForIssue(rule, issue, design, COMPONENTS, solution, input),
     };
   };
 
@@ -1607,10 +1600,10 @@ describe("a fix for a store that every write fills", () => {
     };
     const { input, solution } = solveStore(design, 6000, 0.9);
     const context = buildRuleContext(design, solution, COMPONENTS, input.workload, 1);
-    const [finding] = evaluateRules([rule], context);
-    if (!finding) throw new Error("fixture: expected the writes to fill each copy");
+    const [issue] = evaluateRules([rule], context);
+    if (!issue) throw new Error("fixture: expected the writes to fill each copy");
 
-    expect(() => resolveFixForIssue(rule, finding, design, COMPONENTS, solution, input)).toThrow(
+    expect(() => resolveFixForIssue(rule, issue, design, COMPONENTS, solution, input)).toThrow(
       expect.objectContaining({ reason: "beyondCapacity" }) as Error,
     );
   });

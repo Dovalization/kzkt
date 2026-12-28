@@ -36,9 +36,9 @@ import type { Issue, NodeState } from "kzkt/simulation/output";
 
 interface BadgeContext {
   state: NodeState;
-  /** The finding that the status mark stands for too. */
+  /** The issue that the status mark stands for too. */
   explanation: Issue | undefined;
-  /** The finding with a badge of its own, where the panel is kept and so can be pressed. */
+  /** The issue with a badge of its own, where the panel is kept and so can be pressed. */
   pressable: Issue | undefined;
   cause: NodeCause | undefined;
   /** The issues at the cause, where this node fails only because of them. */
@@ -97,16 +97,16 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
   const hovered = kept?.mark ?? resting;
   const solution = useSolution();
   const { design, workload } = useSolveInput();
-  const findings = useIssues();
+  const issues = useIssues();
   const ignored = useIgnoredIssues();
 
   if (hovered?.kind !== "badgeGroup") return null;
 
   const state = solution.nodes[hovered.nodeId];
-  // The same list the discs were drawn from, finding and all — the row is packed,
+  // The same list the discs were drawn from, issue and all — the row is packed,
   // so an index means nothing unless both sides agree about what leads it.
-  const finding = buildNodeMarks(findings, solution).get(hovered.nodeId);
-  const groups = buildStatusBadgeGroups(state, finding);
+  const issue = buildNodeMarks(issues, solution).get(hovered.nodeId);
+  const groups = buildStatusBadgeGroups(state, issue);
   // A kept panel is held by the badge it names, and a resting one by its slot in the row.
   const group = kept
     ? groups.find((each) => each.badges.some((badge) => badge.label === kept.badge))
@@ -129,8 +129,8 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
   const errorSources = findErrorSources(hovered.nodeId, { design, workload }, solution);
   const context: BadgeContext = {
     state,
-    explanation: findStatusExplanation(findings, hovered.nodeId, state.status),
-    pressable: kept ? finding : undefined,
+    explanation: findStatusExplanation(issues, hovered.nodeId, state.status),
+    pressable: kept ? issue : undefined,
     cause: findNodeCause({
       state,
       edges: design.edges,
@@ -138,7 +138,7 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
       mainErrorSource: errorSources.main,
     }),
     // A switched-off cause too: the status word stays, and this says why.
-    causeIssues: [...findings, ...ignored.findings].filter((each) =>
+    causeIssues: [...issues, ...ignored.issues].filter((each) =>
       each.alsoFailing?.includes(hovered.nodeId),
     ),
     errorSources,
@@ -220,11 +220,7 @@ function BadgeSection({ badge, tone, context }: BadgeSectionProps) {
         {body}
         {pressable && hasFix && (
           <div className="flex justify-end">
-            <FixAction
-              finding={pressable}
-              rule={rule}
-              findFocusAfterApply={findFocusForSelection}
-            />
+            <FixAction issue={pressable} rule={rule} findFocusAfterApply={findFocusForSelection} />
           </div>
         )}
       </PanelCardBody>

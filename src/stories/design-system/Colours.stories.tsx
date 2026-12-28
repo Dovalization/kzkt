@@ -172,7 +172,7 @@ export const Tokens: Story = {
 
       <Section
         title="Severity, and it is a subset"
-        hint="An issue's level takes three rungs off the status ramp rather than a palette of its own — so an amber node and an amber finding are one colour. The glyph separates them, not the hue."
+        hint="An issue's level takes three rungs off the status ramp rather than a palette of its own — so an amber node and an amber issue are one colour. The glyph separates them, not the hue."
       >
         {SEVERITIES.map((severity) => (
           <ToneSwatch key={severity} tone={SEVERITY_COLOUR[severity]} name={severity} />
@@ -209,7 +209,7 @@ export const Tokens: Story = {
 
       <Section
         title="The three variants"
-        hint="text-, bg- and border- cannot share one axis, so there are three. The axis is the TOKEN rather than a status, because four questions — how bad is this node, finding, track, badge — all answer with a position on one ramp."
+        hint="text-, bg- and border- cannot share one axis, so there are three. The axis is the TOKEN rather than a status, because four questions — how bad is this node, issue, track, badge — all answer with a position on one ramp."
         stacked
       >
         <div className="flex flex-wrap items-center gap-3">

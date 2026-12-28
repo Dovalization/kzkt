@@ -87,7 +87,7 @@ describe("kzkt check", () => {
     expect(written()).toContain("Nothing to report.");
   });
 
-  it("exits 1 on a finding, naming the file and the rule", () => {
+  it("exits 1 on an issue, naming the file and the rule", () => {
     plant("checkout.fan-out", "infra/checkout/kzkt", underLoad);
 
     expect(run(["check", "--format=human"], write)).toBe(FOUND);
@@ -411,7 +411,7 @@ describe("kzkt check, configured", () => {
     expect(writtenErrors()).toContain("black-friday");
   });
 
-  it("says which profile produced a finding when the config names one", () => {
+  it("says which profile produced an issue when the config names one", () => {
     plant("checkout.fan-out", "infra/checkout/kzkt", (text) =>
       text.replace(
         /^workload:\n/m,
@@ -709,7 +709,7 @@ describe("a run that cannot be trusted", () => {
     expect(written()).toBe("");
   });
 
-  it("gives each finding the line of its node or edge in the file", () => {
+  it("gives each issue the line of its node or edge in the file", () => {
     plant("checkout.fan-out", "kzkt");
 
     run(["check", "--format=github"], write);

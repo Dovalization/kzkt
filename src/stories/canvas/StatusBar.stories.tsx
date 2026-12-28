@@ -186,7 +186,7 @@ export const IssueCountsOpenThePanel: Story = {
  *
  * Invariant 12's interim clause — a design has exactly one home at a time —
  * showing up as an absent item rather than as a rule somebody remembers. The
- * issue counts stay, because findings are not a repository's business.
+ * issue counts stay, because issues are not a repository's business.
  */
 export const NotInARepository: Story = {
   decorators: [canvasHarness({ scene: designScene(), className: "w-full border border-border" })],
@@ -196,7 +196,7 @@ export const NotInARepository: Story = {
   },
 };
 
-/** A scenario withholds its findings, so the bar shows no count rather than "0 errors, 0 warnings". */
+/** A scenario withholds its issues, so the bar shows no count rather than "0 errors, 0 warnings". */
 export const InAScenario: Story = {
   decorators: [canvasHarness({ scene: scenarioScene(), className: "w-full border border-border" })],
   play: async ({ canvas }) => {

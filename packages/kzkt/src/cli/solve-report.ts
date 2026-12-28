@@ -262,7 +262,7 @@ export const buildNodeRows = (
   components: ReadonlyMap<string, ComponentDefinition>,
 ): NodeRow[] => {
   const shortIds = buildShortIds(solved.design.nodes.map((node) => node.id));
-  const unsettledNodes = findUnsettledNodes(solved.design.edges, solved.solution.findings);
+  const unsettledNodes = findUnsettledNodes(solved.design.edges, solved.solution.issues);
   return listInFlowOrder(solved.design, solved.workload).map((node) =>
     buildNodeRow(
       node,
@@ -394,7 +394,7 @@ const formatTable = (rows: readonly NodeRow[], paint: Paint): string => {
 // ── the report ──
 
 /**
- * The findings about a solve that did not converge come first: a figure from an
+ * The issues about a solve that did not converge come first: a figure from an
  * arbitrary iteration is not an answer.
  */
 const UNSETTLED_ISSUES = new Set([
@@ -403,12 +403,12 @@ const UNSETTLED_ISSUES = new Set([
   "solve.still-converging",
 ]);
 
-const formatIssueLines = (findings: readonly Issue[], paint: Paint): string[] =>
-  findings.map((finding) =>
+const formatIssueLines = (issues: readonly Issue[], paint: Paint): string[] =>
+  issues.map((issue) =>
     wrap(
-      `${paint(SEVERITY_WORD[finding.severity], SEVERITY_TONE[finding.severity])}  ${finding.message} ${paint(`(${finding.ruleId})`, "dim")}`,
+      `${paint(SEVERITY_WORD[issue.severity], SEVERITY_TONE[issue.severity])}  ${issue.message} ${paint(`(${issue.ruleId})`, "dim")}`,
       "  ",
-      " ".repeat(2 + SEVERITY_WORD[finding.severity].length + 2),
+      " ".repeat(2 + SEVERITY_WORD[issue.severity].length + 2),
     ),
   );
 
@@ -476,11 +476,11 @@ export const formatSolvedDesign = (
   const { design, workload, solution } = solved;
   const isConverged = solution.status === "converged";
   const { entries } = resolveDesignIgnores(design.ignore);
-  const solverIssues = solution.findings
-    .filter((finding) => finding.ruleId.startsWith("solve."))
-    .flatMap((finding) => splitIssue(finding, entries).counted ?? []);
-  const unsettled = solverIssues.filter((finding) => UNSETTLED_ISSUES.has(finding.ruleId));
-  const others = solverIssues.filter((finding) => !UNSETTLED_ISSUES.has(finding.ruleId));
+  const solverIssues = solution.issues
+    .filter((issue) => issue.ruleId.startsWith("solve."))
+    .flatMap((issue) => splitIssue(issue, entries).counted ?? []);
+  const unsettled = solverIssues.filter((issue) => UNSETTLED_ISSUES.has(issue.ruleId));
+  const others = solverIssues.filter((issue) => !UNSETTLED_ISSUES.has(issue.ruleId));
   const rows = buildNodeRows(solved, components);
   const { system } = solution;
   const busiest = formatBusiestNode(rows);

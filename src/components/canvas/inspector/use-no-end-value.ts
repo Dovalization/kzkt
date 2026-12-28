@@ -15,7 +15,7 @@ export interface NoEndValue {
 export const useNoEndValue = (nodeId: string): NoEndValue | undefined => {
   const solution = useSolution();
   const { design } = useSolveInput();
-  const unsettledNodes = findUnsettledNodes(design.edges, solution.findings);
+  const unsettledNodes = findUnsettledNodes(design.edges, solution.issues);
   const unsettled = unsettledNodes.get(nodeId);
   return unsettled && { unsettled, reason: formatNoEndValue(unsettledNodes, design, components) };
 };

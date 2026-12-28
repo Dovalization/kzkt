@@ -45,7 +45,7 @@ function FixOf({ ruleId, trafficFactor }: FixOfProps) {
     interaction.getState().setTrafficFactor(trafficFactor);
   }, [interaction, trafficFactor]);
   const isSolved = useSolveInput().trafficFactor === trafficFactor;
-  const finding = useIssues().find((each) => each.ruleId === ruleId);
+  const issue = useIssues().find((each) => each.ruleId === ruleId);
   const rule = rules.find((each) => each.id === ruleId);
   const design = useDesign((state) => JSON.stringify(state.design));
   const selection = useInteraction((state) => state.selection);
@@ -54,7 +54,7 @@ function FixOf({ ruleId, trafficFactor }: FixOfProps) {
     <>
       <output aria-label="design">{design}</output>
       <output aria-label="selected">{[...selection.nodes, ...selection.edges].join(" ")}</output>
-      {isSolved && finding && rule && <FixPreview finding={finding} rule={rule} />}
+      {isSolved && issue && rule && <FixPreview issue={issue} rule={rule} />}
     </>
   );
 }
@@ -210,7 +210,7 @@ describe("the message of a fix", () => {
     design: { title: "", nodes: [], edges: [] },
     currentSystem: system(1000),
     resultingSystem: system(1000),
-    findings: { cleared: [], appeared: [] },
+    issues: { cleared: [], appeared: [] },
     remainingIssue: undefined,
     sizedNodeIds: new Set(),
     movedLimits: [],

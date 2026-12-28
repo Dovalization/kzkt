@@ -41,12 +41,12 @@ const previewFix = (starterId: string, ruleId: string) => {
   const { design, workload } = loadStarter(starterId);
   const input = { design, workload, registryVersion: "test", trafficFactor: 1 } as const;
   const solution = solve(input, { components });
-  const findings = collectIssues(rules, buildRuleContext(design, solution, components, workload));
-  const finding = findings.find((each) => each.ruleId === ruleId);
+  const issues = collectIssues(rules, buildRuleContext(design, solution, components, workload));
+  const issue = issues.find((each) => each.ruleId === ruleId);
   const rule = rules.filter(hasChangeFix).find((each) => each.id === ruleId);
-  if (!finding || !rule) throw new Error(`${starterId} should raise ${ruleId}`);
+  if (!issue || !rule) throw new Error(`${starterId} should raise ${ruleId}`);
 
-  const { command } = resolveFixForIssue(rule, finding, design, components, solution, input);
+  const { command } = resolveFixForIssue(rule, issue, design, components, solution, input);
   const { design: candidate } = applyCommand(design, command);
   const after = solve({ ...input, design: candidate }, { components });
   return { currentSystem: solution.system, resultingSystem: after.system };
@@ -149,7 +149,7 @@ describe("the title of the toast after a fix", () => {
   });
 });
 
-/** The starter as a plain design: a scenario's attempt withholds its findings until revealed. */
+/** The starter as a plain design: a scenario's attempt withholds its issues until revealed. */
 const { design: starterDesign, workload: checkoutWorkload } = loadStarter("checkout.fan-out");
 const { scenarioId: _scenarioId, ...checkoutDesign } = starterDesign;
 const scene: CanvasScene = {
@@ -158,7 +158,7 @@ const scene: CanvasScene = {
 };
 
 function RetryFix() {
-  const finding = useIssues().find((each) => each.ruleId === "retry.without-timeout");
+  const issue = useIssues().find((each) => each.ruleId === "retry.without-timeout");
   const rule = rules.filter(hasChangeFix).find((each) => each.id === "retry.without-timeout");
   const edges = useDesign((state) => state.design.edges);
   const timeouts = JSON.stringify(edges.map((edge) => edge.timeoutMs ?? null));
@@ -166,12 +166,8 @@ function RetryFix() {
   return (
     <>
       <output aria-label="timeouts">{timeouts}</output>
-      {finding && rule && (
-        <FixPreview
-          finding={finding}
-          rule={rule}
-          trigger={<button type="button">Preview</button>}
-        />
+      {issue && rule && (
+        <FixPreview issue={issue} rule={rule} trigger={<button type="button">Preview</button>} />
       )}
     </>
   );

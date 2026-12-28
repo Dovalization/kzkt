@@ -19,7 +19,7 @@ import type { SolveResult } from "kzkt/simulation/output";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /**
- * The case the fix preview's warning exists for: a change that clears a finding and serves less.
+ * The case the fix preview's warning exists for: a change that clears an issue and serves less.
  *
  * The timeout that Phase 12 derived from the downstream's DECLARED p99, 64 ms on each call into
  * the ledger, is that case on a saturated checkout. Every call times out. The rule's own fix is
@@ -74,7 +74,7 @@ const findByRule = (
 
 const LEDGER_CALL = { kind: "edge", id: "history-ledger" } as const;
 
-describe("a fix that clears its finding and serves less", () => {
+describe("a fix that clears its issue and serves less", () => {
   it("is what Phase 12's declared timeouts do to a saturated checkout", () => {
     const { design, input, solution } = saturatedCheckout();
     expect(
@@ -84,7 +84,7 @@ describe("a fix that clears its finding and serves less", () => {
     const { design: candidate } = applyCommand(design, declaredTimeouts);
     const after = solve({ ...input, design: candidate }, { components });
 
-    // The defect, stated as numbers: the finding clears and nothing comes back.
+    // The defect, stated as numbers: the issue clears and nothing comes back.
     expect(
       findByRule("call.without-timeout", candidate, after, input.workload)?.subjects ?? [],
     ).not.toContainEqual(LEDGER_CALL);
@@ -97,17 +97,17 @@ describe("a fix that clears its finding and serves less", () => {
 
   it("is not what the ledger offers: its writes fill every replica, so its button finds no size", () => {
     const { design, input, solution } = saturatedCheckout();
-    const finding = findByRule(
+    const issue = findByRule(
       "datastore.writes-fill-every-replica",
       design,
       solution,
       input.workload,
     );
-    expect(finding?.subjects).toEqual([{ kind: "node", id: "ledger" }]);
+    expect(issue?.subjects).toEqual([{ kind: "node", id: "ledger" }]);
 
-    const rule = rules.filter(hasChangeFix).find((each) => each.id === finding?.ruleId);
-    if (!finding || !rule) throw new Error("the corpus should carry the rule, with its fix");
-    expect(() => resolveFixForIssue(rule, finding, design, components, solution, input)).toThrow(
+    const rule = rules.filter(hasChangeFix).find((each) => each.id === issue?.ruleId);
+    if (!issue || !rule) throw new Error("the corpus should carry the rule, with its fix");
+    expect(() => resolveFixForIssue(rule, issue, design, components, solution, input)).toThrow(
       expect.objectContaining({ reason: "beyondCapacity" }),
     );
   });

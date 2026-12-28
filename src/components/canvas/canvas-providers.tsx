@@ -22,13 +22,13 @@ import type { ReactNode } from "react";
  *   Interaction  camera, selection, traffic factor — kept in a store of its
  *                own so none of it can reach the document (see that file)
  *   Solution     solve(design, workload, trafficFactor) — needs both above
- *   Attempt      what has been submitted, and whether findings are showing —
+ *   Attempt      what has been submitted, and whether issues are showing —
  *                submitting freezes the solve input, so it reads Solution
  *   Issues     rules over the solution, gated by Attempt
  *
  * Attempt and Issues look mergeable and are not. `AttemptState` folds in
  * `usdPerCostUnit`, which a keystroke-buffered field in `scenario-panel.tsx` moves, so
- * one shared value would re-render every findings reader — the board included —
+ * one shared value would re-render every issues reader — the board included —
  * on each character typed into it. The split is buying render isolation, not
  * tidiness.
  *

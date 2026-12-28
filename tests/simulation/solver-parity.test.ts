@@ -235,7 +235,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * branch, since the old `min(service × congestion, service + drain)` only ever
  * reached the drain because `1/(1−ρ)` ran away to 66×. And the capped cycle
  * still settles, still reports its wait as unbounded, and still fires the same
- * finding.
+ * issue.
  *
  * What moved besides latency is one status. `api` at 4× reads `queueing`
  * rather than `healthy`: its own utilisation is 44%, its store is saturated,
@@ -305,7 +305,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * sheds nothing and holds nothing, and reads `healthy` now. Every number beside
  * it — offered, served, utilisation, latency, queue depth — is unchanged.
  *
- * Across the whole corpus four node-rungs moved, no rule finding moved, and two
+ * Across the whole corpus four node-rungs moved, no rule issue moved, and two
  * breaking points disappeared naming nodes that never shed at any rung. What it
  * costs is stated where the branch was: between 70% and its own shed threshold
  * a node reads `healthy` while its tail runs up to 1.4× its declared one, and
@@ -892,7 +892,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * Nothing in this file moved. In 23,660 solves of the starters, the one-edit
  * designs and the bench trees, some figures moved in their last bits only. The
  * most is 1.1 × 10⁻¹³ relative, on an error rate of 0.1%, which is 10⁻¹⁶. The
- * nodes, the edges and the names in a finding keep the order of the file.
+ * nodes, the edges and the names in an issue keep the order of the file.
  *
  * The product owner signed off on 2026-12-25.
  *
@@ -901,7 +901,7 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  * A cycle with no timeout has no end to its wait. The solve said so only where the
  * load settled. Where the calls of the cycle multiply, the load does not settle
  * either, and the wait of 64 rounds went on the board: Infinity, NaN or millions
- * of years. Such a cycle now gives the wait of one lap, and the finding
+ * of years. Such a cycle now gives the wait of one lap, and the issue
  * "Synchronous cycle with no timeout". MODEL.md §8 item 49.
  *
  * What moved: 108 of 24,000 solves of 4,000 random designs, at 0.5 to 16 times
@@ -916,12 +916,12 @@ import type { NodeState, SolveInput } from "kzkt/simulation/output";
  *
  * ── A solve that does not settle names the store whose copies are full (signed off 2026-12-25) ──
  *
- * The finding names the node that is the furthest above its rate. The search for
+ * The issue names the node that is the furthest above its rate. The search for
  * it left out the write charge, the work of a write on each copy of a store. So a
- * store that its writes filled was passed over, and the finding named a node that
+ * store that its writes filled was passed over, and the issue named a node that
  * stood still. MODEL.md §8 item 61.
  *
- * What moved: the node that the finding names, in 22 of 24,000 solves of 4,000
+ * What moved: the node that the issue names, in 22 of 24,000 solves of 4,000
  * random designs, at 0.5 to 16 times the traffic. No figure moved, in those, in
  * this file, or in 23,660 solves of the starters, the one-edit designs and the
  * bench trees.
@@ -1361,7 +1361,7 @@ describe("solver parity — the capped cycle", () => {
     const result = solve(at(1, loop), components);
 
     expect(isConverged(result)).toBe(false);
-    expect(result.findings.map((each) => each.ruleId)).toContain(
+    expect(result.issues.map((each) => each.ruleId)).toContain(
       "solve.sync-cycle-latency-unbounded",
     );
     assertNode(result.nodes.client, {

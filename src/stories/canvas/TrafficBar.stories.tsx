@@ -14,7 +14,7 @@ import type { Meta, StoryObj } from "@storybook/nextjs-vite";
  * read the picture THROUGH — the numbers arrive before the shape they describe
  * rather than after it.
  *
- * No props. It composes the traffic control and the findings summary, so what
+ * No props. It composes the traffic control and the issues summary, so what
  * it shows is entirely a function of the scene it is mounted in.
  */
 const meta = {
@@ -27,7 +27,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** A document at rest — a findings badge, because the corpus starter has one. */
+/** A document at rest — an issues badge, because the corpus starter has one. */
 export const Default: Story = {
   decorators: [canvasHarness({ scene: designScene() })],
 };
@@ -69,7 +69,7 @@ export const SaysNothingAtRest: Story = {
 };
 
 /**
- * A scenario, where findings are withheld until submit — so the bar carries the
+ * A scenario, where issues are withheld until submit — so the bar carries the
  * traffic control alone and says nothing about what it found.
  */
 export const InAScenario: Story = {

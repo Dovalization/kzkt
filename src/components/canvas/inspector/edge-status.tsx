@@ -34,8 +34,8 @@ interface CarriedRates {
 
 const FIGURE_LABELS: readonly string[] = ["Wait", "Wait p50", "Wait p99", "Errors"];
 
-const isOnThisEdge = (edgeId: string) => (finding: Issue) =>
-  finding.subjects.some((subject) => subject.kind === "edge" && subject.id === edgeId);
+const isOnThisEdge = (edgeId: string) => (issue: Issue) =>
+  issue.subjects.some((subject) => subject.kind === "edge" && subject.id === edgeId);
 
 /** What the edge carries of each kind. With one request class there is no split to read. */
 const splitCarried = (
@@ -72,7 +72,7 @@ export function EdgeStatusSection({
   nameAs,
 }: EdgeStatusSectionProps) {
   const { workload } = useSolveInput();
-  const findings = useIssues().filter(isOnThisEdge(edge.id));
+  const issues = useIssues().filter(isOnThisEdge(edge.id));
   const isWithheld = useIssuesWithheld();
 
   const now = readings.statusCell;
@@ -98,19 +98,19 @@ export function EdgeStatusSection({
     tone: reading.tone,
   }));
 
-  const issues = findings.length > 0 ? <Issues findings={findings} /> : "no issues";
+  const issueList = issues.length > 0 ? <Issues issues={issues} /> : "no issues";
   // In a scenario the issues are the exercise, so the section claims none.
   // Where the second line names a cause or the silent caller, the panel gives the issues after it.
-  const hasIssuesBelow = !isWithheld && findings.length > 0 && (isSilent || now.cause != null);
+  const hasIssuesBelow = !isWithheld && issues.length > 0 && (isSilent || now.cause != null);
   const wayOut = isSilent ? (
     <SilentCallers callerIds={[edge.from.nodeId]} />
   ) : (
-    (now.cause ?? (isWithheld ? null : issues))
+    (now.cause ?? (isWithheld ? null : issueList))
   );
 
   const icon = <CellIcon cell={now} className="shrink-0" />;
   const word = (
-    <StatusWord now={now} bar={bar} after={hasIssuesBelow && <IssuesLine findings={findings} />} />
+    <StatusWord now={now} bar={bar} after={hasIssuesBelow && <IssuesLine issues={issues} />} />
   );
   if (form === "line") return <StatusLine icon={icon} word={word} bar={bar} />;
 

@@ -327,7 +327,7 @@ export function resolveEdgeAttachments(
    * about for the curve itself: two modules deriving the same thing differently,
    * caught by nothing but a mouse. 55 units of height, all of it drawn.
    *
-   * Unconditional, which is what makes it usable. Reserving space per FINDING
+   * Unconditional, which is what makes it usable. Reserving space per ISSUE
    * instead would move every route on the board the moment the traffic slider
    * made a badge appear.
    */

@@ -8,7 +8,7 @@ import type { EdgeState } from "kzkt/simulation/output";
  *
  * Separate from `edge-geometry`, which answers where they go. That split is what
  * lets the row be indexed: geometry takes a slot number and knows nothing about
- * findings or traffic segments, and this takes the document and knows nothing
+ * issues or traffic segments, and this takes the document and knows nothing
  * about curves.
  *
  * In `board/` rather than `render/` because every one of these is a fact about
@@ -24,7 +24,7 @@ import type { EdgeState } from "kzkt/simulation/output";
  * Issues first because a rule that fired outranks a property of the design,
  * and slot 0 is the one that never moves.
  */
-export type EdgeBadgeKind = "finding" | "async" | "awaited";
+export type EdgeBadgeKind = "issue" | "async" | "awaited";
 
 /**
  * Which kinds of traffic are actually MOVING on an edge.
@@ -158,12 +158,12 @@ export const getFlowTracks = (
  *
  * PACKED rather than slotted, matching the node badge row: an absent mark must
  * not leave a hole where it would have been. The cost is the one that row
- * already accepts — an edge that gains a finding shifts its other marks along by
+ * already accepts — an edge that gains an issue shifts its other marks along by
  * one — and the anchor is what keeps it small, since slot 0 sits exactly where a
  * lone mark sits and only the marks after it move.
  */
 export const buildEdgeBadgeKinds = (edge: Edge, hasIssue: boolean): EdgeBadgeKind[] => [
-  ...(hasIssue ? (["finding"] as const) : []),
+  ...(hasIssue ? (["issue"] as const) : []),
   ...(edge.mode !== "async" ? [] : edge.awaited ? (["awaited"] as const) : (["async"] as const)),
 ];
 

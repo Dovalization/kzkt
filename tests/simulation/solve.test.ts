@@ -543,7 +543,7 @@ describe("latency", () => {
 
     expect(asynchronous).toBeLessThan(synchronous);
     expect(synchronous - asynchronous).toBeCloseTo(result.nodes.db?.latencyP99Ms ?? 0, 6);
-    // And says so on the edge itself. This was a ranked `info` finding until it
+    // And says so on the edge itself. This was a ranked `info` issue until it
     // became a caveat in the inspector — a disclosure that fires forever and
     // that no edit can clear does not belong in a list of things to fix.
     expect(toModelLimits(asyncDesign.edges[1] as Edge).map((limit) => limit.id)).toContain(
@@ -1418,11 +1418,11 @@ describe("a cycle", () => {
     expect(result.nodes.client?.latencyP99Ms).toBeCloseTo(543.7007623650696, 9);
 
     expect(isConverged(result)).toBe(false);
-    expect(result.findings.map((finding) => finding.ruleId)).toContain(
+    expect(result.issues.map((issue) => issue.ruleId)).toContain(
       "solve.sync-cycle-latency-unbounded",
     );
     // Named, so the panel can select them.
-    const unbounded = result.findings.find(
+    const unbounded = result.issues.find(
       (each) => each.ruleId === "solve.sync-cycle-latency-unbounded",
     );
     expect(unbounded?.subjects.map((each) => each.id).sort()).toEqual(["api", "db"]);
@@ -1474,13 +1474,13 @@ describe("a cycle", () => {
     expect(waits.filter((wait) => !Number.isFinite(wait))).toEqual([]);
     expect(Number.isFinite(result.system.p99)).toBe(true);
     expect(isConverged(result)).toBe(false);
-    expect(result.findings.map((finding) => finding.ruleId)).toContain(
+    expect(result.issues.map((issue) => issue.ruleId)).toContain(
       "solve.sync-cycle-latency-unbounded",
     );
   });
 
   it("converges the same loop the moment one leg declares a timeout", () => {
-    // The repair the finding names, and the evidence it is a real one rather
+    // The repair the issue names, and the evidence it is a real one rather
     // than advice: 120ms on ONE edge of the loop bounds the whole wait, the
     // iteration converges in single-digit rounds, and nothing is reported.
     // The floor warning used to fire here too, on a cycle that was always
@@ -1489,7 +1489,7 @@ describe("a cycle", () => {
 
     expect(isConverged(result)).toBe(true);
     expect(result.iterations).toBeLessThan(10);
-    expect(result.findings).toEqual([]);
+    expect(result.issues).toEqual([]);
     expect(result.nodes.client?.latencyP99Ms ?? 0).toBeCloseTo(335.66666666666663, 9);
 
     // The load figures are the untimed loop's, to the last bit — a timeout
@@ -1574,15 +1574,15 @@ describe("a cycle", () => {
 
     expect(isConverged(result)).toBe(false);
     expect(result.status).toBe("diverging");
-    expect(result.findings.map((finding) => finding.ruleId)).toContain("solve.did-not-converge");
+    expect(result.issues.map((issue) => issue.ruleId)).toContain("solve.did-not-converge");
     // The divergence-reducer fix: neither node in this loop declares a
     // capacity, so the old reducer named nothing (`subjects: []`). It now
     // falls back to the node carrying the most load.
-    const divergingIssue = result.findings.find((f) => f.ruleId === "solve.did-not-converge");
+    const divergingIssue = result.issues.find((f) => f.ruleId === "solve.did-not-converge");
     expect(divergingIssue?.subjects.length).toBeGreaterThan(0);
     expect(result.divergence?.nodeId).toBeTruthy();
 
-    // Nothing here declares a ceiling, so the finding names the loop and every node on it. A growth
+    // Nothing here declares a ceiling, so the issue names the loop and every node on it. A growth
     // per pass is about the method rather than the design, so it is not quoted.
     expect(result.divergence?.kind).toBe("growth-per-iteration");
     expect(divergingIssue?.subjects.map((subject) => subject.id).sort()).toEqual([
@@ -1616,7 +1616,7 @@ describe("a cycle", () => {
     };
 
     const result = solve(at(1, runawayIntoCapped), components);
-    const finding = result.findings.find((each) => each.ruleId === "solve.did-not-converge");
+    const issue = result.issues.find((each) => each.ruleId === "solve.did-not-converge");
 
     expect(isConverged(result)).toBe(false);
     expect(result.divergence?.kind).toBe("over-capacity");
@@ -1629,7 +1629,7 @@ describe("a cycle", () => {
     expect(
       result.divergence?.kind === "over-capacity" && result.divergence.trafficIntensity,
     ).toBeGreaterThan(1000);
-    expect(finding?.message).toMatch(/ is past 1000× its capacity\.$/);
+    expect(issue?.message).toMatch(/ is past 1000× its capacity\.$/);
   });
 });
 
@@ -2893,12 +2893,12 @@ describe("traffic the design cannot carry", () => {
         ],
       },
     };
-    const finding = solve(withGhost, components).findings.find(
+    const issue = solve(withGhost, components).issues.find(
       (each) => each.ruleId === "solve.request-class-source-missing",
     );
 
-    expect(finding?.message).toContain("ghost");
-    expect(solve(at(1), components).findings).toEqual([]);
+    expect(issue?.message).toContain("ghost");
+    expect(solve(at(1), components).issues).toEqual([]);
   });
 
   const withEdgeValues = (values: Record<string, Partial<Design["edges"][number]>>): Design => {
@@ -2906,12 +2906,12 @@ describe("traffic the design cannot carry", () => {
     return { ...base, edges: base.edges.map((each) => ({ ...each, ...values[each.id] })) };
   };
   const findUnknownClassIssue = (design: Design) =>
-    solve(at(1, design), components).findings.find(
+    solve(at(1, design), components).issues.find(
       (each) => each.ruleId === "solve.unknown-request-class",
     );
 
   it("names each edge value keyed to a request class the workload does not declare", () => {
-    const finding = findUnknownClassIssue(
+    const issue = findUnknownClassIssue(
       withEdgeValues({
         "client-api": { carries: ["read"] },
         "api-db": {
@@ -2921,28 +2921,28 @@ describe("traffic the design cannot carry", () => {
       }),
     );
 
-    expect(finding?.subjects).toEqual([
+    expect(issue?.subjects).toEqual([
       { kind: "edge", id: "client-api" },
       { kind: "edge", id: "api-db" },
     ]);
-    expect(finding?.message).toBe(
+    expect(issue?.message).toBe(
       "Edge Client → App server names request class “read”, which no longer exists, so it carries no traffic. Edge App server → NoSQL store names request class “read”, which no longer exists, so its fan-out of 3 falls back to the edge's default. Edge App server → NoSQL store names request class “write”, which no longer exists, so its timeout of 200ms falls back to the edge's default.",
     );
   });
 
   it("says an edge still carries traffic when its list names one declared class", () => {
-    const finding = findUnknownClassIssue(
+    const issue = findUnknownClassIssue(
       withEdgeValues({ "client-api": { carries: ["default", "read"] } }),
     );
 
-    expect(finding?.message).toBe(
+    expect(issue?.message).toBe(
       "Edge Client → App server names request class “read”, which no longer exists.",
     );
   });
 
   it("names a node rate limit keyed to a request class the workload does not declare", () => {
     const base = chain();
-    const finding = findUnknownClassIssue({
+    const issue = findUnknownClassIssue({
       ...base,
       nodes: base.nodes.map((each) =>
         each.id === "api"
@@ -2951,14 +2951,14 @@ describe("traffic the design cannot carry", () => {
       ),
     });
 
-    expect(finding?.subjects).toEqual([{ kind: "node", id: "api" }]);
-    expect(finding?.message).toBe(
+    expect(issue?.subjects).toEqual([{ kind: "node", id: "api" }]);
+    expect(issue?.message).toBe(
       "Node Checkout API names request class “batch”, which no longer exists, so its rate limit of 50 rps falls back to the node's default.",
     );
   });
 
   it("names an edge by its ends even when it has a label", () => {
-    const finding = findUnknownClassIssue(
+    const issue = findUnknownClassIssue(
       withEdgeValues({
         "client-api": {
           label: "Storefront calls",
@@ -2968,7 +2968,7 @@ describe("traffic the design cannot carry", () => {
       }),
     );
 
-    expect(finding?.message).toBe(
+    expect(issue?.message).toBe(
       "Edge Client → App server names request classes “read” and “write”, which no longer exist, so it carries no traffic. Edge Client → App server names request class “read”, which no longer exists, so its retry of 3 attempts falls back to the edge's default.",
     );
   });
@@ -2979,7 +2979,7 @@ describe("a graph deeper than the iteration budget", () => {
    * Sixty-four passes is the cap. A design with no loop gets its load to every
    * node in one pass. A design with a loop moves load one hop per pass, so a
    * chain longer than the cap runs out before the load reaches its end. That
-   * chain is not a loop and nothing in it is over capacity — the finding used
+   * chain is not a loop and nothing in it is over capacity — the issue used
    * to claim both. scope-simulation-audit P2.
    */
   const longChain = (hops: number, beside: Pick<Design, "nodes" | "edges">): Design => ({
@@ -3029,28 +3029,27 @@ describe("a graph deeper than the iteration budget", () => {
 
   it("does not report a node under half load as over capacity", () => {
     const result = solve(at(1, longChain(70, quietLoop)), components);
-    const finding = result.findings.find((each) => each.ruleId === "solve.did-not-converge");
+    const issue = result.issues.find((each) => each.ruleId === "solve.did-not-converge");
 
     expect(isConverged(result)).toBe(false);
-    expect(finding).toBeDefined();
+    expect(issue).toBeDefined();
     // Every node here is well inside its ceiling; the old arm named the
     // busiest one and called the number a utilisation.
-    expect(finding?.message).not.toContain("its own capacity");
+    expect(issue?.message).not.toContain("its own capacity");
   });
 
   it("does not call a chain a loop", () => {
-    const finding = solve(at(1, longChain(70, quietLoop)), components).findings.find(
+    const issue = solve(at(1, longChain(70, quietLoop)), components).issues.find(
       (each) => each.ruleId === "solve.did-not-converge",
     );
 
-    expect(finding?.message).toContain("The chain of calls is too long to follow to its end");
-    expect(finding?.message).not.toContain("send load to each other");
+    expect(issue?.message).toContain("The chain of calls is too long to follow to its end");
+    expect(issue?.message).not.toContain("send load to each other");
   });
 
   const neverSettles = (design: Design): string | undefined =>
-    solve(at(1, design), components).findings.find(
-      (each) => each.ruleId === "solve.did-not-converge",
-    )?.message;
+    solve(at(1, design), components).issues.find((each) => each.ruleId === "solve.did-not-converge")
+      ?.message;
   /** Two nodes with no capacity limit that call each other, through calls that nobody waits for. */
   const endlessLoop = (fanout: number): Pick<Design, "nodes" | "edges"> => ({
     nodes: [
@@ -3071,11 +3070,11 @@ describe("a graph deeper than the iteration budget", () => {
   });
 
   it("names every node on the loop, and none of the nodes that call into it", () => {
-    const finding = solve(at(1, longChain(1, endlessLoop(2))), components).findings.find(
+    const issue = solve(at(1, longChain(1, endlessLoop(2))), components).issues.find(
       (each) => each.ruleId === "solve.did-not-converge",
     );
 
-    expect(finding?.subjects.map((subject) => subject.id).sort()).toEqual(["a", "b"]);
+    expect(issue?.subjects.map((subject) => subject.id).sort()).toEqual(["a", "b"]);
   });
 
   it("says that a cycle with limits has not reached one, where its load still climbs", () => {
@@ -3179,8 +3178,8 @@ describe("the lists of a result, where the ids sort another way than the file", 
   });
 
   it("name the nodes of a loop with no timeout in the order of the file", () => {
-    const { findings } = solveLoop({ trafficShare: 0.1 });
-    const loop = findings.find(({ ruleId }) => ruleId === "solve.sync-cycle-latency-unbounded");
+    const { issues } = solveLoop({ trafficShare: 0.1 });
+    const loop = issues.find(({ ruleId }) => ruleId === "solve.sync-cycle-latency-unbounded");
     const ids = loop?.subjects.flatMap((subject) => (subject.kind === "node" ? [subject.id] : []));
     expect(ids?.filter((id) => id !== "zed")).toEqual(LOOP);
   });
@@ -3188,7 +3187,7 @@ describe("the lists of a result, where the ids sort another way than the file", 
   it("name the nodes of a loop that grows in the order of the file, in its sentence too", () => {
     // A client has no capacity limit, so what these send each other only grows.
     const ids = ["s2", "s10"];
-    const { findings } = solve(
+    const { issues } = solve(
       {
         design: {
           title: "A loop that grows",
@@ -3200,7 +3199,7 @@ describe("the lists of a result, where the ids sort another way than the file", 
       },
       components,
     );
-    const growing = findings.find(({ message }) => message.includes("send load to each other"));
+    const growing = issues.find(({ message }) => message.includes("send load to each other"));
     expect(growing?.subjects.map((subject) => ("id" in subject ? subject.id : ""))).toEqual(ids);
   });
 

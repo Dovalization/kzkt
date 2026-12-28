@@ -16,18 +16,18 @@ const FAILING_CALL_SHARE = 0.001;
  * call or node that has an issue which explains a failure.
  */
 export const attachFailingNodes = (
-  findings: readonly Issue[],
+  issues: readonly Issue[],
   design: Design,
   solution: SolveResult,
   rules: readonly Rule[],
 ): Issue[] => {
   const explaining = new Set(rules.filter((rule) => rule.explainsFailures).map((rule) => rule.id));
-  const errors = findings.filter(
-    (finding) => finding.severity === "error" || explaining.has(finding.ruleId),
+  const errors = issues.filter(
+    (issue) => issue.severity === "error" || explaining.has(issue.ruleId),
   );
   const findCause = (kind: "node" | "edge", id: string): Issue | undefined =>
-    errors.find((finding) =>
-      finding.subjects.some((subject) => subject.kind === kind && subject.id === id),
+    errors.find((issue) =>
+      issue.subjects.some((subject) => subject.kind === kind && subject.id === id),
     );
   const getFailingShare = (edge: Edge): number => solution.edges[edge.id]?.errorRate ?? 0;
 
@@ -67,10 +67,8 @@ export const attachFailingNodes = (
       return [{ nodeId: node.id, causes: new Set(findCauses(node.id, new Set([node.id]))) }];
     });
 
-  return findings.map((finding) => {
-    const alsoFailing = listed
-      .filter(({ causes }) => causes.has(finding))
-      .map((each) => each.nodeId);
-    return alsoFailing.length === 0 ? finding : { ...finding, alsoFailing };
+  return issues.map((issue) => {
+    const alsoFailing = listed.filter(({ causes }) => causes.has(issue)).map((each) => each.nodeId);
+    return alsoFailing.length === 0 ? issue : { ...issue, alsoFailing };
   });
 };

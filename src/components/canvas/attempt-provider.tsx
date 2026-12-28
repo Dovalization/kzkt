@@ -14,7 +14,7 @@ import { useScenario, useSolveInput } from "./solution-provider";
 import type { ReactNode } from "react";
 
 /**
- * What has been submitted, and whether the findings are showing.
+ * What has been submitted, and whether the issues are showing.
  *
  * Outside `IssuesProvider` and inside `SolutionProvider`, which is the only order that works:
  * submitting freezes the solve input, and the gate reads whether anything has been submitted.
@@ -29,7 +29,7 @@ interface AttemptState {
   /**
    * Put the board back to the problem as authored, and close the gate.
    *
-   * Distinct from `hideIssues`, which only re-hides the findings — the design
+   * Distinct from `hideIssues`, which only re-hides the issues — the design
    * stays exactly as it was. That difference was invisible on a scenario
    * reopened in a later visit: `readAttempt` restores the saved design with no
    * announcement, so a `hard` starter can arrive as four nodes of its eight and

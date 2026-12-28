@@ -688,7 +688,7 @@ const settle = (
         status,
         // Only when the LOAD half was already settled. Otherwise `status` and
         // `getDivergence` are already reporting why this ran out, and naming the
-        // cycle again would put two findings on one fact.
+        // cycle again would put two issues on one fact.
         // The nodes of the cycle, and not each node that waits on it.
         unsettledCycleNodeIds: state.loadConvergedLastIteration
           ? (state.previousFacts?.cycleNodeIds ?? []).filter((nodeId) =>
@@ -920,7 +920,7 @@ export function propagate(
   // iteration converged on rather than the zero it started from — UNLESS it
   // never converged, in which case the seeds are a multiple of the iteration
   // cap rather than an answer, and one trip round the loop is the honest
-  // floor to report beside a finding that says the wait is unbounded.
+  // floor to report beside an issue that says the wait is unbounded.
   const lastSeeds = result.unsettledCycleNodeIds.length > 0 ? undefined : seeds;
   const lastServe = lastServed ?? serveFrom(lastSeeds);
   const { cycleNodeIds: lastCycleNodeIds } = lastServe.facts;

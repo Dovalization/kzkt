@@ -57,7 +57,7 @@ import type { Severity } from "kzkt/registry/rule";
 
 /** Nothing at or above the threshold. */
 const OK = 0;
-/** The user's file is the problem: findings, a parse failure, a broken design. */
+/** The user's file is the problem: issues, a parse failure, a broken design. */
 const FOUND = 1;
 /** The tool could not do its job: bad flags, unreadable path, a newer format. */
 const TOOL_ERROR = 2;
@@ -397,7 +397,7 @@ const runDiff = (root: string, args: Args, write: (text: string) => void, paint:
  * The figures of each design, at the workload it declares.
  *
  * **It returns OK for every design that reads.** Like `diff`, it has no
- * verdict: a saturated node is a figure here and a finding in `check`. A file
+ * verdict: a saturated node is a figure here and an issue in `check`. A file
  * that does not read is the user's to fix, and one too new is this build's.
  */
 const runSolve = (

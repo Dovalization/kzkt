@@ -188,7 +188,7 @@ describe("the figures a card shows", () => {
   });
 
   it("says nothing about skew on an evenly-keyed store", () => {
-    // `skewPenalty` is 1 when the key is even, and `×1.0` is not a finding.
+    // `skewPenalty` is 1 when the key is even, and `×1.0` is not an issue.
     expect(labelsOf(state({ skewPenalty: 1 }), "datastore")).not.toContain("skew penalty");
     expect(labelsOf(state(), "datastore")).not.toContain("skew penalty");
   });
@@ -490,15 +490,15 @@ describe("what a card says when something is wrong", () => {
 });
 
 /**
- * The finding badge, which is the second KIND of mark this row carries.
+ * The issue badge, which is the second KIND of mark this row carries.
  *
- * A fault is a reading about this instant; a finding is a graded claim about the
+ * A fault is a reading about this instant; an issue is a graded claim about the
  * design. They share the row and the tooltip, and `severity` is the only thing
  * separating them — colour and glyph both branch on it, so a rule whose title
  * happens to read like a fault cannot borrow a fault's mark.
  */
-describe("a finding on the badge row", () => {
-  const finding: Issue = {
+describe("an issue on the badge row", () => {
+  const issue: Issue = {
     ruleId: "spof.single-instance-store",
     severity: "warn",
     subjects: [{ kind: "node", id: "db" }],
@@ -509,29 +509,29 @@ describe("a finding on the badge row", () => {
   };
 
   it("leads the row, so the marks beside it append rather than shove", () => {
-    // Everything after a finding comes and goes with the traffic slider. At slot
-    // 0 the finding holds still while a node picks up a status and three faults
+    // Everything after an issue comes and goes with the traffic slider. At slot
+    // 0 the issue holds still while a node picks up a status and three faults
     // on its way to saturation.
     const saturated = state({ status: "saturated", errorRate: 0.4, utilisation: 3 });
-    const badges = buildStatusBadges(saturated, finding);
+    const badges = buildStatusBadges(saturated, issue);
 
     expect(badges[0]?.severity).toBe("warn");
     expect(badges[0]?.label).toBe("One instance holding state");
     expect(badges.length).toBeGreaterThan(1);
   });
 
-  it("carries the finding's own words into the hover", () => {
+  it("carries the issue's own words into the hover", () => {
     // `StatusBadge` already had the shape — label and description — so the
-    // tooltip reads a finding with no branch of its own.
-    const [badge] = buildStatusBadges(state(), finding);
+    // tooltip reads an issue with no branch of its own.
+    const [badge] = buildStatusBadges(state(), issue);
 
-    expect(badge?.description).toBe(finding.message);
+    expect(badge?.description).toBe(issue.message);
   });
 
   it("is the only mark on an otherwise healthy node", () => {
     // A rule can fire on a node that is comfortably inside every limit —
     // `spof.single-instance-store` is exactly that — and the row exists for it.
-    const badges = buildStatusBadges(state(), finding);
+    const badges = buildStatusBadges(state(), issue);
 
     expect(badges).toHaveLength(1);
     expect(badges[0]?.severity).toBe("warn");
@@ -556,7 +556,7 @@ describe("a finding on the badge row", () => {
  * Three reds beside each other say one thing three times, and hovering each in
  * turn to find out which three was the cost of treating every mark as its own
  * target. What is under test is that the grouping is by LEVEL rather than by
- * kind — a finding and a fault of equal severity share a run deliberately — and
+ * kind — an issue and a fault of equal severity share a run deliberately — and
  * that the runs come out worst first.
  */
 describe("badge groups", () => {
@@ -570,7 +570,7 @@ describe("badge groups", () => {
     howToFix: "Add a replica.",
   };
 
-  it("puts a finding and a fault of equal level in ONE run", () => {
+  it("puts an issue and a fault of equal level in ONE run", () => {
     // The deliberate half. They are different KINDS of claim — one graded, one
     // measured — and a user triaging a node wants everything at a level
     // together. The glyphs still say which is which inside the run.

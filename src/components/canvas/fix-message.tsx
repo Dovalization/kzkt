@@ -31,7 +31,7 @@ export interface FixEffects {
   design: Design;
   currentSystem: SolveResult["system"];
   resultingSystem: SolveResult["system"];
-  findings: IssuesComparison;
+  issues: IssuesComparison;
   /** The issue that the fix is for, where the design still has it after the fix. */
   remainingIssue: Issue | undefined;
   /** The nodes that the fix gives another size. */
@@ -106,7 +106,7 @@ export const findFixMessage = (
   if (effects.remainingIssue) return { kind: "keepsIssue", issue: effects.remainingIssue };
   if (largeSize) return { kind: "makesLarge", size: largeSize };
   if (effects.unmovedFailure) return { kind: "failsElsewhere", failure: effects.unmovedFailure };
-  return effects.findings.appeared.length > 0 ? { kind: "addsIssues" } : undefined;
+  return effects.issues.appeared.length > 0 ? { kind: "addsIssues" } : undefined;
 };
 
 const NO_DOUBT_KINDS = new Set<FixMessage["kind"]>(["addsIssues", "failsElsewhere"]);
@@ -188,7 +188,7 @@ function NodeInText({ nodeId, onSelect }: NodeInTextProps) {
 /** The sentences that follow the first one, each of which the fix can have or not. */
 const listFurtherSentences = (effects: FixEffects, limit: MovedLimit | undefined): string[] => {
   const otherFullNodes = effects.movedLimits.length - (limit ? 1 : 0);
-  const newIssues = effects.findings.appeared.length;
+  const newIssues = effects.issues.appeared.length;
   return [
     ...(otherFullNodes > 0
       ? [`${plural(otherFullNodes, "other node is", "other nodes are")} full too.`]
@@ -202,7 +202,7 @@ const writeMessage = (
   effects: FixEffects,
   onSelect: () => void,
 ): { title: ReactNode; body?: ReactNode } => {
-  const { design, remainingIssue, sizedNodeIds, findings } = effects;
+  const { design, remainingIssue, sizedNodeIds, issues } = effects;
 
   switch (message.kind) {
     case "servesLess": {
@@ -303,8 +303,8 @@ const writeMessage = (
     }
     case "addsIssues":
       return {
-        title: `This adds ${plural(findings.appeared.length, "issue", "issues")}`,
-        body: `${NAME_LIST.format(findings.appeared.map((finding) => finding.title))}.`,
+        title: `This adds ${plural(issues.appeared.length, "issue", "issues")}`,
+        body: `${NAME_LIST.format(issues.appeared.map((issue) => issue.title))}.`,
       };
   }
 };

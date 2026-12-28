@@ -30,12 +30,10 @@ const scene: CanvasScene = {
 };
 
 function RetryFix() {
-  const finding = useIssues().find((each) => each.ruleId === RULE_ID);
+  const issue = useIssues().find((each) => each.ruleId === RULE_ID);
   const rule = rules.find((each) => each.id === RULE_ID);
-  if (!finding || !rule) return null;
-  return (
-    <FixPreview finding={finding} rule={rule} trigger={<button type="button">Preview</button>} />
-  );
+  if (!issue || !rule) return null;
+  return <FixPreview issue={issue} rule={rule} trigger={<button type="button">Preview</button>} />;
 }
 
 const findFixWorker = (): StandInWorker => {

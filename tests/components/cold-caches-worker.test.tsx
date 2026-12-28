@@ -31,7 +31,7 @@ function Probe() {
   const store = useInteractionStore();
   const design = useDesignStore();
   const input = useSolveInput();
-  const isWarned = useIssues().some((finding) => finding.ruleId === COLD_CACHE_RULE);
+  const isWarned = useIssues().some((issue) => issue.ruleId === COLD_CACHE_RULE);
 
   useEffect(() => {
     tap.store = store;

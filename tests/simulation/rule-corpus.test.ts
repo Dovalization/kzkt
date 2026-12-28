@@ -64,7 +64,7 @@ const firedOn = (subject: Design, trafficFactor = 1, workload?: WorkloadInput): 
       fixed,
       trafficFactor,
     ),
-  ).map((finding) => finding.ruleId);
+  ).map((issue) => issue.ruleId);
 };
 
 /** The solve that `firedOn` reads, for a test that shows its set-up reaches the condition it names. */
@@ -162,7 +162,7 @@ interface RuleCase {
  * Replicated by default, and that is not incidental.
  *
  * This was `replicas: 1` and shared by every cache case, including the ones
- * asserting a GOOD design draws no finding — so the corpus held up a design it
+ * asserting a GOOD design draws no issue — so the corpus held up a design it
  * warned about, and nothing failed because each assertion named a different
  * rule. So the shared fixture is a cache that there is nothing to say about.
  */
@@ -252,7 +252,7 @@ const CASES: RuleCase[] = [
      * The repair is the one the rule's `howToFix` names and the only one that is
      * a correction rather than a re-reading: declare that the tier grows. The
      * OTHER repair it offers — raise `replicas` — is deliberately not used
-     * here, because it clears the finding by making the reading honest rather
+     * here, because it clears the issue by making the reading honest rather
      * than by fixing anything, and a case built on it would pass while proving
      * the weaker thing.
      *
@@ -269,7 +269,7 @@ const CASES: RuleCase[] = [
   {
     /*
      * One worker behind a fire-and-forget edge, offered four times what it can
-     * serve. The publisher is told nothing, which is the finding — every figure
+     * serve. The publisher is told nothing, which is the issue — every figure
      * on the caller's path stays green while the events go missing.
      *
      * The repair is capacity on the consumer, and it is the one of the three
@@ -880,7 +880,7 @@ const CASES: RuleCase[] = [
     },
   },
   {
-    // UI-137. A copied edge doubled the load of the ledger, and no finding said so.
+    // UI-137. A copied edge doubled the load of the ledger, and no issue said so.
     ruleId: "traffic.same-call-twice",
     repair: "keep one edge and set its fan-out to 2",
     trips: {
@@ -926,7 +926,7 @@ describe("the shipped corpus", () => {
     });
   });
 
-  it("keeps both texts of every rule and of the solver's findings short", () => {
+  it("keeps both texts of every rule and of the solver's issues short", () => {
     // The popover shows them whole, and a longer text was not read.
     const countSentences = (text: string) => text.split(/(?<=[.!?])\s+/).length;
 
@@ -939,7 +939,7 @@ describe("the shipped corpus", () => {
 
   it("keeps the explanation of every rule from repeating its message", () => {
     /*
-     * The hover on a finding prints the message and then the explanation. A rule whose
+     * The hover on an issue prints the message and then the explanation. A rule whose
      * explanation opened by restating the message read as the same sentence twice.
      */
     const REPEATED_RUN = 7;
@@ -998,7 +998,7 @@ describe("the shipped corpus", () => {
      * The discriminator, and the reason the rule exists. An `async` edge the
      * caller awaits propagates the failure exactly as a `sync` one does —
      * `awaitedEdges` includes it — so the loss is already in the caller's
-     * error rate and already on the board. Invisibility is the finding, not the
+     * error rate and already on the board. Invisibility is the issue, not the
      * loss, and this design has the same loss.
      */
     expect(firedOn(firedAndForgotten(1, { awaited: true }), 1)).not.toContain("async.silent-loss");
@@ -1022,7 +1022,7 @@ describe("the shipped corpus", () => {
 
   it("leaves a freshly seeded design alone", () => {
     // The first thing anyone sees. A tool that greets an empty canvas with
-    // findings is a tool whose findings get ignored.
+    // issues is a tool whose issues get ignored.
     expect(firedOn(design([CLIENT], []))).toEqual([]);
   });
 });
@@ -1061,7 +1061,7 @@ describe("what the rules deliberately do not say", () => {
   });
 
   it("fixed-fleet: nothing about a fixed tier that is comfortably below its ceiling", () => {
-    // Being fixed is not the finding. Running out while fixed is.
+    // Being fixed is not the issue. Running out while fixed is.
     expect(firedOn(chain(1, 8), 0.5)).not.toContain("scale.fixed-fleet-saturated");
   });
 
@@ -1122,11 +1122,11 @@ describe("what the rules deliberately do not say", () => {
     expect(firedOn(cachedStore(cache(3)), 0, READ_WRITE)).toContain("cache.on-write-path");
   });
 
-  it("spof: nothing about a single-replica cache, which is a different finding", () => {
+  it("spof: nothing about a single-replica cache, which is a different issue", () => {
     // The arm that moved. A cache is reconstructible from the source of truth
     // — that is what makes it a cache — so "losing it loses the data" was the
     // one member of the old four-archetype list being told something untrue.
-    // Both rules firing on one node would also be two findings for one
+    // Both rules firing on one node would also be two issues for one
     // decision, which is why this is a move rather than an addition.
     expect(firedOn(cachedStore(cache(1)), 1)).not.toContain("spof.single-instance-store");
   });
@@ -1186,7 +1186,7 @@ describe("what the rules deliberately do not say", () => {
      * The split. This rule's message promises that "every one of those writes
      * still reaches the datastore behind it", and on a terminal cache the
      * writes reach nothing — the cache is where the data lives.
-     * `cache.is-the-store` is that finding, and the two must not both fire on
+     * `cache.is-the-store` is that issue, and the two must not both fire on
      * one edge or the user gets two repairs for one drawing.
      */
     const terminal = design([CLIENT, cache(3)], [edge("client-cache", "client", "cache")]);

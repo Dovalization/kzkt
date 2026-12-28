@@ -40,11 +40,11 @@ import type { ReactNode, RefObject } from "react";
  */
 
 /**
- * The one starter that produces a finding.
+ * The one starter that produces an issue.
  *
  * `checkout.fan-out` retries two calls with no timeout, so
  * `retry.without-timeout` fires on a freshly seeded board — which is what lets
- * a story show a findings badge, a fix preview or a rule row without anybody
+ * a story show an issues badge, a fix preview or a rule row without anybody
  * having to break something first.
  *
  * It is also the widest starter in the corpus, which is why the ids below run
@@ -134,7 +134,7 @@ export const solveSeeded = (trafficFactor: number): SolveResult => {
 /**
  * What the rule corpus says about the seeded design, at a chosen multiplier.
  *
- * Real findings rather than hand-written ones, for the same reason the states
+ * Real issues rather than hand-written ones, for the same reason the states
  * are real: an `Issue` invented in a story could describe a subject the
  * matcher would never select, or a severity the rule does not declare, and the
  * panel showing it would prove nothing about what ships.
@@ -172,7 +172,7 @@ export const fixtureTitle = (): string => {
   return scene.design.design.title;
 };
 
-/** The scenario as a problem — SLOs graded, findings withheld until submit. */
+/** The scenario as a problem — SLOs graded, issues withheld until submit. */
 export const scenarioScene = (): CanvasScene => ({
   name: "scenario",
   attempt: { kind: "account", accountId: "story-account" },
@@ -182,7 +182,7 @@ export const scenarioScene = (): CanvasScene => ({
 /**
  * The same starter as an ordinary document, with its scenario tag stripped.
  *
- * The tag is what the findings gate keys on, so this is the scene that shows
+ * The tag is what the issues gate keys on, so this is the scene that shows
  * rules firing. It is the shape `tests/components/issues-panel.test.tsx`
  * uses for exactly that reason.
  */

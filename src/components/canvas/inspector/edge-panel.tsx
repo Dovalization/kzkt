@@ -454,7 +454,7 @@ export function EdgePanel({ edge, state }: EdgePanelProps) {
       // user to "set a Retry budget too" — and a
       // control named anything else leaves that advice pointing at nothing
       // somebody can find. Whether every user already knows the term is not
-      // the question; the tool teaches it in the finding, and then has to be
+      // the question; the tool teaches it in the issue, and then has to be
       // consistent with itself.
       //
       // A bare "%" fits one column of the grid. The help says what it is a percent of, because

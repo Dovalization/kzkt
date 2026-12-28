@@ -42,13 +42,13 @@ const tap: { design?: DesignStore } = {};
 /** The issues of the node, as the status section of the inspector counts them. */
 function NodeIssues() {
   const design = useDesignStore();
-  const findings = useIssues();
+  const issues = useIssues();
 
   useEffect(() => {
     tap.design = design;
   }, [design]);
 
-  return <Issues findings={findings} />;
+  return <Issues issues={issues} />;
 }
 
 const replicasOfStore = () =>

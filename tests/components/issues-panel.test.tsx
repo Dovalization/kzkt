@@ -91,12 +91,12 @@ describe("the issues panel", () => {
     expect(screen.queryByText(/issues are hidden/i)).not.toBeInTheDocument();
   });
 
-  it("names a finding by the rule's own title", () => {
+  it("names an issue by the rule's own title", () => {
     mount(asDraftScene());
 
     // From the registry, not a string this app composes — so a panel that lost
     // its connection to the corpus would fail here. Once: the starter retries
-    // two calls without a timeout, and that is one finding.
+    // two calls without a timeout, and that is one issue.
     expect(screen.getAllByText("Retries with no timeout")).toHaveLength(1);
   });
 
