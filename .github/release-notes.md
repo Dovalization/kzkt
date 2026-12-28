@@ -6,6 +6,29 @@ Version {{VERSION}} of the `kzkt` engine and its command line tool. It is the sa
 
 <img src="https://raw.githubusercontent.com/{{REPOSITORY}}/{{TAG}}/docs/media/readme/check-finding.png" width="832" alt="A terminal. One command raises the traffic of shop.design.yaml, the example of designs-template, from 400 to 8500 requests a second. kzkt check then reports one error and one warning, and exits with code 1.">
 
+## Before you upgrade
+
+**Run `kzkt check` once on your designs before you change the version that your CI uses.** A build can go red with no change to a design.
+
+These now fail a build, with the default settings:
+
+- A node that refuses requests, or that has traffic and no copies running.
+- A full service with no autoscaling, an autoscaler at its maximum, a full thread pool, and a store that one hot shard slows. These were warnings.
+- A consumer slower than its queue, in more cases.
+- A retry storm, also one with two attempts.
+- A store that cannot take its writes at any size, a node with 1% or more errors of its own, many calls whose rare failures add up, and a timeout shorter than the response time.
+- An issue that a list in `kzkt.config.yaml` hid with another one: a rule that you switch off now hides only its own place.
+- A design file that starts with a byte-order mark, which was skipped before.
+- A timeout of 0, which now means no timeout.
+
+With `--fail-on warn`, "Retries into a rate limit" also fails now, and the breaker warning follows the threshold of your breaker.
+
+Some builds turn green: a retry with no timeout is a warning now, and five issues are notes. A few builds can change either way, where only some requests make a call into a thread pool, or where the figures never settle.
+
+**New:** a design can switch a rule off, for the whole design or for one node or call. Older versions cannot read such a file, so upgrade your CI first.
+Reports group each issue, pull requests get a comparison table, and nodes and calls can hold notes.
+Errors go to stderr now, and some rules have new titles. Rule ids and exit codes are the same.
+
 ## Run it
 
 ```sh
@@ -44,9 +67,9 @@ The package has one entry point. It exports `solve`, the rule pipeline, the desi
 - **A closed-form queueing model** (Kingman on Erlang-C, with a fixed point for retries). Its error is measured against an event simulation, and the table is in [MODEL.md §9](https://github.com/{{REPOSITORY}}/blob/{{TAG}}/docs/reference/MODEL.md#9-what-the-event-simulation-measures). What it still gets wrong is listed in [§8](https://github.com/{{REPOSITORY}}/blob/{{TAG}}/docs/reference/MODEL.md#8-known-defects-and-open-decisions).
 - **SARIF output**, so GitHub code scanning shows each issue in the design file, on its line where it has one.
 - **`kzkt diff`** says what a pull request does to a design's figures: p99, errors, throughput, and each node that moved.
-- **The design format `kzkt/design@1`**, specified in [FORMAT.md](https://github.com/{{REPOSITORY}}/blob/{{TAG}}/docs/reference/FORMAT.md). Each figure can say what it rests on (`measured`, `derived` or `assumed`), and `observed` keeps what production shows beside it.
+- **The design format**, `kzkt/design@1`, and `kzkt/design@2` for a file that switches rules off, specified in [FORMAT.md](https://github.com/{{REPOSITORY}}/blob/{{TAG}}/docs/reference/FORMAT.md). Each figure can say what it rests on (`measured`, `derived` or `assumed`), and `observed` keeps what production shows beside it.
 
-Tested on Node 24. What changed in this version is in [CHANGELOG.md](https://github.com/{{REPOSITORY}}/blob/{{TAG}}/packages/kzkt/CHANGELOG.md).
+Tested on Node 22 and Node 24. What changed in this version is in [CHANGELOG.md](https://github.com/{{REPOSITORY}}/blob/{{TAG}}/packages/kzkt/CHANGELOG.md).
 
 ## Check the download
 

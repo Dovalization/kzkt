@@ -8,13 +8,19 @@ const FOUND = 1;
 const OK = 0;
 
 const TEMPLATE = readFileSync("designs-template/shop.design.yaml", "utf8");
-/** Each call of the template with no timeout: one issue on four calls, a warning. */
-const NO_TIMEOUTS = TEMPLATE.replaceAll(/^ {4}timeoutMs: \d+\n/gm, "");
+/**
+ * Each call between services with no timeout and two attempts: one issue on four calls, a warning.
+ * Its rule is not a new one, so that it blocks in this version as in the next.
+ */
+const NO_TIMEOUTS = TEMPLATE.replaceAll(
+  /^ {4}timeoutMs: \d+\n/gm,
+  "    retry:\n      attempts: 2\n",
+);
 
 const ignoring = (text: string, entries: string) =>
   text.replace("title: A small shop\n", `title: A small shop\nignore:\n${entries}`);
-const WHOLE = "  - call.without-timeout\n";
-const ONE_CALL = "  - rule: call.without-timeout\n    at: api-catalogue\n";
+const WHOLE = "  - retry.without-timeout\n";
+const ONE_CALL = "  - rule: retry.without-timeout\n    at: api-catalogue\n";
 
 const sandbox = { root: "", cwd: "" };
 const output: string[] = [];
@@ -53,7 +59,7 @@ describe("kzkt check with a list in the design", () => {
 
     plant("head", ignoring(NO_TIMEOUTS, WHOLE));
     expect(kzkt(...failOnWarn)).toBe(OK);
-    expect(written()).toContain("(call.without-timeout) (ignored in the design)");
+    expect(written()).toContain("(retry.without-timeout) (ignored in the design)");
     expect(written()).toContain("Nothing to report.");
     expect(written()).toContain("4 places ignored in the designs.");
   });
@@ -95,26 +101,26 @@ describe("kzkt diff with a list in the design", () => {
     plant("head", ignoring(NO_TIMEOUTS, ONE_CALL));
 
     expect(kzkt("diff", join("..", "base"), "--format=human")).toBe(OK);
-    expect(written()).toContain("Ignored: Call with no timeout, at Shop API → Catalogue cache");
+    expect(written()).toContain("Ignored: Retries with no timeout, at Shop API → Catalogue cache");
     kzkt("diff", join("..", "base"), "--format=markdown");
-    expect(written()).toContain("Ignored: Call with no timeout");
+    expect(written()).toContain("Ignored: Retries with no timeout");
     expect(written()).not.toContain("Nothing in this pull request");
 
     plant("base", ignoring(NO_TIMEOUTS, WHOLE));
     plant("head", NO_TIMEOUTS);
     kzkt("diff", join("..", "base"), "--format=human");
-    expect(written()).toContain("No longer ignored: Call with no timeout");
+    expect(written()).toContain("No longer ignored: Retries with no timeout");
   });
 });
 
-const FLOW_EDGES = `edges: {api-catalogue: {from: {nodeId: api}, to: {nodeId: catalogue}, mode: sync, fanout: 1}, api-orders: {from: {nodeId: api}, to: {nodeId: orders}, mode: sync, fanout: 1}, catalogue-orders: {from: {nodeId: catalogue}, to: {nodeId: orders}, mode: sync, fanout: 1}, client-edge: {from: {nodeId: client}, to: {nodeId: edge}, mode: sync, fanout: 1}, edge-api: {from: {nodeId: edge}, to: {nodeId: api}, mode: sync, fanout: 1}}
+const FLOW_EDGES = `edges: {api-catalogue: {from: {nodeId: api}, to: {nodeId: catalogue}, mode: sync, fanout: 1, retry: {attempts: 2}}, api-orders: {from: {nodeId: api}, to: {nodeId: orders}, mode: sync, fanout: 1, retry: {attempts: 2}}, catalogue-orders: {from: {nodeId: catalogue}, to: {nodeId: orders}, mode: sync, fanout: 1, retry: {attempts: 2}}, client-edge: {from: {nodeId: client}, to: {nodeId: edge}, mode: sync, fanout: 1}, edge-api: {from: {nodeId: edge}, to: {nodeId: api}, mode: sync, fanout: 1, retry: {attempts: 2}}}
 `;
 
 describe("kzkt with a list that a person wrote by hand", () => {
   it("switches nothing off for an entry with a misspelled key, and names its line", () => {
     plant(
       "head",
-      ignoring(NO_TIMEOUTS, "  - rule: call.without-timeout\n    att: api-catalogue\n"),
+      ignoring(NO_TIMEOUTS, "  - rule: retry.without-timeout\n    att: api-catalogue\n"),
     );
 
     expect(kzkt("check", "--fail-on=warn", "--format=github")).toBe(FOUND);
@@ -163,14 +169,14 @@ describe("kzkt with a list that a person wrote by hand", () => {
     plant("head", ignoring(NO_TIMEOUTS, ONE_CALL));
 
     kzkt("diff", join("..", "base"), "--format=human");
-    expect(written()).toContain("Ignored: Call with no timeout, at Shop API → Catalogue cache");
+    expect(written()).toContain("Ignored: Retries with no timeout, at Shop API → Catalogue cache");
   });
 });
 
 describe("kzkt fmt with an entry that switches nothing off", () => {
   const misspelled = ignoring(
     NO_TIMEOUTS,
-    "  - cache.is-the-store\n  - rule: call.without-timeout\n    att: api-catalogue\n",
+    "  - cache.is-the-store\n  - rule: retry.without-timeout\n    att: api-catalogue\n",
   );
   const named = /line 5: an entry of `ignore` with `att`/;
 
