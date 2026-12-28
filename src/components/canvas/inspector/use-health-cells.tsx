@@ -26,7 +26,7 @@ import {
 } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
-import { useFindings } from "../findings-provider";
+import { useIssues } from "../findings-provider";
 import { useHeadroom } from "../headroom-provider";
 import {
   BASE_FACTOR,
@@ -685,7 +685,7 @@ function useCellWaits(work: BlastRadiusWork): { headroomWait: CellWait; diesWait
 /** The cell of the status, for the card of a node link, which has no headroom to work out. */
 export function useNowCell(input: NowCellInput): HealthCellWords {
   const { design } = useSolveInput();
-  const findings = useFindings();
+  const findings = useIssues();
   const explanation = findStatusExplanation(findings, input.nodeId, input.status)?.message;
 
   return withCause(buildNowCell(input), input, design, explanation);

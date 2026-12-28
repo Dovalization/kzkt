@@ -4,7 +4,7 @@ import { toRequestClassKinds } from "kzkt/simulation/workload";
 
 import { LoadBar } from "@/components/ui/load-bar";
 
-import { useFindings, useFindingsWithheld } from "../findings-provider";
+import { useIssues, useIssuesWithheld } from "../findings-provider";
 import { useSolveInput } from "../solution-provider";
 import { SilentCallers } from "./cause-line";
 import { CellIcon } from "./health-card";
@@ -72,8 +72,8 @@ export function EdgeStatusSection({
   nameAs,
 }: EdgeStatusSectionProps) {
   const { workload } = useSolveInput();
-  const findings = useFindings().filter(isOnThisEdge(edge.id));
-  const isWithheld = useFindingsWithheld();
+  const findings = useIssues().filter(isOnThisEdge(edge.id));
+  const isWithheld = useIssuesWithheld();
 
   const now = readings.statusCell;
   const kinds = toRequestClassKinds(workload);

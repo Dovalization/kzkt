@@ -3,7 +3,7 @@ import type { Design } from "kzkt/design/design";
 /**
  * Whether this design's findings are withheld from every surface that shows them.
  */
-export function shouldWithholdFindings(
+export function shouldWithholdIssues(
   design: Pick<Design, "scenarioId">,
   isRevealed: boolean,
 ): boolean {

@@ -872,7 +872,7 @@ const resolveSizesTogether = (
  *
  * A fix that sets a count is proved on that solve: `findRemainingFailure`.
  */
-export const resolveFixForFinding = (
+export const resolveFixForIssue = (
   rule: ChangeRule,
   finding: Pick<Issue, "subjects">,
   design: Design,
@@ -902,7 +902,7 @@ export const resolveFixForFinding = (
     budgets ?? (isCapacityFix ? resolveSizesTogether(design, resolveOn) : resolveOn(design));
 
   const [only, ...rest] = commands;
-  if (!only) throw new Error(`resolveFixForFinding: "${rule.id}"'s issue named no subjects`);
+  if (!only) throw new Error(`resolveFixForIssue: "${rule.id}"'s issue named no subjects`);
   const command: Command =
     rest.length === 0 ? only : { op: "batch", label: rule.title, commands: [...commands] };
   const { design: candidate } = applyCommands(design, commands);

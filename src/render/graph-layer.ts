@@ -153,7 +153,7 @@ export const renderNodes = (
   hoveredNodeId: string | undefined,
   /** The node whose name in the frame has the pointer or the focus. */
   linkedNodeId: string | undefined,
-  nodeFindings: ReadonlyMap<string, Issue>,
+  nodeIssues: ReadonlyMap<string, Issue>,
   /** How much a card says at this zoom. `shape` keeps only what survives being small. */
   tier: DetailTier,
   footer: Pick<FooterFrame, "getDrop" | "getOpening">,
@@ -196,7 +196,7 @@ export const renderNodes = (
       isStepperShown:
         (selected || hoveredNodeId === renderable.id) &&
         offersReplicaStepper(renderable.component, renderable.autoscales),
-      finding: nodeFindings.get(renderable.id),
+      finding: nodeIssues.get(renderable.id),
       tier,
       footerDrop: footer.getDrop(renderable.id),
       footerOpening: footer.getOpening(renderable.id),

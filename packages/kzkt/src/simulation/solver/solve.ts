@@ -216,7 +216,7 @@ export function solve(
     ]),
   );
 
-  const findings = solveFindings({
+  const findings = solveIssues({
     flow: {
       ...flow,
       unsettledCycleNodeIds: toFileOrder(flow.unsettledCycleNodeIds, nodePositions),
@@ -599,7 +599,7 @@ const isStalled = ({ flow }: SolveFacts): boolean =>
   (flow.status === "oscillating" || flow.status === "unfinished") &&
   flow.unsettledCycleNodeIds.length === 0;
 
-const SOLVE_FINDINGS: readonly SolveIssue[] = [
+const SOLVE_ISSUES: readonly SolveIssue[] = [
   {
     ruleId: "solve.did-not-converge",
     isSwitchable: false,
@@ -743,7 +743,7 @@ const listUniqueSubjects = (boundedValues: readonly BoundedValue[]): IssueSubjec
 ];
 
 /** What each of the solver's own findings is, with no solve: `kzkt explain` reads it. */
-export const SOLVE_FINDING_CATALOGUE = SOLVE_FINDINGS.map(
+export const SOLVE_ISSUE_CATALOGUE = SOLVE_ISSUES.map(
   ({ ruleId, isSwitchable, severity, title, meaning, howToFix }) => ({
     ruleId,
     isSwitchable,
@@ -754,8 +754,8 @@ export const SOLVE_FINDING_CATALOGUE = SOLVE_FINDINGS.map(
   }),
 );
 
-const solveFindings = (facts: SolveFacts): Issue[] =>
-  SOLVE_FINDINGS.filter((spec) => spec.when(facts)).map(
+const solveIssues = (facts: SolveFacts): Issue[] =>
+  SOLVE_ISSUES.filter((spec) => spec.when(facts)).map(
     ({ ruleId, severity, title, message, meaning, howToFix, describeFixInDesign, subjects }) => ({
       ruleId,
       severity,

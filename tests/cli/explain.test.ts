@@ -2,7 +2,7 @@ import { FILE_ISSUES } from "kzkt/cli/file-issues";
 import { run } from "kzkt/cli/main";
 import { SEVERITY_WORD } from "kzkt/cli/terminal";
 import { RULES } from "kzkt/registry/loader";
-import { SOLVE_FINDING_CATALOGUE } from "kzkt/simulation/solver";
+import { SOLVE_ISSUE_CATALOGUE } from "kzkt/simulation/solver";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
  * has to explain, or the command fails the one person it exists for.
  */
 
-const ISSUES = [...SOLVE_FINDING_CATALOGUE, ...FILE_ISSUES];
+const ISSUES = [...SOLVE_ISSUE_CATALOGUE, ...FILE_ISSUES];
 const ALL_IDS = [...RULES.map((rule) => rule.id), ...ISSUES.map((each) => each.ruleId)];
 
 const OK = 0;

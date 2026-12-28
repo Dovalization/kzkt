@@ -2,9 +2,9 @@
 
 import { createContext, useContext, useMemo } from "react";
 
-import { shouldWithholdFindings } from "kzkt/scenario/findings-gate";
+import { shouldWithholdIssues } from "kzkt/scenario/findings-gate";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
-import { collectSplitFindings } from "kzkt/simulation/rules/findings-pipeline";
+import { collectSplitIssues } from "kzkt/simulation/rules/findings-pipeline";
 
 import { useAttempts } from "./attempt-provider";
 import { useRepositoryBinding } from "./design-provider";
@@ -37,7 +37,7 @@ const IssuesContext = createContext<Issue[] | null>(null);
  * evidence the ruleset is weak. Exactly backwards, in the one place the
  * exercise is trying to teach the opposite.
  *
- * A second context rather than a richer `useFindings`, because six callers want
+ * A second context rather than a richer `useIssues`, because six callers want
  * the list and one wants this.
  */
 const WithheldContext = createContext(false);
@@ -68,12 +68,12 @@ export function IssuesProvider({ children }: IssuesProviderProps) {
    * The gate, and it is here so that it is only here: the board's marks, the bar's badge and both
    * tooltips read this one context, so withholding at the source makes them go quiet together.
    *
-   * Not inside `collectFindings`, which answers what a ruleset says about a design and has other callers
+   * Not inside `collectIssues`, which answers what a ruleset says about a design and has other callers
    * (`tests/simulation/rule-corpus.test.ts` and the checks of the scenario starters) that need the rules to speak.
    */
   const { isRevealed } = useAttempts();
 
-  const isWithheld = shouldWithholdFindings(design, isRevealed);
+  const isWithheld = shouldWithholdIssues(design, isRevealed);
 
   // Asked for the solved input, so the figures are on screen before this second question goes out.
   const refusingWithoutCaches = useRefusingWithoutCaches(input, !isWithheld);
@@ -85,7 +85,7 @@ export function IssuesProvider({ children }: IssuesProviderProps) {
   const { findings, ignored } = useMemo(() => {
     if (isWithheld) return { findings: [], ignored: { ...ignoreList, findings: [] } };
 
-    const split = collectSplitFindings(
+    const split = collectSplitIssues(
       rules,
       buildRuleContext(
         design,
@@ -117,13 +117,13 @@ export function IssuesProvider({ children }: IssuesProviderProps) {
   );
 }
 
-export function useFindings(): Issue[] {
+export function useIssues(): Issue[] {
   const findings = useContext(IssuesContext);
-  if (!findings) throw new Error("useFindings must be called inside <IssuesProvider>");
+  if (!findings) throw new Error("useIssues must be called inside <IssuesProvider>");
   return findings;
 }
 
 export const useIgnoredIssues = (): IgnoredIssues => useContext(IgnoredContext);
 
 /** Whether an empty findings list means "withheld" rather than "nothing fired". */
-export const useFindingsWithheld = (): boolean => useContext(WithheldContext);
+export const useIssuesWithheld = (): boolean => useContext(WithheldContext);

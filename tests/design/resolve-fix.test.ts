@@ -1,5 +1,5 @@
 import { applyCommand } from "kzkt/design/commands";
-import { resolveFix, resolveFixForFinding } from "kzkt/design/fix";
+import { resolveFix, resolveFixForIssue } from "kzkt/design/fix";
 import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader";
 import { hasChangeFix } from "kzkt/registry/rule";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
@@ -140,7 +140,7 @@ const resolveHotShard = (
   design: Design,
   rps: number,
   writeShare: number,
-): { commands: readonly Command[]; repairedFindings: Issue[] } => {
+): { commands: readonly Command[]; repairedIssues: Issue[] } => {
   const rule = ruleFor("datastore.hot-shard");
   const { input, solution } = solveStore(design, rps, writeShare);
   const [finding] = evaluateRules(
@@ -154,7 +154,7 @@ const resolveHotShard = (
   const repaired = solveStore(applyFix(design, commands), rps, writeShare);
   return {
     commands,
-    repairedFindings: evaluateRules(
+    repairedIssues: evaluateRules(
       [rule],
       buildRuleContext(
         repaired.input.design,
@@ -167,7 +167,7 @@ const resolveHotShard = (
 };
 
 /** Issues for one rule against one design, at one traffic factor. */
-const findingsAt = (rule: Rule, design: Design, trafficFactor = 0): Issue[] => {
+const issuesAt = (rule: Rule, design: Design, trafficFactor = 0): Issue[] => {
   const { input, solution } = solveDesign(design, trafficFactor);
   return evaluateRules(
     [rule],
@@ -195,7 +195,7 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design);
 
-    const [finding] = findingsAt(rule, design);
+    const [finding] = issuesAt(rule, design);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
@@ -212,7 +212,7 @@ describe("resolveFix", () => {
       design,
       resolveFix(rule, subject, design, COMPONENTS, solution, input),
     );
-    expect(findingsAt(rule, repaired)).toEqual([]);
+    expect(issuesAt(rule, repaired)).toEqual([]);
   });
 
   it("bumps the replicas of the node that a call starts from, via from.replicas", () => {
@@ -228,7 +228,7 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design);
 
-    const [finding] = findingsAt(rule, design);
+    const [finding] = issuesAt(rule, design);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
@@ -246,7 +246,7 @@ describe("resolveFix", () => {
       design,
       resolveFix(rule, subject, design, COMPONENTS, solution, input),
     );
-    expect(findingsAt(rule, repaired)).toEqual([]);
+    expect(issuesAt(rule, repaired)).toEqual([]);
   });
 
   it("fan-out.into-loaded-dependency: sets fanout to 1, the boundary past gt:1", () => {
@@ -262,7 +262,7 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design, 8);
 
-    const [finding] = findingsAt(rule, design, 8);
+    const [finding] = issuesAt(rule, design, 8);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
@@ -279,7 +279,7 @@ describe("resolveFix", () => {
       design,
       resolveFix(rule, subject, design, COMPONENTS, solution, input),
     );
-    expect(findingsAt(rule, repaired, 8)).toEqual([]);
+    expect(issuesAt(rule, repaired, 8)).toEqual([]);
   });
 
   it("realtime.held-connection-sync: clears the awaited spelling, not just the sync one", () => {
@@ -304,7 +304,7 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design);
 
-    const [finding] = findingsAt(rule, design);
+    const [finding] = issuesAt(rule, design);
     if (!finding) throw new Error("fixture: an awaited held connection should fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
@@ -314,7 +314,7 @@ describe("resolveFix", () => {
       resolveFix(rule, subject, design, COMPONENTS, solution, input),
     );
 
-    expect(findingsAt(rule, repaired)).toEqual([]);
+    expect(issuesAt(rule, repaired)).toEqual([]);
     // Flipping the mode alone would leave this standing at `true`.
     expect(repaired.edges[0]?.awaited).toBeUndefined();
   });
@@ -331,7 +331,7 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design);
 
-    const [finding] = findingsAt(rule, design);
+    const [finding] = issuesAt(rule, design);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
@@ -354,7 +354,7 @@ describe("resolveFix", () => {
       design,
       resolveFix(rule, subject, design, COMPONENTS, solution, input),
     );
-    expect(findingsAt(rule, repaired)).toEqual([]);
+    expect(issuesAt(rule, repaired)).toEqual([]);
     expect(solveDesign(repaired).solution.system.p99).toBeLessThan(1_000);
   });
 
@@ -371,7 +371,7 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design);
 
-    const [finding] = findingsAt(rule, design);
+    const [finding] = issuesAt(rule, design);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
@@ -388,7 +388,7 @@ describe("resolveFix", () => {
       design,
       resolveFix(rule, subject, design, COMPONENTS, solution, input),
     );
-    expect(findingsAt(rule, repaired)).toEqual([]);
+    expect(issuesAt(rule, repaired)).toEqual([]);
   });
 
   it("retry.without-timeout: counts the edge's network time once, inside the caller wait", () => {
@@ -403,7 +403,7 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design);
 
-    const [finding] = findingsAt(rule, design);
+    const [finding] = issuesAt(rule, design);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
@@ -438,7 +438,7 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design);
 
-    const [finding] = findingsAt(rule, design);
+    const [finding] = issuesAt(rule, design);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
@@ -468,7 +468,7 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design, 8);
 
-    const [finding] = findingsAt(rule, design, 8);
+    const [finding] = issuesAt(rule, design, 8);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
@@ -504,7 +504,7 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design, 8);
 
-    const [finding] = findingsAt(rule, design, 8);
+    const [finding] = issuesAt(rule, design, 8);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
@@ -519,7 +519,7 @@ describe("resolveFix", () => {
     ]);
 
     const repaired = applyFix(design, commands);
-    expect(findingsAt(rule, repaired, 8)).toEqual([]);
+    expect(issuesAt(rule, repaired, 8)).toEqual([]);
     const atEight = solveDesign(repaired, 8).solution;
     expect(atEight.edges["api-db"]?.timeoutRate).toBeLessThan(0.01);
     expect(atEight.system.errorRate).toBeCloseTo(solution.system.errorRate, 4);
@@ -558,14 +558,14 @@ describe("resolveFix", () => {
     // nosql-store declares four partitions, so two and four machines are one
     // copy apiece and read the same.
     [2, 4].forEach((replicas) => {
-      expect(findingsAt(rule, withReplicas(replicas), 8).map((each) => each.ruleId)).toEqual([
+      expect(issuesAt(rule, withReplicas(replicas), 8).map((each) => each.ruleId)).toEqual([
         "datastore.hot-shard",
       ]);
     });
 
     // Eight machines give the hot partition two copies.
     [8, 16].forEach((replicas) => {
-      expect(findingsAt(rule, withReplicas(replicas), 8)).toEqual([]);
+      expect(issuesAt(rule, withReplicas(replicas), 8)).toEqual([]);
     });
   });
 
@@ -582,7 +582,7 @@ describe("resolveFix", () => {
       edges: [edge("client-db", "client", "db")],
     };
     const { input, solution } = solveDesign(design, 15);
-    const [subject] = findingsAt(rule, design, 15)[0]?.subjects ?? [];
+    const [subject] = issuesAt(rule, design, 15)[0]?.subjects ?? [];
     if (!subject) throw new Error("fixture: expected the full store to fire");
 
     const repaired = applyFix(
@@ -592,7 +592,7 @@ describe("resolveFix", () => {
 
     const replicas = repaired.nodes.find((node) => node.id === "db")?.replicas ?? 0;
     expect(shards % replicas).toBe(0);
-    expect(findingsAt(rule, repaired, 15)).toEqual([]);
+    expect(issuesAt(rule, repaired, 15)).toEqual([]);
   });
 
   it("datastore.hot-shard: adds a whole copy of every shard, because a machine past one holds a single shard", () => {
@@ -607,7 +607,7 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design, 15);
 
-    const [finding] = findingsAt(rule, design, 15);
+    const [finding] = issuesAt(rule, design, 15);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
@@ -620,7 +620,7 @@ describe("resolveFix", () => {
       design,
       resolveFix(rule, subject, design, COMPONENTS, solution, input),
     );
-    expect(findingsAt(rule, repaired, 15)).toEqual([]);
+    expect(issuesAt(rule, repaired, 15)).toEqual([]);
   });
 
   it("datastore.hot-shard: does not raise shards where replicas alone clear", () => {
@@ -628,14 +628,14 @@ describe("resolveFix", () => {
     // of each shard clears 20,000 with the shards as they are.
     expect(resolveHotShard(hotStore(0.5), 20_000, 0)).toEqual({
       commands: [{ op: "setReplicas", nodeId: "db", replicas: 8 }],
-      repairedFindings: [],
+      repairedIssues: [],
     });
   });
 
   it("datastore.hot-shard: finds a fix past the ceiling of shards and replicas raised together", () => {
     expect(resolveHotShard(hotStore(0.5), 30_000, 0)).toEqual({
       commands: [{ op: "setReplicas", nodeId: "db", replicas: 8 }],
-      repairedFindings: [],
+      repairedIssues: [],
     });
   });
 
@@ -648,7 +648,7 @@ describe("resolveFix", () => {
     };
     expect(resolveHotShard(fiveMachines, 30_000, 0)).toEqual({
       commands: [{ op: "setReplicas", nodeId: "db", replicas: 8 }],
-      repairedFindings: [],
+      repairedIssues: [],
     });
   });
 
@@ -684,7 +684,7 @@ describe("resolveFix", () => {
         { op: "setReplicas", nodeId: "db", replicas: 8 },
         { op: "setParam", nodeId: "db", key: "shards", value: 8 },
       ],
-      repairedFindings: [],
+      repairedIssues: [],
     });
   });
 
@@ -702,7 +702,7 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design, 4);
 
-    const [finding] = findingsAt(rule, design, 4);
+    const [finding] = issuesAt(rule, design, 4);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
@@ -716,13 +716,13 @@ describe("resolveFix", () => {
       design,
       resolveFix(rule, subject, design, COMPONENTS, solution, input),
     );
-    expect(findingsAt(rule, repaired, 4)).toEqual([]);
+    expect(issuesAt(rule, repaired, 4)).toEqual([]);
 
     // Three and not six, because congestion stopped assuming one server — and
     // SMALLEST is the resolver's contract, so two has to still fire. Without
     // this the assertion above would pass for any number that happens to work.
     const twoReplicas = applyFix(design, [{ op: "setReplicas", nodeId: "api", replicas: 2 }]);
-    expect(findingsAt(rule, twoReplicas, 4)).not.toEqual([]);
+    expect(issuesAt(rule, twoReplicas, 4)).not.toEqual([]);
   });
 
   it("circuit-breaker.would-be-tripping: adds a whole copy of every shard", () => {
@@ -741,7 +741,7 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design, 8);
 
-    const [finding] = findingsAt(rule, design, 8);
+    const [finding] = issuesAt(rule, design, 8);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
@@ -755,7 +755,7 @@ describe("resolveFix", () => {
       design,
       resolveFix(rule, subject, design, COMPONENTS, solution, input),
     );
-    expect(findingsAt(rule, repaired, 8)).toEqual([]);
+    expect(issuesAt(rule, repaired, 8)).toEqual([]);
   });
 
   it("circuit-breaker.would-be-tripping: throws rather than returning a fix that would not clear it", () => {
@@ -772,7 +772,7 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design, 4);
 
-    const [finding] = findingsAt(rule, design, 4);
+    const [finding] = issuesAt(rule, design, 4);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
@@ -808,7 +808,7 @@ describe("resolveFix", () => {
       ],
     };
     const { input, solution } = solveDesign(design);
-    const [finding] = findingsAt(rule, design, 1);
+    const [finding] = issuesAt(rule, design, 1);
     const [subject] = finding?.subjects ?? [];
     if (!subject) throw new Error("fixture: expected the retried call to fire");
 
@@ -816,7 +816,7 @@ describe("resolveFix", () => {
     expect(commands).toEqual([
       { op: "patchEdge", edgeId: "api-sessions", patch: { timeoutMs: 1 } },
     ]);
-    expect(findingsAt(rule, applyFix(design, commands), 1)).toEqual([]);
+    expect(issuesAt(rule, applyFix(design, commands), 1)).toEqual([]);
   });
 
   it("throws rather than guessing when a value source doesn't match the field it names", () => {
@@ -910,7 +910,7 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design, 4);
 
-    const [finding] = findingsAt(rule, design, 4);
+    const [finding] = issuesAt(rule, design, 4);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
@@ -924,7 +924,7 @@ describe("resolveFix", () => {
       design,
       resolveFix(rule, subject, design, COMPONENTS, solution, input),
     );
-    expect(findingsAt(rule, repaired, 4)).toEqual([]);
+    expect(issuesAt(rule, repaired, 4)).toEqual([]);
   });
 
   it("retry.storm: adds a whole copy of every shard", () => {
@@ -945,7 +945,7 @@ describe("resolveFix", () => {
     };
     const { input, solution } = solveDesign(design, 8);
 
-    const [finding] = findingsAt(rule, design, 8);
+    const [finding] = issuesAt(rule, design, 8);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     const [subject] = finding.subjects;
     if (!subject) throw new Error("fixture: expected a subject on the finding");
@@ -959,7 +959,7 @@ describe("resolveFix", () => {
       design,
       resolveFix(rule, subject, design, COMPONENTS, solution, input),
     );
-    expect(findingsAt(rule, repaired, 8)).toEqual([]);
+    expect(issuesAt(rule, repaired, 8)).toEqual([]);
   });
 
   it("retry.storm: amplification decreases monotonically as capacity rises", () => {
@@ -1016,7 +1016,7 @@ describe("a fix for a retry storm", () => {
     return { design, input, solution: solveWithRetryStorm(input, { components: COMPONENTS }) };
   };
 
-  const findingsOn = (rule: Rule, { design, input, solution }: ReturnType<typeof retriedStore>) =>
+  const issuesOn = (rule: Rule, { design, input, solution }: ReturnType<typeof retriedStore>) =>
     evaluateRules([rule], buildRuleContext(design, solution, COMPONENTS, input.workload));
 
   const resolveAndApply = (rule: ChangeRule, solved: ReturnType<typeof retriedStore>) => {
@@ -1068,13 +1068,13 @@ describe("a fix for a retry storm", () => {
     const rule = ruleFor("retry.storm-can-start");
     const solved = retriedStore(2000, 40);
     expect(solved.solution.retryStorm?.state).toBe("fails-in-a-burst");
-    expect(findingsOn(rule, solved)).toHaveLength(1);
+    expect(issuesOn(rule, solved)).toHaveLength(1);
 
     const { commands, repaired } = resolveAndApply(rule, solved);
 
     expect(commands).toEqual([budgetOn("api-db")]);
     expect(repaired.solution.retryStorm?.state).toBe("calm");
-    expect(findingsOn(rule, repaired)).toEqual([]);
+    expect(issuesOn(rule, repaired)).toEqual([]);
   });
 
   /**
@@ -1092,13 +1092,13 @@ describe("a fix for a retry storm", () => {
     const input = { ...base.input, trafficFactor: row.trafficFactor };
     const solved = solveShown(base.design, { ...base, input });
     expect(solved.solution.retryStorm?.state).toBe(row.state);
-    expect(findingsOn(rule, solved)).toHaveLength(1);
+    expect(issuesOn(rule, solved)).toHaveLength(1);
 
     const { commands, repaired } = resolveAndApply(rule, solved);
 
     expect(commands).toEqual([{ op: "setReplicas", nodeId: "db", replicas: 3 }]);
     expect(repaired.solution.retryStorm?.state).toBe("calm");
-    expect(findingsOn(rule, repaired)).toEqual([]);
+    expect(issuesOn(rule, repaired)).toEqual([]);
   });
 
   it("sets 10% where 20% does not hold", () => {
@@ -1175,7 +1175,7 @@ describe("a fix for a retry storm", () => {
   });
 });
 
-describe("resolveFixForFinding", () => {
+describe("resolveFixForIssue", () => {
   it("dedupes to one command when two subjects resolve to the identical fix", () => {
     // Same cache, two miss edges to two different stores — both subjects
     // satisfy the rule's `from.node` clause identically, so
@@ -1197,13 +1197,11 @@ describe("resolveFixForFinding", () => {
     };
     const { input, solution } = solveDesign(design);
 
-    const [finding] = findingsAt(rule, design);
+    const [finding] = issuesAt(rule, design);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     expect(finding.subjects).toHaveLength(2);
 
-    expect(
-      resolveFixForFinding(rule, finding, design, COMPONENTS, solution, input).command,
-    ).toEqual({
+    expect(resolveFixForIssue(rule, finding, design, COMPONENTS, solution, input).command).toEqual({
       op: "setReplicas",
       nodeId: "cache",
       replicas: 2,
@@ -1223,16 +1221,16 @@ describe("resolveFixForFinding", () => {
     };
     const { input, solution } = solveDesign(design, 8);
 
-    const [subject] = findingsAt(rule, design, 8)[0]?.subjects ?? [];
+    const [subject] = issuesAt(rule, design, 8)[0]?.subjects ?? [];
     if (!subject) throw new Error("fixture: expected the trips design to fire");
     const commands = resolveFix(rule, subject, design, COMPONENTS, solution, input);
     const [command] = commands;
     if (command?.op !== "setReplicas") throw new Error("fixture: expected a change of replicas");
 
     expect(command.nodeId).toBe("db");
-    expect(findingsAt(rule, applyFix(design, commands), 8)).toEqual([]);
+    expect(issuesAt(rule, applyFix(design, commands), 8)).toEqual([]);
     const oneLess = { ...command, replicas: command.replicas - 1 };
-    expect(findingsAt(rule, applyFix(design, [oneLess]), 8)).toHaveLength(1);
+    expect(issuesAt(rule, applyFix(design, [oneLess]), 8)).toHaveLength(1);
   });
 
   it("scale.little-capacity-left: adds a replica to a store at 85% of its capacity", () => {
@@ -1247,7 +1245,7 @@ describe("resolveFixForFinding", () => {
     };
     const { input, solution } = solveDesign(design, 1.7);
 
-    const [subject] = findingsAt(rule, design, 1.7)[0]?.subjects ?? [];
+    const [subject] = issuesAt(rule, design, 1.7)[0]?.subjects ?? [];
     if (!subject) throw new Error("fixture: expected the trips design to fire");
 
     expect(resolveFix(rule, subject, design, COMPONENTS, solution, input)).toEqual([
@@ -1268,7 +1266,7 @@ describe("resolveFixForFinding", () => {
     };
     const { input, solution } = solveDesign(design);
 
-    const subjects = findingsAt(rule, design)[0]?.subjects ?? [];
+    const subjects = issuesAt(rule, design)[0]?.subjects ?? [];
     expect(subjects).toEqual([{ kind: "edge", id: "api-db" }]);
 
     const [subject] = subjects;
@@ -1290,12 +1288,12 @@ describe("resolveFixForFinding", () => {
     };
     const { input, solution } = solveDesign(design, 4);
 
-    const [subject] = findingsAt(rule, design, 4)[0]?.subjects ?? [];
+    const [subject] = issuesAt(rule, design, 4)[0]?.subjects ?? [];
     if (!subject) throw new Error("fixture: expected the node to be full");
     const commands = resolveFix(rule, subject, design, COMPONENTS, solution, input);
 
     expect(commands).toMatchObject([{ op: "setReplicas", nodeId: "target" }]);
-    expect(findingsAt(rule, applyFix(design, commands), 4)).toEqual([]);
+    expect(issuesAt(rule, applyFix(design, commands), 4)).toEqual([]);
   });
 
   it("scale.fixed-fleet-saturated: sizes a full app-server until it refuses nothing", () => {
@@ -1310,12 +1308,12 @@ describe("resolveFixForFinding", () => {
     };
     const { input, solution } = solveDesign(design, 8);
 
-    const [subject] = findingsAt(rule, design, 8)[0]?.subjects ?? [];
+    const [subject] = issuesAt(rule, design, 8)[0]?.subjects ?? [];
     if (!subject) throw new Error("fixture: expected the node to be full");
     const commands = resolveFix(rule, subject, design, COMPONENTS, solution, input);
 
     expect(commands).toMatchObject([{ op: "setReplicas", nodeId: "target" }]);
-    expect(findingsAt(rule, applyFix(design, commands), 8)).toEqual([]);
+    expect(issuesAt(rule, applyFix(design, commands), 8)).toEqual([]);
   });
 
   it("batches distinct commands when a rule fires on more than one real subject", () => {
@@ -1331,11 +1329,11 @@ describe("resolveFixForFinding", () => {
     };
     const { input, solution } = solveDesign(design);
 
-    const [finding] = findingsAt(rule, design);
+    const [finding] = issuesAt(rule, design);
     if (!finding) throw new Error("fixture: expected the trips design to fire");
     expect(finding.subjects).toHaveLength(2);
 
-    const { command } = resolveFixForFinding(rule, finding, design, COMPONENTS, solution, input);
+    const { command } = resolveFixForIssue(rule, finding, design, COMPONENTS, solution, input);
     expect(command).toEqual({
       op: "batch",
       label: rule.title,
@@ -1346,12 +1344,12 @@ describe("resolveFixForFinding", () => {
     });
 
     const { design: repaired } = applyCommand(design, command);
-    expect(findingsAt(rule, repaired)).toEqual([]);
+    expect(issuesAt(rule, repaired)).toEqual([]);
   });
 
   it("flattens a subject's own multi-command fix into the same list a batch would produce", () => {
     // Where replicas alone cannot clear the store, its one subject resolves to
-    // two Commands — this proves resolveFixForFinding's flatMap absorbs that
+    // two Commands — this proves resolveFixForIssue's flatMap absorbs that
     // into a real, applicable batch rather than nesting one Command inside
     // another.
     const rule = ruleFor("datastore.hot-shard");
@@ -1365,7 +1363,7 @@ describe("resolveFixForFinding", () => {
     if (!finding) throw new Error("fixture: expected the hot store to fire");
     expect(finding.subjects).toHaveLength(1);
 
-    const { command } = resolveFixForFinding(rule, finding, design, COMPONENTS, solution, input);
+    const { command } = resolveFixForIssue(rule, finding, design, COMPONENTS, solution, input);
     expect(command).toEqual({
       op: "batch",
       label: rule.title,
@@ -1408,7 +1406,7 @@ describe("a fix for a full thread pool", () => {
     const context = buildRuleContext(design, solution, COMPONENTS, workload, trafficFactor);
     const finding = evaluateRules([rule], context).find((each) => each.subjects[0]?.id === nodeId);
     if (!finding) throw new Error(`fixture: expected the pool of "${nodeId}" to be full`);
-    return () => resolveFixForFinding(rule, finding, design, COMPONENTS, solution, input);
+    return () => resolveFixForIssue(rule, finding, design, COMPONENTS, solution, input);
   };
 
   const chain = (nodes: Design["nodes"], edges: Edge[]): Design => ({
@@ -1497,7 +1495,7 @@ describe("a fix for a node with no replicas", () => {
     const [finding] = evaluateRules([rule], context);
     if (!finding) throw new Error("fixture: expected a node with no replicas");
 
-    const { command, after } = resolveFixForFinding(
+    const { command, after } = resolveFixForIssue(
       rule,
       finding,
       design,
@@ -1533,7 +1531,7 @@ describe("a fix for messages that a full target loses", () => {
     if (!finding) throw new Error(`fixture: expected \`${rule.id}\` on "${edgeId}"`);
     return {
       solution,
-      ...resolveFixForFinding(rule, finding, design, COMPONENTS, solution, input),
+      ...resolveFixForIssue(rule, finding, design, COMPONENTS, solution, input),
     };
   };
 
@@ -1612,7 +1610,7 @@ describe("a fix for a store that every write fills", () => {
     const [finding] = evaluateRules([rule], context);
     if (!finding) throw new Error("fixture: expected the writes to fill each copy");
 
-    expect(() => resolveFixForFinding(rule, finding, design, COMPONENTS, solution, input)).toThrow(
+    expect(() => resolveFixForIssue(rule, finding, design, COMPONENTS, solution, input)).toThrow(
       expect.objectContaining({ reason: "beyondCapacity" }) as Error,
     );
   });

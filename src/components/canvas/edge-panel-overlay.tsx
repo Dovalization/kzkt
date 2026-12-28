@@ -4,7 +4,7 @@ import { type ReactNode, type RefObject } from "react";
 
 import { getEdgeDisplayName } from "kzkt/design/display-name";
 import { getEdge } from "kzkt/design/lookup";
-import { buildWorstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
+import { buildWorstIssueBySubject } from "kzkt/simulation/rules/findings-pipeline";
 import { Hourglass, Quote, RotateCwFadingClock } from "lucide-react";
 
 import { buildEdgeAnnotations, type EdgeBadgeKind } from "@/board/edge-badges";
@@ -14,7 +14,7 @@ import { cn } from "@/shared/utils/cn";
 
 import { EdgeCardBody } from "./edge-card";
 import { findFocusForSelection } from "./find-selection-actions";
-import { useFindings } from "./findings-provider";
+import { useIssues } from "./findings-provider";
 import { FixAction } from "./fix-action";
 import { MarkTooltip } from "./hover-panel";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
@@ -123,7 +123,7 @@ const useEdgePanelContent = (
 ): EdgePanelContent | undefined => {
   const design = useSolvedDesign();
   const solution = useSolution();
-  const findings = useFindings();
+  const findings = useIssues();
 
   if (edgeId === undefined) return undefined;
 
@@ -134,7 +134,7 @@ const useEdgePanelContent = (
   if (!hasEdgePanel(state.attemptedRps, badge)) return undefined;
 
   if (badge === "finding") {
-    const finding = buildWorstFindingBySubject(findings, "edge").get(edgeId);
+    const finding = buildWorstIssueBySubject(findings, "edge").get(edgeId);
     return finding && buildIssueContent(finding);
   }
   const isModeMark = badge === "async" || badge === "awaited";

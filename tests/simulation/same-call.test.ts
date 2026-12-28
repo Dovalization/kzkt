@@ -5,7 +5,7 @@ import {
   buildScenarioRegistry,
 } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
-import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
+import { collectIssues } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
 import { describe, expect, it } from "vitest";
 
@@ -33,7 +33,7 @@ const WORKLOAD: WorkloadInput = {
 const evaluate = (design: Design, workload: WorkloadInput = WORKLOAD) => {
   const solution = solve({ design, workload, registryVersion: "test" }, { components: COMPONENTS });
   const context = buildRuleContext(design, solution, COMPONENTS, workload);
-  const finding = collectFindings(RULES, context).find((each) => each.ruleId === RULE_ID);
+  const finding = collectIssues(RULES, context).find((each) => each.ruleId === RULE_ID);
   return { solution, edgeIds: finding?.subjects.map((subject) => subject.id).sort() ?? [] };
 };
 

@@ -154,11 +154,11 @@ export const buildStatusBadgeGroups = (
 /** The nodes that carry at least one badge, which are the ones whose footer opens. */
 export const collectNodesWithBadges = (
   nodeStates: Readonly<Record<string, NodeState>>,
-  nodeFindings: ReadonlyMap<string, Issue>,
+  nodeIssues: ReadonlyMap<string, Issue>,
 ): Set<string> =>
   new Set(
     Object.entries(nodeStates)
-      .filter(([id, state]) => buildStatusBadgeGroups(state, nodeFindings.get(id)).length > 0)
+      .filter(([id, state]) => buildStatusBadgeGroups(state, nodeIssues.get(id)).length > 0)
       .map(([id]) => id),
   );
 

@@ -15,7 +15,7 @@ import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useDesign } from "@/components/canvas/design-provider";
-import { useFindings } from "@/components/canvas/findings-provider";
+import { useIssues } from "@/components/canvas/findings-provider";
 import { listSubjectChanges } from "@/components/canvas/fix-changes";
 import { findFixMessage, type FixEffects, readApplyTone } from "@/components/canvas/fix-message";
 import { FixPreview } from "@/components/canvas/fix-preview";
@@ -45,7 +45,7 @@ function FixOf({ ruleId, trafficFactor }: FixOfProps) {
     interaction.getState().setTrafficFactor(trafficFactor);
   }, [interaction, trafficFactor]);
   const isSolved = useSolveInput().trafficFactor === trafficFactor;
-  const finding = useFindings().find((each) => each.ruleId === ruleId);
+  const finding = useIssues().find((each) => each.ruleId === ruleId);
   const rule = rules.find((each) => each.id === ruleId);
   const design = useDesign((state) => JSON.stringify(state.design));
   const selection = useInteraction((state) => state.selection);

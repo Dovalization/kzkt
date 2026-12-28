@@ -2,7 +2,7 @@ import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
-import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
+import { collectIssues } from "kzkt/simulation/rules/findings-pipeline";
 import { solve, solveWithRetryStorm } from "kzkt/simulation/solver";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { readdirSync, readFileSync } from "node:fs";
@@ -23,7 +23,7 @@ const solveAndRead = (
     { components },
   );
   const context = buildRuleContext(design, solution, components, workload);
-  return { solution, findings: collectFindings(rules, context) };
+  return { solution, findings: collectIssues(rules, context) };
 };
 
 const EXAMPLES = [
@@ -142,10 +142,7 @@ describe("a store that a retry storm holds full", () => {
       { design, workload, registryVersion: "test", trafficFactor: 1 },
       { components },
     );
-    const findings = collectFindings(
-      rules,
-      buildRuleContext(design, solution, components, workload),
-    );
+    const findings = collectIssues(rules, buildRuleContext(design, solution, components, workload));
     return { solution, findings };
   };
   const listRuleIdsOn = (findings: readonly { ruleId: string; subjects: { id: string }[] }[]) =>

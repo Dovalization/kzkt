@@ -27,5 +27,5 @@ export {
   type ShownSolveResult,
   solveWithRetryStorm,
 } from "./retry-storm";
-export { solve, SOLVE_FINDING_CATALOGUE, type SolveOptions } from "./solve";
+export { solve, SOLVE_ISSUE_CATALOGUE, type SolveOptions } from "./solve";
 export { buildLadderInputKey, solveKey } from "./solve-key";

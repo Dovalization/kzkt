@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
 import { useDesign, useDesignStore } from "@/components/canvas/design-provider";
-import { useFindings } from "@/components/canvas/findings-provider";
+import { useIssues } from "@/components/canvas/findings-provider";
 import { ScenarioPanel } from "@/components/canvas/scenario-panel";
 
 import { FIXTURE_SCENARIO } from "./scenario-fixture";
@@ -23,7 +23,7 @@ import { FIXTURE_SCENARIO } from "./scenario-fixture";
 
 /** The findings that reached a consumer, so the gate is observed and not inferred. */
 function IssuesProbe() {
-  return <output data-testid="findings">{useFindings().length}</output>;
+  return <output data-testid="findings">{useIssues().length}</output>;
 }
 
 /**
@@ -44,7 +44,7 @@ const mount = () =>
     </CanvasProviders>,
   );
 
-const findingCount = () => screen.getByTestId("findings").textContent;
+const issueCount = () => screen.getByTestId("findings").textContent;
 const open = () => userEvent.click(screen.getByRole("button", { name: /the checkout that/i }));
 
 describe("submitting a scenario", () => {
@@ -52,13 +52,13 @@ describe("submitting a scenario", () => {
     mount();
     await open();
 
-    expect(findingCount()).toBe("0");
+    expect(issueCount()).toBe("0");
 
     await userEvent.click(screen.getByRole("button", { name: "Submit" }));
 
     // `checkout.fan-out` ships its two timeout findings in the starter, so this is the
     // concrete thing being handed over rather than an abstract count.
-    expect(findingCount()).toBe("2");
+    expect(issueCount()).toBe("2");
   });
 
   it("scores the attempt against the scenario's own objectives", async () => {
@@ -75,13 +75,13 @@ describe("submitting a scenario", () => {
     mount();
     await open();
     await userEvent.click(screen.getByRole("button", { name: "Submit" }));
-    expect(findingCount()).toBe("2");
+    expect(issueCount()).toBe("2");
 
     await userEvent.click(screen.getByRole("button", { name: "Hide the findings" }));
 
     // The verdict survives — it is the record of what you scored — while the
     // findings go back behind the gate, so the next answer is yours.
-    expect(findingCount()).toBe("0");
+    expect(issueCount()).toBe("0");
     expect(screen.getByText("Attempt 1")).toBeInTheDocument();
   });
 
@@ -112,7 +112,7 @@ describe("submitting a scenario", () => {
 /**
  * Starting over, which is a different thing from starting a fresh attempt.
  *
- * `hideFindings` re-hides the findings and leaves the board exactly as it was.
+ * `hideIssues` re-hides the findings and leaves the board exactly as it was.
  * That difference was invisible until a scenario was reopened in a later visit:
  * `readAttempt` restores the saved design with no announcement, so a `hard`
  * starter can arrive as four of its eight nodes and read as the problem rather

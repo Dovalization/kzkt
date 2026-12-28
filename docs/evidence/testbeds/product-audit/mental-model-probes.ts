@@ -13,7 +13,7 @@ import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
-import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
+import { collectIssues } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
 import { solveBreakingPoints } from "kzkt/simulation/traffic-sweep";
 
@@ -130,7 +130,7 @@ const headline = (harness: Harness, watchedNodeId: string): string => {
 
 const firedRuleIds = (harness: Harness): string[] => {
   const solution = solveAt(harness);
-  const findings = collectFindings(
+  const findings = collectIssues(
     rules,
     buildRuleContext(harness.design, solution, components, harness.workload),
   );

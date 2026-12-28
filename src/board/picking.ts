@@ -117,7 +117,7 @@ export const buildBoardShowing = (
   },
   hoveredNodeId: string | undefined,
   nodeStates: Readonly<Record<string, NodeState>>,
-  nodeFindings: ReadonlyMap<string, Issue>,
+  nodeIssues: ReadonlyMap<string, Issue>,
   /** The footers the board draws open — `BoardShowing.openFooterNodeIds`. */
   openFooterNodeIds: ReadonlySet<string>,
   edgeBadges: ReadonlyMap<string, readonly EdgeBadgeKind[]>,
@@ -150,7 +150,7 @@ export const buildBoardShowing = (
   const badgeGroupCounts = new Map(
     Object.entries(nodeStates).map(([id, state]) => [
       id,
-      toBadgeGroupCounts(buildStatusBadgeGroups(state, nodeFindings.get(id))),
+      toBadgeGroupCounts(buildStatusBadgeGroups(state, nodeIssues.get(id))),
     ]),
   );
 

@@ -340,7 +340,7 @@ export const renderEdges = (
   /** The marks each edge draws, in row order. The hit test is handed the same map. */
   edgeBadges: ReadonlyMap<string, readonly EdgeBadgeKind[]>,
   /** The worst finding naming each edge, already ranked. Empty is a clean design. */
-  findingByEdge: ReadonlyMap<string, Issue>,
+  issueByEdge: ReadonlyMap<string, Issue>,
   /** The chain the system's p99 waits on, walked from the workload's sources. */
   criticalEdges: ReadonlySet<string>,
   /** The edges a selected or hovered card waits on, which brighten to say so. */
@@ -537,7 +537,7 @@ export const renderEdges = (
     design,
     byId,
     edgeBadges,
-    findingByEdge,
+    issueByEdge,
     getFooterDrop,
     solvedReplicaCounts,
   ).forEach(({ colour, centre }) => {
@@ -570,7 +570,7 @@ export interface EdgeBadge {
   kind: EdgeBadgeKind;
   /** The disc's fill. The icon knocked out of it is always `errorGlyph`. */
   colour: number;
-  /** Set only for a `"finding"` entry — `getFindingIcon` needs it to pick a shape. */
+  /** Set only for a `"finding"` entry — `getIssueIcon` needs it to pick a shape. */
   severity?: Severity;
   /** World space, on the curve. */
   centre: Point;
@@ -598,7 +598,7 @@ export const buildEdgeBadges = (
   design: Design,
   byId: Map<string, RenderableNode>,
   edgeBadges: ReadonlyMap<string, readonly EdgeBadgeKind[]>,
-  findingByEdge: ReadonlyMap<string, Issue>,
+  issueByEdge: ReadonlyMap<string, Issue>,
   /** How far each node's bottom port sits below its card — `getOpenFooterDrop`. */
   getFooterDrop: (nodeId: string) => number,
   /** The replica count each node ran — `BoardViewState.solvedReplicaCounts`. */
@@ -621,7 +621,7 @@ export const buildEdgeBadges = (
     if (!attachment) return [];
 
     const [start, end] = [attachment.from, attachment.to];
-    const findingSeverity = findingByEdge.get(edge.id)?.severity;
+    const issueSeverity = issueByEdge.get(edge.id)?.severity;
 
     // The INDEX is the slot, and it comes from the position in this list rather
     // than from the kind — which is what makes the row packed and what the hit
@@ -630,12 +630,12 @@ export const buildEdgeBadges = (
       id: edge.id,
       kind,
       colour:
-        kind === "finding" && findingSeverity !== undefined
-          ? getThemeColour(SEVERITY_COLOUR[findingSeverity])
+        kind === "finding" && issueSeverity !== undefined
+          ? getThemeColour(SEVERITY_COLOUR[issueSeverity])
           : getThemeColour(MODE_COLOUR),
       // `exactOptionalPropertyTypes` refuses an explicit `undefined` — omitted rather than
       // set when this is not a finding badge, or the finding somehow carries no severity.
-      ...(kind === "finding" && findingSeverity !== undefined ? { severity: findingSeverity } : {}),
+      ...(kind === "finding" && issueSeverity !== undefined ? { severity: issueSeverity } : {}),
       centre: getEdgeBadgeCentre(start, end, index, attachment),
     }));
   });

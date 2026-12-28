@@ -1,4 +1,4 @@
-import { FixUnreachable, resolveFixForFinding } from "kzkt/design/fix";
+import { FixUnreachable, resolveFixForIssue } from "kzkt/design/fix";
 import { findBlastRadius } from "kzkt/simulation/blast-radius";
 import { findRefusingWithoutCaches } from "kzkt/simulation/rules/empty-caches";
 import { solveWithRetryStorm } from "kzkt/simulation/solver";
@@ -69,7 +69,7 @@ export type SolveReply = SolveAnswer & { id: number };
 /** Any other throw is a rule authoring bug, and it still fails loudly. */
 export const resolveFixAsk = (ask: FixAsk): FixResolution => {
   try {
-    const { command, after } = resolveFixForFinding(
+    const { command, after } = resolveFixForIssue(
       ask.rule,
       { subjects: ask.subjects },
       ask.input.design,

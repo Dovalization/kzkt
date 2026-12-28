@@ -1,7 +1,7 @@
 import { FILE_ISSUES } from "kzkt/cli/file-issues";
 import { run } from "kzkt/cli/main";
 import { RULES } from "kzkt/registry/loader";
-import { SOLVE_FINDING_CATALOGUE } from "kzkt/simulation/solver";
+import { SOLVE_ISSUE_CATALOGUE } from "kzkt/simulation/solver";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -279,7 +279,7 @@ describe("kzkt check, configured", () => {
     plant("collab.live-room", "infra/room/kzkt");
     const printedIds = [
       ...RULES.map((rule) => rule.id),
-      ...[...SOLVE_FINDING_CATALOGUE, ...FILE_ISSUES].map((issue) => issue.ruleId),
+      ...[...SOLVE_ISSUE_CATALOGUE, ...FILE_ISSUES].map((issue) => issue.ruleId),
     ];
     const staysOn = printedIds.filter((id) => {
       errorOutput.length = 0;

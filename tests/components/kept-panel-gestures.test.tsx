@@ -69,7 +69,7 @@ const attach = (edgeMarks: ReadonlyMap<string, readonly EdgeBadgeKind[]> = new M
     components: COMPONENT_REGISTRY,
     solution: () => solution,
     edgeBadges: () => edgeMarks,
-    nodeFindings: () => new Map(),
+    nodeIssues: () => new Map(),
     openFooterNodeIds: () => new Set(["api"]),
     onEdgeReleased: () => undefined,
     onBareBoardDoubleClicked: () => undefined,

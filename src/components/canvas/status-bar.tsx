@@ -9,7 +9,7 @@ import { TEXT_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
 import { useBottomPanel } from "./bottom-panel";
-import { useFindings, useFindingsWithheld } from "./findings-provider";
+import { useIssues, useIssuesWithheld } from "./findings-provider";
 
 import type { Severity } from "kzkt/registry/rule";
 import type { ReactNode } from "react";
@@ -133,8 +133,8 @@ export function StatusItem({ onClick, className, children, ...props }: StatusIte
  * three are read one at a time.
  */
 function IssueCounts() {
-  const findings = useFindings();
-  const isWithheld = useFindingsWithheld();
+  const findings = useIssues();
+  const isWithheld = useIssuesWithheld();
   const { select } = useBottomPanel();
 
   const count = (severity: Severity) =>

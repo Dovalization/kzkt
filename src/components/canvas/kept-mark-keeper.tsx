@@ -3,13 +3,13 @@
 import { useEffect } from "react";
 
 import { getEdge } from "kzkt/design/lookup";
-import { buildWorstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
+import { buildWorstIssueBySubject } from "kzkt/simulation/rules/findings-pipeline";
 
 import { buildStatusBadgeGroups } from "@/board/node-badges";
 import { buildNodeMarks } from "@/board/status-explanations";
 
 import { hasEdgePanel } from "./edge-panel-overlay";
-import { useFindings } from "./findings-provider";
+import { useIssues } from "./findings-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { useSolution, useSolveInput } from "./solution-provider";
 
@@ -32,7 +32,7 @@ const isEdgeMarkThere = (
   if (!hasEdgePanel(solution.edges[mark.edgeId]?.attemptedRps ?? 0, badge)) return false;
 
   if (badge === "finding") {
-    return buildWorstFindingBySubject(findings, "edge").has(mark.edgeId);
+    return buildWorstIssueBySubject(findings, "edge").has(mark.edgeId);
   }
   const isModeMark = badge === "async" || badge === "awaited";
   if (!isModeMark) return true;
@@ -50,7 +50,7 @@ export function KeptMarkKeeper() {
   const interaction = useInteractionStore();
   const solution = useSolution();
   const { design } = useSolveInput();
-  const findings = useFindings();
+  const findings = useIssues();
 
   useEffect(() => {
     if (!kept) return;

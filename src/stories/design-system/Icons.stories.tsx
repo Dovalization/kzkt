@@ -5,7 +5,7 @@ import {
   buildAsyncIcon,
   BY_STATUS,
   FIGURE_ICON,
-  getFindingIcon,
+  getIssueIcon,
   getStatusBadgeIcon,
   TYPE_ICON_GEOMETRY,
 } from "@/render/type-icons";
@@ -39,7 +39,7 @@ import type { ComponentType, JSX } from "react";
  * host, not a second implementation to keep in step.
  *
  * Pulled from the SAME exports the board itself resolves icons from
- * (`BY_ARCHETYPE`, `BY_STATUS`, `FIGURE_ICON`, `getFindingIcon`, `buildAsyncIcon`,
+ * (`BY_ARCHETYPE`, `BY_STATUS`, `FIGURE_ICON`, `getIssueIcon`, `buildAsyncIcon`,
  * `getStatusBadgeIcon`) rather than a hand-copied second list, so this page
  * cannot drift from what actually ships.
  *
@@ -231,7 +231,7 @@ export const AllIcons: Story = {
             <BadgeTile
               key={severity}
               name={severity}
-              icon={getFindingIcon(severity)}
+              icon={getIssueIcon(severity)}
               tone={SEVERITY_COLOUR[severity]}
             />
           ))}

@@ -2,9 +2,9 @@ import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader"
 import { assertNoSupersessionCycle } from "kzkt/registry/validate";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import {
-  buildWorstFindingBySubject,
-  collectFindings,
-  compareFindings,
+  buildWorstIssueBySubject,
+  collectIssues,
+  compareIssues,
   evaluateRules,
 } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
@@ -15,7 +15,7 @@ import type { Design, Edge } from "kzkt/design/design";
 import type { Matcher, Rule } from "kzkt/registry/rule";
 import type { Issue } from "kzkt/simulation/output";
 
-const SOLVER_FINDING_IDS = ["solve.did-not-converge"];
+const SOLVER_ISSUE_IDS = ["solve.did-not-converge"];
 
 /**
  * Rules to findings, and both lists ranked as one.
@@ -152,7 +152,7 @@ describe("ranking", () => {
   const context = contextAt(1);
 
   it("puts errors above warnings above info", () => {
-    const findings = collectFindings(
+    const findings = collectIssues(
       [
         rule("c-info", "info", anyNode),
         rule("a-warn", "warn", anyNode),
@@ -165,7 +165,7 @@ describe("ranking", () => {
   });
 
   it("breaks a severity tie on how much of the design is implicated", () => {
-    const findings = collectFindings(
+    const findings = collectIssues(
       [rule("narrow", "warn", singleReplicaStore), rule("broad", "warn", anyNode)],
       context,
     );
@@ -175,8 +175,8 @@ describe("ranking", () => {
 
   it("is total, so the merge order cannot leak into the result", () => {
     const rules = [rule("a", "warn", anyNode), rule("b", "warn", anyNode)];
-    const forwards = collectFindings(rules, context).map((each) => each.ruleId);
-    const backwards = collectFindings([...rules].reverse(), context).map((each) => each.ruleId);
+    const forwards = collectIssues(rules, context).map((each) => each.ruleId);
+    const backwards = collectIssues([...rules].reverse(), context).map((each) => each.ruleId);
 
     expect(forwards).toEqual(backwards);
   });
@@ -184,7 +184,7 @@ describe("ranking", () => {
   it("leaves a merely saturated design to the rules", () => {
     // Worth fixing, because it is the boundary in one assertion: at 8x the
     // store is well past capacity and the solver says nothing at all. That a
-    // design is bad is not a fact about the solve — solveFindings reports how
+    // design is bad is not a fact about the solve — solveIssues reports how
     // the iteration went, and this iteration went fine.
     expect(contextAt(8).solution.findings).toEqual([]);
   });
@@ -196,7 +196,7 @@ describe("ranking", () => {
     // errors here, so the tie falls to insertion order — which is the rule
     // list, appended second.
     const loaded = contextFor(CYCLIC, 1);
-    const findings = collectFindings([rule("a-error", "error", anyNode)], loaded);
+    const findings = collectIssues([rule("a-error", "error", anyNode)], loaded);
 
     expect(findings.map((each) => each.ruleId)).toEqual([
       "a-error",
@@ -219,7 +219,7 @@ describe("supersededBy", () => {
   const context = contextAt(1);
 
   it("drops a finding when the rule it defers to also fired", () => {
-    const findings = collectFindings(
+    const findings = collectIssues(
       [
         rule("detail", "warn", anyNode, { supersededBy: ["headline"] }),
         rule("headline", "error", anyNode),
@@ -233,7 +233,7 @@ describe("supersededBy", () => {
   it("drops only the places that the rule it defers to is about", () => {
     const stores: Matcher = { kind: "node", where: { node: { archetype: ["datastore"] } } };
 
-    const findings = collectFindings(
+    const findings = collectIssues(
       [
         rule("detail", "warn", anyNode, { supersededBy: ["headline"] }),
         rule("headline", "error", stores),
@@ -251,7 +251,7 @@ describe("supersededBy", () => {
       where: { edge: { to: { node: { archetype: ["datastore"] } } } },
     };
 
-    const findings = collectFindings(
+    const findings = collectIssues(
       [
         rule("detail", "warn", anyNode, { supersededBy: ["headline"] }),
         rule("headline", "error", callsToStores),
@@ -264,7 +264,7 @@ describe("supersededBy", () => {
   });
 
   it("keeps it when the rule it defers to did not fire", () => {
-    const findings = collectFindings(
+    const findings = collectIssues(
       [
         rule("detail", "warn", anyNode, { supersededBy: ["headline"] }),
         rule("headline", "error", matchesNothing),
@@ -290,7 +290,7 @@ describe("supersededBy", () => {
     expect(loaded.solution.findings.map((each) => each.ruleId)).toContain(
       "solve.sync-cycle-latency-unbounded",
     );
-    expect(collectFindings([latencyClaim], loaded).map((each) => each.ruleId)).not.toContain(
+    expect(collectIssues([latencyClaim], loaded).map((each) => each.ruleId)).not.toContain(
       "latency.slow",
     );
   });
@@ -300,7 +300,7 @@ describe("supersededBy", () => {
     // `middle` is dropped, and `first` still stands down — because `middle` did
     // match, so first's reason for deferring holds. Single pass, no fixed
     // point, and a cycle cannot silence everything.
-    const findings = collectFindings(
+    const findings = collectIssues(
       [
         rule("first", "warn", anyNode, { supersededBy: ["middle"] }),
         rule("middle", "warn", anyNode, { supersededBy: ["last"] }),
@@ -325,8 +325,8 @@ describe("supersededBy", () => {
       rule("right", "warn", anyNode, { supersededBy: ["left"] }),
     ];
 
-    expect(collectFindings(mutual, context)).toEqual([]);
-    expect(() => assertNoSupersessionCycle(mutual, SOLVER_FINDING_IDS, "registry/rules")).toThrow(
+    expect(collectIssues(mutual, context)).toEqual([]);
+    expect(() => assertNoSupersessionCycle(mutual, SOLVER_ISSUE_IDS, "registry/rules")).toThrow(
       /leads back to it/,
     );
   });
@@ -338,7 +338,7 @@ describe("supersededBy", () => {
           rule("r", "warn", anyNode, { supersededBy: ["retry.storm", "solve.did-not-converge"] }),
           rule("retry.storm", "error", anyNode),
         ],
-        SOLVER_FINDING_IDS,
+        SOLVER_ISSUE_IDS,
         "registry/rules",
       ),
     ).not.toThrow();
@@ -348,7 +348,7 @@ describe("supersededBy", () => {
     expect(() =>
       assertNoSupersessionCycle(
         [rule("r", "warn", anyNode, { supersededBy: ["retry.strom"] })],
-        SOLVER_FINDING_IDS,
+        SOLVER_ISSUE_IDS,
         "registry/rules",
       ),
     ).toThrow(/"r" is superseded by "retry.strom", which is neither a rule nor an issue/);
@@ -366,7 +366,7 @@ describe("supersededBy", () => {
           rule("b", "warn", anyNode, { supersededBy: ["c"] }),
           rule("c", "warn", anyNode, { supersededBy: ["a"] }),
         ],
-        SOLVER_FINDING_IDS,
+        SOLVER_ISSUE_IDS,
         "registry/rules",
       ),
     ).toThrow(/leads back to it/);
@@ -380,7 +380,7 @@ describe("supersededBy", () => {
           rule("b", "warn", anyNode, { supersededBy: ["c"] }),
           rule("c", "warn", anyNode),
         ],
-        SOLVER_FINDING_IDS,
+        SOLVER_ISSUE_IDS,
         "registry/rules",
       ),
     ).not.toThrow();
@@ -395,7 +395,7 @@ describe("supersededBy", () => {
  * the reduction over an ALREADY-RANKED list — feeding it a real solve would
  * test `byRank` a second time and say nothing about this.
  */
-describe("buildWorstFindingBySubject", () => {
+describe("buildWorstIssueBySubject", () => {
   const finding = (ruleId: string, severity: Rule["severity"], edges: string[]): Issue => ({
     ruleId,
     severity,
@@ -407,7 +407,7 @@ describe("buildWorstFindingBySubject", () => {
   });
 
   it("keeps the first finding naming an edge, not the last", () => {
-    const byEdge = buildWorstFindingBySubject(
+    const byEdge = buildWorstIssueBySubject(
       [finding("worst", "error", ["a"]), finding("milder", "warn", ["a"])],
       "edge",
     );
@@ -416,7 +416,7 @@ describe("buildWorstFindingBySubject", () => {
   });
 
   it("puts one finding on every edge it names", () => {
-    const byEdge = buildWorstFindingBySubject([finding("broad", "warn", ["a", "b", "c"])], "edge");
+    const byEdge = buildWorstIssueBySubject([finding("broad", "warn", ["a", "b", "c"])], "edge");
 
     expect([...byEdge.keys()].sort()).toEqual(["a", "b", "c"]);
   });
@@ -430,14 +430,14 @@ describe("buildWorstFindingBySubject", () => {
       ],
     };
 
-    expect([...buildWorstFindingBySubject([mixed], "edge").keys()]).toEqual(["a"]);
+    expect([...buildWorstIssueBySubject([mixed], "edge").keys()]).toEqual(["a"]);
   });
 
   it("agrees with the panel's own order", () => {
     // The board and the panel read one ranked list. If this ever disagreed, an
     // edge would carry a chip for a finding the sidebar ranked below another
     // one about the same edge — two rankings, and nobody would know.
-    const ranked = collectFindings(
+    const ranked = collectIssues(
       [
         rule("edge.mild", "info", syncEdge),
         rule("edge.bad", "error", syncEdge),
@@ -445,7 +445,7 @@ describe("buildWorstFindingBySubject", () => {
       ],
       contextAt(1),
     );
-    const byEdge = buildWorstFindingBySubject(ranked, "edge");
+    const byEdge = buildWorstIssueBySubject(ranked, "edge");
     expect(byEdge.size).toBeGreaterThan(0);
 
     byEdge.forEach((worst, edgeId) => {
@@ -462,7 +462,7 @@ describe("buildWorstFindingBySubject", () => {
  * survive" but "did this rule's claim stop or start being true" — by
  * `ruleId`, the same unit `evaluateRules` itself produces one finding per.
  */
-describe("compareFindings", () => {
+describe("compareIssues", () => {
   const finding = (ruleId: string, edges: string[] = ["a"]): Issue => ({
     ruleId,
     severity: "warn",
@@ -474,13 +474,13 @@ describe("compareFindings", () => {
   });
 
   it("names a finding cleared when its ruleId is gone after", () => {
-    const result = compareFindings([finding("gone")], []);
+    const result = compareIssues([finding("gone")], []);
     expect(result.cleared.map((each) => each.ruleId)).toEqual(["gone"]);
     expect(result.appeared).toEqual([]);
   });
 
   it("names a finding appeared when its ruleId is new after", () => {
-    const result = compareFindings([], [finding("new")]);
+    const result = compareIssues([], [finding("new")]);
     expect(result.appeared.map((each) => each.ruleId)).toEqual(["new"]);
     expect(result.cleared).toEqual([]);
   });
@@ -488,7 +488,7 @@ describe("compareFindings", () => {
   it("names neither when a ruleId's subject set merely shrank", () => {
     // The claim is the rule, not the exact subject list — a rule still firing
     // for one of its two original subjects has neither cleared nor appeared.
-    const result = compareFindings(
+    const result = compareIssues(
       [finding("still-here", ["a", "b"])],
       [finding("still-here", ["a"])],
     );
@@ -497,7 +497,7 @@ describe("compareFindings", () => {
   });
 
   it("names neither when nothing changed", () => {
-    const result = compareFindings([finding("same")], [finding("same")]);
+    const result = compareIssues([finding("same")], [finding("same")]);
     expect(result.cleared).toEqual([]);
     expect(result.appeared).toEqual([]);
   });

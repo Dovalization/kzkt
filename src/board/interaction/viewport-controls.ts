@@ -92,7 +92,7 @@ export interface ViewportControlsOptions {
    * pointer counts one mark fewer than the eye sees and every badge on a flagged
    * node resolves to the one before it.
    */
-  nodeFindings: () => ReadonlyMap<string, Issue>;
+  nodeIssues: () => ReadonlyMap<string, Issue>;
   /** The footers the board draws open, read lazily for the same reason — `createFooterHold`. */
   openFooterNodeIds: () => ReadonlySet<string>;
   /**
@@ -137,7 +137,7 @@ export function attachViewportControls({
   solution,
   edgeBadges,
   getEdgeAnnotationIcons,
-  nodeFindings,
+  nodeIssues,
   openFooterNodeIds,
   onEdgeReleased,
   onBareBoardDoubleClicked,
@@ -196,7 +196,7 @@ export function attachViewportControls({
       },
       getHoveredNodeId(hovered),
       solution()?.nodes ?? {},
-      nodeFindings(),
+      nodeIssues(),
       openFooterNodeIds(),
       edgeBadges(),
       toDetailTier(interaction.getState().camera.zoom),
@@ -530,7 +530,7 @@ export function attachViewportControls({
 
   const findFirstBadge = (nodeId: string, index: number): string | undefined => {
     const state = solution()?.nodes[nodeId];
-    const groups = buildStatusBadgeGroups(state, nodeFindings().get(nodeId));
+    const groups = buildStatusBadgeGroups(state, nodeIssues().get(nodeId));
     return groups[index]?.badges[0]?.label;
   };
 

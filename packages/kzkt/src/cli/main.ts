@@ -5,7 +5,7 @@ import { FormatError } from "kzkt/design/format/errors";
 import { parseDesignText, toDesignText, tryParseDesignText } from "kzkt/design/format/text";
 import { COMPONENT_REGISTRY, REGISTRY_VERSION, RULES, RULES_VERSION } from "kzkt/registry/loader";
 import { RENAMED_RULE_IDS, RETIRED_RULE_IDS } from "kzkt/registry/renamed-rule-ids";
-import { SOLVE_FINDING_CATALOGUE } from "kzkt/simulation/solver";
+import { SOLVE_ISSUE_CATALOGUE } from "kzkt/simulation/solver";
 import {
   existsSync,
   readdirSync,
@@ -585,7 +585,7 @@ export function run(
         writeSafeError(`kzkt: ${formatRenameNotice(askedId, renamedTo)}\n`);
       }
       const id = renamedTo ?? askedId;
-      const text = explainText(id, RULES, [...SOLVE_FINDING_CATALOGUE, ...FILE_ISSUES], paint);
+      const text = explainText(id, RULES, [...SOLVE_ISSUE_CATALOGUE, ...FILE_ISSUES], paint);
       if (text === undefined) {
         throw new UsageError(
           `no rule or issue is called \`${String(id)}\`. \`kzkt explain\` lists them.`,

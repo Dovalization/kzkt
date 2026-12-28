@@ -2,7 +2,7 @@ import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
-import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
+import { collectIssues } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -19,15 +19,15 @@ const rules = buildRuleRegistry();
 const solveAt = (design: Design, workload: WorkloadInput, trafficFactor = 1): SolveResult =>
   solve({ design, workload, registryVersion: "test", trafficFactor }, { components });
 
-const readFindings = (design: Design, workload: WorkloadInput, solution: SolveResult) =>
-  collectFindings(rules, buildRuleContext(design, solution, components, workload));
+const readIssues = (design: Design, workload: WorkloadInput, solution: SolveResult) =>
+  collectIssues(rules, buildRuleContext(design, solution, components, workload));
 
 const getRefusingCalls = (
   design: Design,
   workload: WorkloadInput,
   solution: SolveResult = solveAt(design, workload),
 ): string[] =>
-  readFindings(design, workload, solution)
+  readIssues(design, workload, solution)
     .filter((finding) => finding.ruleId === RULE_ID)
     .flatMap((finding) => finding.subjects.map((subject) => subject.id));
 
@@ -125,10 +125,7 @@ describe("a consumer that refuses part of what its queue gives it", () => {
       { components: shortQueue },
     );
     const consumer = solution.nodes["consumer"];
-    const findings = collectFindings(
-      rules,
-      buildRuleContext(design, solution, shortQueue, workload),
-    );
+    const findings = collectIssues(rules, buildRuleContext(design, solution, shortQueue, workload));
 
     expect(consumer?.throughputRps).toBeLessThan(consumer?.offeredRps ?? 0);
     expect(consumer?.status).toBe("healthy");
@@ -137,7 +134,7 @@ describe("a consumer that refuses part of what its queue gives it", () => {
 
   it("has the issue beside the full thread pool that causes it", () => {
     const { design, workload } = readTestbed("checkout-queued");
-    const findings = readFindings(design, workload, solveAt(design, workload, 2.15));
+    const findings = readIssues(design, workload, solveAt(design, workload, 2.15));
 
     expect(findings.map((finding) => finding.ruleId)).toEqual(
       expect.arrayContaining(["service.thread-pool-full", RULE_ID]),

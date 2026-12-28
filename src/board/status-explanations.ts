@@ -1,5 +1,5 @@
 import { RULES } from "kzkt/registry/loader";
-import { buildWorstFindingBySubject } from "kzkt/simulation/rules/findings-pipeline";
+import { buildWorstIssueBySubject } from "kzkt/simulation/rules/findings-pipeline";
 
 import type { NodeStatus } from "kzkt/primitives";
 import type { Issue, NodeState, SolveResult } from "kzkt/simulation/output";
@@ -30,7 +30,7 @@ export const findStatusExplanation = (
   );
 
 /** The findings that take a mark of their own on the board. The Issues panel keeps them all. */
-export const listMarkFindings = (
+export const listMarkIssues = (
   ranked: readonly Issue[],
   nodes: Readonly<Record<string, NodeState>>,
 ): Issue[] =>
@@ -47,4 +47,4 @@ export const buildNodeMarks = (
   ranked: readonly Issue[],
   solution: Pick<SolveResult, "nodes">,
 ): ReadonlyMap<string, Issue> =>
-  buildWorstFindingBySubject(listMarkFindings(ranked, solution.nodes), "node");
+  buildWorstIssueBySubject(listMarkIssues(ranked, solution.nodes), "node");

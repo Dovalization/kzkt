@@ -19,13 +19,13 @@ import { BADGE_LEVEL_COLOUR, type Tone } from "@/shared/lib/colours";
 import { capitaliseLabel, formatUtilisation } from "@/shared/lib/format";
 
 import { findFocusForSelection } from "./find-selection-actions";
-import { useFindings, useIgnoredIssues } from "./findings-provider";
+import { useIgnoredIssues, useIssues } from "./findings-provider";
 import { FixAction, getFixLabel } from "./fix-action";
 import { MarkTooltip } from "./hover-panel";
 import { toNodeCauseWords } from "./inspector/cause-line";
 import { describeErrorsOverlap, ErrorsRows } from "./inspector/reading-sources";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
-import { useShowFinding } from "./issues-panel";
+import { useShowIssue } from "./issues-panel";
 import { components, rules } from "./registry";
 import { useSolution, useSolveInput } from "./solution-provider";
 import { StatusIcon } from "./status-icon";
@@ -97,7 +97,7 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
   const hovered = kept?.mark ?? resting;
   const solution = useSolution();
   const { design, workload } = useSolveInput();
-  const findings = useFindings();
+  const findings = useIssues();
   const ignored = useIgnoredIssues();
 
   if (hovered?.kind !== "badgeGroup") return null;
@@ -204,11 +204,11 @@ function BadgeSection({ badge, tone, context }: BadgeSectionProps) {
   const figure = findBadgeFigure(badge, context);
   const body = describeBadge(badge, context);
   const footer = badge.label === "errors" ? describeErrorsOverlap(context) : undefined;
-  const isFindingBadge = badge.severity !== undefined;
+  const isIssueBadge = badge.severity !== undefined;
   const { pressable } = context;
   const rule = pressable && rules.find((each) => each.id === pressable.ruleId);
   const isFixOffered = pressable !== undefined && getFixLabel(rule, pressable) !== undefined;
-  const hasFix = isFindingBadge && isFixOffered;
+  const hasFix = isIssueBadge && isFixOffered;
 
   return (
     <div className="flex flex-col">
@@ -285,7 +285,7 @@ const describeBadge = (badge: StatusBadge, context: BadgeContext): ReactNode => 
 /** Each issue at the cause, as a press that selects where it is. */
 function CauseIssues({ issues }: CauseIssuesProps) {
   const interaction = useInteractionStore();
-  const show = useShowFinding();
+  const show = useShowIssue();
   const { ruleIds: ignoredRuleIds } = useIgnoredIssues();
 
   return issues.map((issue) => {

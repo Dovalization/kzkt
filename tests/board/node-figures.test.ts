@@ -560,7 +560,7 @@ describe("a finding on the badge row", () => {
  * that the runs come out worst first.
  */
 describe("badge groups", () => {
-  const warnFinding: Issue = {
+  const warnIssue: Issue = {
     ruleId: "spof.single-instance-store",
     severity: "warn",
     subjects: [{ kind: "node", id: "db" }],
@@ -574,9 +574,9 @@ describe("badge groups", () => {
     // The deliberate half. They are different KINDS of claim — one graded, one
     // measured — and a user triaging a node wants everything at a level
     // together. The glyphs still say which is which inside the run.
-    const errorFinding: Issue = { ...warnFinding, severity: "error" };
+    const errorIssue: Issue = { ...warnIssue, severity: "error" };
     const failing = state({ status: "saturated", errorRate: 0.4 });
-    const groups = buildStatusBadgeGroups(failing, errorFinding);
+    const groups = buildStatusBadgeGroups(failing, errorIssue);
     const lost = groups.find((group) => group.level === "lost");
 
     expect(lost?.badges.map((badge) => badge.label)).toContain("One instance holding state");
@@ -585,7 +585,7 @@ describe("badge groups", () => {
 
   it("orders the runs worst first", () => {
     const failing = state({ status: "saturated", errorRate: 0.4, backlog: 12 });
-    const levels = buildStatusBadgeGroups(failing, warnFinding).map((group) => group.level);
+    const levels = buildStatusBadgeGroups(failing, warnIssue).map((group) => group.level);
 
     // The errors and the status are lost, and the warning waits, so both levels are there.
     const lost = levels.indexOf("lost");
@@ -601,9 +601,9 @@ describe("badge groups", () => {
   });
 
   it("gives the geometry the size of each group, worst first", () => {
-    const errorFinding: Issue = { ...warnFinding, severity: "error" };
+    const errorIssue: Issue = { ...warnIssue, severity: "error" };
     const badgeGroupCounts = toBadgeGroupCounts(
-      buildStatusBadgeGroups(state({ status: "saturated", errorRate: 0.4 }), errorFinding),
+      buildStatusBadgeGroups(state({ status: "saturated", errorRate: 0.4 }), errorIssue),
     );
 
     expect(badgeGroupCounts).toEqual([3]);
@@ -611,8 +611,8 @@ describe("badge groups", () => {
 
   it("keeps every mark — grouping reorders, it does not drop", () => {
     const busy = state({ status: "saturated", errorRate: 0.4, backlog: 90 });
-    const flat = buildStatusBadges(busy, warnFinding);
-    const grouped = buildStatusBadgeGroups(busy, warnFinding).flatMap((group) => group.badges);
+    const flat = buildStatusBadges(busy, warnIssue);
+    const grouped = buildStatusBadgeGroups(busy, warnIssue).flatMap((group) => group.badges);
 
     expect(grouped).toHaveLength(flat.length);
     expect(new Set(grouped.map((badge) => badge.label))).toEqual(

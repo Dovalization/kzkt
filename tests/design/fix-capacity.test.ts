@@ -1,5 +1,5 @@
 import { applyCommand } from "kzkt/design/commands";
-import { FixUnreachable, resolveFixForFinding } from "kzkt/design/fix";
+import { FixUnreachable, resolveFixForIssue } from "kzkt/design/fix";
 import { findMessageLoss } from "kzkt/design/fix-proof";
 import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import {
@@ -9,7 +9,7 @@ import {
 } from "kzkt/registry/loader";
 import { hasChangeFix } from "kzkt/registry/rule";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
-import { collectFindings, evaluateRules } from "kzkt/simulation/rules/findings-pipeline";
+import { collectIssues, evaluateRules } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
@@ -62,7 +62,7 @@ interface Loaded {
   workload?: WorkloadInput;
 }
 
-const findingOf = (ruleId: string, loaded: Loaded) => {
+const issueOf = (ruleId: string, loaded: Loaded) => {
   const workload = loaded.workload ?? buildDefaultWorkload("client");
   const input: SolveInput = {
     design: loaded.design,
@@ -77,14 +77,14 @@ const findingOf = (ruleId: string, loaded: Loaded) => {
 };
 
 const resolveOn = (ruleId: string, loaded: Loaded): Command => {
-  const { finding, input, solution } = findingOf(ruleId, loaded);
+  const { finding, input, solution } = issueOf(ruleId, loaded);
   if (!finding) throw new Error(`fixture: expected ${ruleId} to fire`);
-  return resolveFixForFinding(ruleFor(ruleId), finding, loaded.design, COMPONENTS, solution, input)
+  return resolveFixForIssue(ruleFor(ruleId), finding, loaded.design, COMPONENTS, solution, input)
     .command;
 };
 
-const findingAfter = (ruleId: string, loaded: Loaded, command: Command): Issue | undefined =>
-  findingOf(ruleId, { ...loaded, design: applyCommand(loaded.design, command).design }).finding;
+const issueAfter = (ruleId: string, loaded: Loaded, command: Command): Issue | undefined =>
+  issueOf(ruleId, { ...loaded, design: applyCommand(loaded.design, command).design }).finding;
 
 const reasonFor = (ruleId: string, loaded: Loaded) => {
   try {
@@ -124,7 +124,7 @@ describe("a size that clears the breaker's finding", () => {
       },
     ],
   ])("%s", (_name, loaded) => {
-    expect(findingAfter(RULE, loaded, resolveOn(RULE, loaded))).toBeUndefined();
+    expect(issueAfter(RULE, loaded, resolveOn(RULE, loaded))).toBeUndefined();
   });
 
   it("clears where a second caller of the same node retries", () => {
@@ -146,7 +146,7 @@ describe("a size that clears the breaker's finding", () => {
       workload: { ...buildDefaultWorkload("client"), rps: 1000 },
     };
 
-    expect(findingAfter(RULE, loaded, resolveOn(RULE, loaded))).toBeUndefined();
+    expect(issueAfter(RULE, loaded, resolveOn(RULE, loaded))).toBeUndefined();
   });
 });
 
@@ -185,13 +185,13 @@ describe("why no size clears it", () => {
     const workload = { ...buildDefaultWorkload("client"), rps: 12_000 };
 
     const loaded = { design, trafficFactor: 1, workload };
-    const { finding, input, solution } = findingOf("retry.storm", loaded);
+    const { finding, input, solution } = issueOf("retry.storm", loaded);
     if (!finding) throw new Error("fixture: expected retry.storm to fire");
     const stated = ruleFor("retry.storm");
     // Without the budget, which holds here: this is what the replica search says by itself.
     const rule = { ...stated, fix: { ...stated.fix, retryBudgetFirst: false } };
 
-    expect(() => resolveFixForFinding(rule, finding, design, COMPONENTS, solution, input)).toThrow(
+    expect(() => resolveFixForIssue(rule, finding, design, COMPONENTS, solution, input)).toThrow(
       expect.objectContaining({ reason: "failsWithCapacity" }) as Error,
     );
   });
@@ -218,7 +218,7 @@ describe("a store with a hot shard behind a caller that retries", () => {
     };
     const hotShard = "datastore.hot-shard";
 
-    expect(findingAfter(hotShard, loaded, resolveOn(hotShard, loaded))).toBeUndefined();
+    expect(issueAfter(hotShard, loaded, resolveOn(hotShard, loaded))).toBeUndefined();
   });
 });
 
@@ -243,14 +243,14 @@ describe("one finding about two callers of one node", () => {
     const command = resolveOn("retry.storm", loaded);
 
     expect(command).toEqual({ op: "setReplicas", nodeId: "api", replicas: 5 });
-    expect(findingAfter("retry.storm", loaded, command)).toBeUndefined();
+    expect(issueAfter("retry.storm", loaded, command)).toBeUndefined();
   });
 });
 
 describe("how far a search looks", () => {
   /** Each solve reads the component of each node, so the reads of one node count the solves. */
   const countSolves = (ruleId: string, loaded: Loaded): number => {
-    const { finding, input, solution } = findingOf(ruleId, loaded);
+    const { finding, input, solution } = issueOf(ruleId, loaded);
     if (!finding) throw new Error(`fixture: expected ${ruleId} to fire`);
     const reads: string[] = [];
     const counting = new Map(COMPONENTS);
@@ -262,7 +262,7 @@ describe("how far a search looks", () => {
     const readsOfOneSolve = reads.splice(0).length;
 
     expect(() =>
-      resolveFixForFinding(ruleFor(ruleId), finding, loaded.design, counting, solution, input),
+      resolveFixForIssue(ruleFor(ruleId), finding, loaded.design, counting, solution, input),
     ).toThrow(FixUnreachable);
     return reads.length / readsOfOneSolve;
   };
@@ -297,7 +297,7 @@ describe("how far a search looks", () => {
       workload: { ...buildDefaultWorkload("client"), rps },
     };
 
-    expect(findingAfter(RULE, loaded, resolveOn(RULE, loaded))).toBeUndefined();
+    expect(issueAfter(RULE, loaded, resolveOn(RULE, loaded))).toBeUndefined();
   });
 
   it("goes on where a hot shard has one machine at each of the sizes tried first", () => {
@@ -312,7 +312,7 @@ describe("how far a search looks", () => {
     const command = resolveOn("datastore.hot-shard", loaded);
 
     expect(command.op).toBe("setReplicas");
-    expect(findingAfter("datastore.hot-shard", loaded, command)).toBeUndefined();
+    expect(issueAfter("datastore.hot-shard", loaded, command)).toBeUndefined();
   });
 });
 
@@ -320,7 +320,7 @@ describe("a node at its limit", () => {
   const RULE_ID = "capacity.at-limit";
   const solveAfter = (loaded: Loaded) => {
     const { design } = applyCommand(loaded.design, resolveOn(RULE_ID, loaded));
-    return findingOf(RULE_ID, { ...loaded, design });
+    return issueOf(RULE_ID, { ...loaded, design });
   };
 
   it("gets the size at which the target refuses nothing, and not one that only sheds", () => {
@@ -372,10 +372,10 @@ describe("a node at its limit", () => {
       trafficFactor: 8,
       workload: scenario.workload,
     };
-    const { finding } = findingOf(RULE_ID, loaded);
+    const { finding } = issueOf(RULE_ID, loaded);
 
     expect(finding?.subjects.length).toBeGreaterThan(1);
-    expect(findingAfter(RULE_ID, loaded, resolveOn(RULE_ID, loaded))).toBeUndefined();
+    expect(issueAfter(RULE_ID, loaded, resolveOn(RULE_ID, loaded))).toBeUndefined();
   });
 });
 
@@ -412,14 +412,8 @@ describe("a store that sheds", () => {
   };
   const resolveForStore = (loaded: Loaded): Command => {
     const { input, solution } = solveOf(loaded);
-    return resolveFixForFinding(
-      ruleFor(AT_LIMIT),
-      STORE,
-      loaded.design,
-      COMPONENTS,
-      solution,
-      input,
-    ).command;
+    return resolveFixForIssue(ruleFor(AT_LIMIT), STORE, loaded.design, COMPONENTS, solution, input)
+      .command;
   };
   const storeAfter = (loaded: Loaded, command: Command) => {
     const { solution } = solveOf({
@@ -537,10 +531,10 @@ describe("a fix that sets a count proves itself", () => {
     const solution = solve(input, { components: COMPONENTS });
     const context = buildRuleContext(design, solution, COMPONENTS, scenario.workload, 4);
     // The issue as the panel lists it, which names the fleet that takes the requests.
-    const finding = collectFindings(RULES, context).find((each) => each.ruleId === FIXED_FLEET);
+    const finding = collectIssues(RULES, context).find((each) => each.ruleId === FIXED_FLEET);
     if (!finding) throw new Error(`fixture: expected ${FIXED_FLEET} to fire`);
 
-    const { command, after } = resolveFixForFinding(
+    const { command, after } = resolveFixForIssue(
       ruleFor(FIXED_FLEET),
       finding,
       design,
@@ -587,10 +581,10 @@ describe("a fix that sets a count proves itself", () => {
       trafficFactor: 1,
       workload: { ...buildDefaultWorkload("client"), rps: 8000 },
     };
-    const { finding, input, solution } = findingOf(FIXED_FLEET, loaded);
+    const { finding, input, solution } = issueOf(FIXED_FLEET, loaded);
     if (!finding) throw new Error(`fixture: expected ${FIXED_FLEET} to fire`);
 
-    const { command, after } = resolveFixForFinding(
+    const { command, after } = resolveFixForIssue(
       ruleFor(FIXED_FLEET),
       finding,
       loaded.design,

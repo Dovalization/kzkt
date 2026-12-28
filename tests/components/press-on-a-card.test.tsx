@@ -55,7 +55,7 @@ const attach = (zoom: number, selection: Selection) => {
     components: COMPONENT_REGISTRY,
     solution: () => undefined,
     edgeBadges: () => new Map(),
-    nodeFindings: () => new Map(),
+    nodeIssues: () => new Map(),
     openFooterNodeIds: () => new Set(),
     onEdgeReleased: () => undefined,
     onBareBoardDoubleClicked: () => undefined,

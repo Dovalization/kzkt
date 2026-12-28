@@ -6,7 +6,7 @@ import { hasChangeFix } from "kzkt/registry/rule";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
-import { useFindings } from "@/components/canvas/findings-provider";
+import { useIssues } from "@/components/canvas/findings-provider";
 import { FixPreview } from "@/components/canvas/fix-preview";
 
 import type { CanvasScene } from "@/app/scenes";
@@ -38,7 +38,7 @@ const withTightTimeout = (rule: ChangeRule): ChangeRule => ({
 });
 
 function FixFor({ ruleId, adjust }: { ruleId: string; adjust?: (rule: ChangeRule) => ChangeRule }) {
-  const finding = useFindings().find((each) => each.ruleId === ruleId);
+  const finding = useIssues().find((each) => each.ruleId === ruleId);
   const shipped = rules.find((each) => each.id === ruleId);
   if (!finding || !shipped) return null;
   const rule = adjust ? adjust(shipped) : shipped;

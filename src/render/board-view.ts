@@ -43,7 +43,7 @@ import {
   buildAwaitedIcon,
   buildGrowIcon,
   buildLabelIcon,
-  getFindingIcon,
+  getIssueIcon,
   type PooledIcon,
   renderIcons,
 } from "./type-icons";
@@ -229,10 +229,10 @@ export const createBoardView = async (
     selectedEdgeIds: new Set(),
     selectedGroupIds: new Set(),
     groupKindsById: new Map(),
-    edgeFindings: new Map(),
+    edgeIssues: new Map(),
     edgeBadges: new Map(),
     coveredBottomPx: 0,
-    nodeFindings: new Map(),
+    nodeIssues: new Map(),
     openFooterNodeIds: new Set(),
     solvedReplicaCounts: new Map(),
     criticalEdges: new Set(),
@@ -434,7 +434,7 @@ export const createBoardView = async (
         // discs from this map, so emptying it is how "no marks" is said without
         // the layer needing to know a tier exists.
         showsFigures(tier) ? loop.edgeBadges : EMPTY_EDGE_BADGES,
-        loop.edgeFindings,
+        loop.edgeIssues,
         loop.criticalEdges,
         waitedOnEdgeIds,
         loop.linked?.kind === "edge" ? loop.linked.edgeId : undefined,
@@ -455,7 +455,7 @@ export const createBoardView = async (
       highlighted,
       hoveredNodeId,
       loop.linked?.kind === "node" ? loop.linked.nodeId : undefined,
-      loop.nodeFindings,
+      loop.nodeIssues,
       tier,
       footer,
     );
@@ -495,7 +495,7 @@ export const createBoardView = async (
       { type: iconPool, statusBadge: badgePool, bodyRow: rowIconPool },
       projector,
       renderables,
-      loop.nodeFindings,
+      loop.nodeIssues,
       tier,
       footer.getOpening,
     );
@@ -567,7 +567,7 @@ export const createBoardView = async (
             loop.design,
             byId,
             loop.edgeBadges,
-            loop.edgeFindings,
+            loop.edgeIssues,
             getPortDrop,
             loop.solvedReplicaCounts,
             attachmentsFor,
@@ -578,7 +578,7 @@ export const createBoardView = async (
           slot: badge.kind,
           icon:
             badge.kind === "finding"
-              ? getFindingIcon(badge.severity ?? "info")
+              ? getIssueIcon(badge.severity ?? "info")
               : badge.kind === "awaited"
                 ? buildAwaitedIcon()
                 : buildAsyncIcon(),

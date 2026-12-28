@@ -5,7 +5,7 @@ import { toDesignText } from "kzkt/design/format/text";
 import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildScenarioRegistry } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
-import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
+import { collectIssues } from "kzkt/simulation/rules/findings-pipeline";
 import { solveWithRetryStorm } from "kzkt/simulation/solver";
 
 import { buildEdgeSelection, buildGroupSelection, buildNodeSelection } from "@/board/store";
@@ -139,14 +139,14 @@ export const solveSeeded = (trafficFactor: number): SolveResult => {
  * matcher would never select, or a severity the rule does not declare, and the
  * panel showing it would prove nothing about what ships.
  */
-export const findingsAt = (trafficFactor: number): Issue[] => {
+export const issuesAt = (trafficFactor: number): Issue[] => {
   const scene = designScene();
   if (scene.name !== "design") throw new Error("designScene should return a design scene");
 
   const workload = scene.design.workload;
   if (!workload) throw new Error("the fixture scenario should carry a workload");
 
-  return collectFindings(
+  return collectIssues(
     rules,
     buildRuleContext(
       scene.design.design,

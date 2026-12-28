@@ -39,7 +39,7 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-const FINDING_TITLE = "Retries with no timeout";
+const ISSUE_TITLE = "Retries with no timeout";
 const POINTER_STEPS = 25;
 
 const screen = within(document.body);
@@ -76,7 +76,7 @@ const movePointerTo = async (
 const applyFromTheStatus = async (opening: "hover" | "press"): Promise<void> => {
   const input = await openTheWholePage(selectTheCallToTheLedger);
   if (!input) return;
-  await screen.findAllByText(FINDING_TITLE, undefined, AFTER_THE_SOLVE);
+  await screen.findAllByText(ISSUE_TITLE, undefined, AFTER_THE_SOLVE);
   const edgesBefore = readEdges();
 
   const status = await waitFor(() => {
@@ -97,11 +97,11 @@ const applyFromTheStatus = async (opening: "hover" | "press"): Promise<void> => 
   await input.userEvent.click(wrench);
   const apply = await screen.findByRole("button", { name: /^Apply (fix|anyway)$/ });
   await movePointerTo(input, atWrench, apply);
-  expect(screen.getByRole("dialog", { name: FINDING_TITLE })).toBeVisible();
+  expect(screen.getByRole("dialog", { name: ISSUE_TITLE })).toBeVisible();
   await input.userEvent.click(apply);
 
   await waitFor(() => {
-    expect(screen.queryAllByText(FINDING_TITLE)).toHaveLength(0);
+    expect(screen.queryAllByText(ISSUE_TITLE)).toHaveLength(0);
   });
   expect(readEdges()).not.toBe(edgesBefore);
 };

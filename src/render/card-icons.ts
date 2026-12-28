@@ -44,7 +44,7 @@ export const renderCardIcons = (
   pools: CardIconPools,
   projector: Projector,
   renderables: readonly RenderableNode[],
-  nodeFindings: ReadonlyMap<string, Issue>,
+  nodeIssues: ReadonlyMap<string, Issue>,
   tier: DetailTier,
   getFooterOpening: (nodeId: string) => number,
 ): void => {
@@ -79,7 +79,7 @@ export const renderCardIcons = (
       STATUS_BADGE_RADIUS * STATUS_BADGE_GLYPH_RATIO * projector.getScaleAt(renderable.position),
     );
 
-    const groups = buildStatusBadgeGroups(renderable.state, nodeFindings.get(renderable.id));
+    const groups = buildStatusBadgeGroups(renderable.state, nodeIssues.get(renderable.id));
     const badgeGroupCounts = toBadgeGroupCounts(groups);
 
     // The icon stays PER BADGE even though the colour is per group: the run

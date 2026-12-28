@@ -2,7 +2,7 @@ import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { hasChangeFix } from "kzkt/registry/rule";
 import { expect, waitFor, within } from "storybook/test";
 
-import { useFindings } from "@/components/canvas/findings-provider";
+import { useIssues } from "@/components/canvas/findings-provider";
 import { FixPreview } from "@/components/canvas/fix-preview";
 import { rules, scenarios } from "@/components/canvas/registry";
 import { useSolveInput } from "@/components/canvas/solution-provider";
@@ -35,7 +35,7 @@ interface FixOfProps {
 
 function FixOf({ ruleId, trafficFactor = 1, adjust }: FixOfProps) {
   const solvedTrafficFactor = useSolveInput().trafficFactor;
-  const finding = useFindings().find((each) => each.ruleId === ruleId);
+  const finding = useIssues().find((each) => each.ruleId === ruleId);
   const rule = rules.filter(hasChangeFix).find((each) => each.id === ruleId);
   if (solvedTrafficFactor !== trafficFactor) return null;
   if (!finding || !rule) return <p>The design has no issue of the rule {ruleId}.</p>;

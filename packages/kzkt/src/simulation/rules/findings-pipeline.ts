@@ -56,7 +56,7 @@ export const evaluateRules = (rules: readonly Rule[], context: RuleContext): Iss
   });
 
 /** A finding of the solver says that the figures have no end value, so it counts everywhere. */
-const isSolverFindingId = (ruleId: string): boolean => ruleId.startsWith("solve.");
+const isSolverIssueId = (ruleId: string): boolean => ruleId.startsWith("solve.");
 
 const toSubjectKey = ({ kind, id }: IssueSubject): string => `${kind}:${id}`;
 
@@ -84,7 +84,7 @@ const listCoveredKeys = (
  * A rule yields, on a node or an edge, to a rule of its `supersededBy` that is about the same one.
  * To the solver it yields everywhere. What fired counts, also where it yielded in its turn.
  */
-const findReportedFindings = (
+const findReportedIssues = (
   findings: readonly Issue[],
   rules: readonly Rule[],
   edges: readonly Edge[],
@@ -98,7 +98,7 @@ const findReportedFindings = (
     if (superseders.length === 0) return [finding];
     const isEverywhere = superseders.some(
       (other) =>
-        isSolverFindingId(other.ruleId) &&
+        isSolverIssueId(other.ruleId) &&
         !off.some(({ rule, at }) => rule === other.ruleId && at === undefined),
     );
     if (isEverywhere) return [];
@@ -131,15 +131,15 @@ const compareByRank = (left: Issue, right: Issue): number =>
  *
  * `compareByRank` is total, so the merge order below cannot leak into the result — the
  * two lists could be concatenated either way round and this would return the
- * same sequence. Sorting in place is safe because `findReportedFindings` already
+ * same sequence. Sorting in place is safe because `findReportedIssues` already
  * returned a fresh array; `toSorted` would say so more plainly but is ES2023,
  * and this project's lib is ES2022 on purpose.
  */
-export const collectFindings = (rules: readonly Rule[], context: RuleContext): Issue[] =>
-  collectSplitFindings(rules, context, []).findings;
+export const collectIssues = (rules: readonly Rule[], context: RuleContext): Issue[] =>
+  collectSplitIssues(rules, context, []).findings;
 
 /** The part of a finding that `ignore` switches off, and the part that counts. */
-export const splitFinding = (
+export const splitIssue = (
   finding: Issue,
   entries: readonly IgnoreEntry[],
 ): { counted: Issue | undefined; ignored: Issue | undefined } => {
@@ -167,20 +167,20 @@ export interface SplitIssues {
  * places, so the general one does not come back, and before the failing nodes are placed, so that a
  * node goes with its own cause.
  */
-export const collectSplitFindings = (
+export const collectSplitIssues = (
   rules: readonly Rule[],
   context: RuleContext,
   ignore: readonly IgnoreEntry[],
   /** What is switched off and stays in the findings, as the config file's rules do in a report. */
   offElsewhere: readonly IgnoreEntry[] = [],
 ): SplitIssues => {
-  const reported = findReportedFindings(
+  const reported = findReportedIssues(
     [...context.solution.findings, ...evaluateRules(rules, context)],
     rules,
     context.design.edges,
     [...ignore, ...offElsewhere],
   );
-  const parts = reported.map((finding) => splitFinding(finding, ignore));
+  const parts = reported.map((finding) => splitIssue(finding, ignore));
   const counted = parts.flatMap((part) => part.counted ?? []).sort(compareByRank);
   const ignored = parts.flatMap((part) => part.ignored ?? []).sort(compareByRank);
 
@@ -196,13 +196,13 @@ export const collectSplitFindings = (
 /**
  * The one finding to show on each subject, for a surface with room for one mark.
  *
- * Takes what `collectFindings` returned, in the order it returned it — "worst"
+ * Takes what `collectIssues` returned, in the order it returned it — "worst"
  * is defined as "first", not recomputed. That is the whole reason this lives
  * beside `compareByRank` rather than in a renderer: a mark on the board and the panel's
  * top row disagreeing about which finding matters most would be two rankings,
  * and the second one would be the one nobody knew existed.
  */
-export const buildWorstFindingBySubject = (
+export const buildWorstIssueBySubject = (
   ranked: readonly Issue[],
   kind: IssueSubject["kind"],
 ): ReadonlyMap<string, Issue> =>
@@ -229,7 +229,7 @@ export interface IssuesComparison {
  * the one that dropped out and still holds for the user, correctly, as
  * neither cleared nor newly appeared.
  */
-export const compareFindings = (
+export const compareIssues = (
   before: readonly Issue[],
   after: readonly Issue[],
 ): IssuesComparison => {

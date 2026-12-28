@@ -6,7 +6,7 @@ import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
-import { useFindings } from "@/components/canvas/findings-provider";
+import { useIssues } from "@/components/canvas/findings-provider";
 import { FixPreview } from "@/components/canvas/fix-preview";
 
 import type { Design } from "kzkt/design/design";
@@ -43,7 +43,7 @@ const inARow = (storeReplicas: number): Design => ({
 });
 
 function WaitFix() {
-  const finding = useFindings().find((each) => each.ruleId === RULE_ID);
+  const finding = useIssues().find((each) => each.ruleId === RULE_ID);
   const rule = buildRuleRegistry()
     .filter(hasChangeFix)
     .find((each) => each.id === RULE_ID);

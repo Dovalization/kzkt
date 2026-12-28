@@ -19,8 +19,8 @@ import {
 } from "@/components/ui/panel";
 import { formatCount, formatUtilisation, plural } from "@/shared/lib/format";
 
-import { useFindings, useFindingsWithheld } from "../findings-provider";
-import { IssueRow, SEVERITY_ICON, useShowFinding } from "../issues-panel";
+import { useIssues, useIssuesWithheld } from "../findings-provider";
+import { IssueRow, SEVERITY_ICON, useShowIssue } from "../issues-panel";
 import { useSolvedDesign } from "../solution-provider";
 import { placeBesideTheInspector } from "./beside-the-inspector";
 import { SilentCallers } from "./cause-line";
@@ -132,9 +132,9 @@ export function NodeStatusSection({
   nameAs,
   form = "section",
 }: NodeStatusSectionProps) {
-  const findings = useFindings().filter(isOnThisNode(node.id));
+  const findings = useIssues().filter(isOnThisNode(node.id));
   const design = useSolvedDesign();
-  const isWithheld = useFindingsWithheld();
+  const isWithheld = useIssuesWithheld();
 
   const noEndValue = useNoEndValue(node.id);
   const shedTick = shedAbove < 1 ? shedAbove : undefined;
@@ -291,7 +291,7 @@ export function IssuesLine({ findings }: IssuesLineProps) {
 
 /** "2 issues", with the shape of the worst of them, which opens them and their fixes. */
 export function Issues({ findings }: IssuesProps) {
-  const show = useShowFinding();
+  const show = useShowIssue();
   const worst = findings[0];
   if (!worst) return null;
   const Icon = SEVERITY_ICON[worst.severity];

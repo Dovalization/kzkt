@@ -20,7 +20,7 @@ import { cn } from "@/shared/utils/cn";
 
 import { FileGroup, FileRow } from "./file-group";
 import { findBottomPanelTab } from "./find-bottom-panel-tab";
-import { useFindings, useFindingsWithheld, useIgnoredIssues } from "./findings-provider";
+import { useIgnoredIssues, useIssues, useIssuesWithheld } from "./findings-provider";
 import { FixAction, getFixLabel } from "./fix-action";
 import { ConfigLines, IgnoredGroup } from "./ignored-group";
 import { useInteractionStore } from "./interaction-provider";
@@ -80,7 +80,7 @@ interface IssueRowProps {
 }
 
 /** Selects what a finding is about, which the inspector then shows. */
-export function useShowFinding(): (finding: Issue) => void {
+export function useShowIssue(): (finding: Issue) => void {
   const interaction = useInteractionStore();
 
   return (finding: Issue) => {
@@ -97,9 +97,9 @@ export function useShowFinding(): (finding: Issue) => void {
 }
 
 export function IssuesPanel() {
-  const findings = useFindings();
-  const isWithheld = useFindingsWithheld();
-  const show = useShowFinding();
+  const findings = useIssues();
+  const isWithheld = useIssuesWithheld();
+  const show = useShowIssue();
   const { ignoredSlips, ...fileLines } = useFileLinesByIgnore();
   const ignored = useIgnoredIssues();
   const hasFileLines = fileLines.slips.length > 0;

@@ -1578,18 +1578,18 @@ describe("a cycle", () => {
     // The divergence-reducer fix: neither node in this loop declares a
     // capacity, so the old reducer named nothing (`subjects: []`). It now
     // falls back to the node carrying the most load.
-    const divergingFinding = result.findings.find((f) => f.ruleId === "solve.did-not-converge");
-    expect(divergingFinding?.subjects.length).toBeGreaterThan(0);
+    const divergingIssue = result.findings.find((f) => f.ruleId === "solve.did-not-converge");
+    expect(divergingIssue?.subjects.length).toBeGreaterThan(0);
     expect(result.divergence?.nodeId).toBeTruthy();
 
     // Nothing here declares a ceiling, so the finding names the loop and every node on it. A growth
     // per pass is about the method rather than the design, so it is not quoted.
     expect(result.divergence?.kind).toBe("growth-per-iteration");
-    expect(divergingFinding?.subjects.map((subject) => subject.id).sort()).toEqual([
+    expect(divergingIssue?.subjects.map((subject) => subject.id).sort()).toEqual([
       "client",
       "echo",
     ]);
-    expect(divergingFinding?.message).toMatch(
+    expect(divergingIssue?.message).toMatch(
       /send load to each other, and neither has a capacity limit, so the load grows with no end\.$/,
     );
   });
@@ -2905,13 +2905,13 @@ describe("traffic the design cannot carry", () => {
     const base = chain();
     return { ...base, edges: base.edges.map((each) => ({ ...each, ...values[each.id] })) };
   };
-  const findUnknownClassFinding = (design: Design) =>
+  const findUnknownClassIssue = (design: Design) =>
     solve(at(1, design), components).findings.find(
       (each) => each.ruleId === "solve.unknown-request-class",
     );
 
   it("names each edge value keyed to a request class the workload does not declare", () => {
-    const finding = findUnknownClassFinding(
+    const finding = findUnknownClassIssue(
       withEdgeValues({
         "client-api": { carries: ["read"] },
         "api-db": {
@@ -2931,7 +2931,7 @@ describe("traffic the design cannot carry", () => {
   });
 
   it("says an edge still carries traffic when its list names one declared class", () => {
-    const finding = findUnknownClassFinding(
+    const finding = findUnknownClassIssue(
       withEdgeValues({ "client-api": { carries: ["default", "read"] } }),
     );
 
@@ -2942,7 +2942,7 @@ describe("traffic the design cannot carry", () => {
 
   it("names a node rate limit keyed to a request class the workload does not declare", () => {
     const base = chain();
-    const finding = findUnknownClassFinding({
+    const finding = findUnknownClassIssue({
       ...base,
       nodes: base.nodes.map((each) =>
         each.id === "api"
@@ -2958,7 +2958,7 @@ describe("traffic the design cannot carry", () => {
   });
 
   it("names an edge by its ends even when it has a label", () => {
-    const finding = findUnknownClassFinding(
+    const finding = findUnknownClassIssue(
       withEdgeValues({
         "client-api": {
           label: "Storefront calls",

@@ -4,7 +4,7 @@ import { parseDesignText } from "kzkt/design/format/text";
 import { findIntegrityProblems } from "kzkt/design/integrity";
 import { REGISTRY_VERSION } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
-import { collectSplitFindings, type SplitIssues } from "kzkt/simulation/rules/findings-pipeline";
+import { collectSplitIssues, type SplitIssues } from "kzkt/simulation/rules/findings-pipeline";
 import { solveWithRetryStorm } from "kzkt/simulation/solver";
 
 import { getNodeDisplayName } from "../design/display-name";
@@ -177,12 +177,12 @@ const solveAt = (
 ): SolveResult =>
   solveWithRetryStorm({ design, workload, registryVersion: REGISTRY_VERSION }, { components });
 
-const getFindings = (
+const getIssues = (
   design: Design,
   workload: WorkloadInput,
   { components, rules, ignoredRules = new Set() }: CheckOptions,
 ): SplitIssues =>
-  collectSplitFindings(
+  collectSplitIssues(
     rules,
     buildRuleContext(design, solveAt(design, workload, components), components, workload),
     resolveDesignIgnores(design.ignore).entries,
@@ -215,13 +215,13 @@ export function checkDesign(source: DesignSource, options: CheckOptions): CheckR
     const named = options.gateProfiles ?? [];
     const profiles =
       named.length === 0
-        ? [{ profile: undefined, ...getFindings(read.design, read.workload, options) }]
+        ? [{ profile: undefined, ...getIssues(read.design, read.workload, options) }]
         : named.map((profileId): CheckedProfile => {
             const scoped = withProfile(read.workload, profileId);
             if (scoped === undefined) {
               throw new ConfiguredProfileMissing(profileId, design.designPath);
             }
-            return { profile: profileId, ...getFindings(read.design, scoped, options) };
+            return { profile: profileId, ...getIssues(read.design, scoped, options) };
           });
 
     return {

@@ -6,7 +6,7 @@ import { Severity } from "kzkt/registry/rule";
 import { describe, expect, it } from "vitest";
 
 import { StatusIcon } from "@/components/canvas/status-icon";
-import { BY_STATUS, getFindingIcon } from "@/render/type-icons";
+import { BY_STATUS, getIssueIcon } from "@/render/type-icons";
 
 const markupFor = (status: NodeStatus): string =>
   renderToStaticMarkup(createElement(StatusIcon, { status }));
@@ -24,14 +24,14 @@ describe("the frame's status icon", () => {
   it.each(sameAsTheDisc)("is the board's disc for a %s", (severity) => {
     const markup = renderToStaticMarkup(createElement(StatusIcon, { severity }));
 
-    expect(markup).toContain(`lucide-${getFindingIcon(severity).name}`);
+    expect(markup).toContain(`lucide-${getIssueIcon(severity).name}`);
   });
 
   it("is a triangle for a warning, where the disc draws only the mark", () => {
     const markup = renderToStaticMarkup(createElement(StatusIcon, { severity: "warn" }));
 
     expect(markup).toContain("lucide-triangle-alert");
-    expect(getFindingIcon("warn").name).toBe("warning-mark");
+    expect(getIssueIcon("warn").name).toBe("warning-mark");
   });
 
   it("is nothing for a status the board gives no badge", () => {

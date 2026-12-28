@@ -162,8 +162,8 @@ export const getFlowTracks = (
  * one — and the anchor is what keeps it small, since slot 0 sits exactly where a
  * lone mark sits and only the marks after it move.
  */
-export const buildEdgeBadgeKinds = (edge: Edge, hasFinding: boolean): EdgeBadgeKind[] => [
-  ...(hasFinding ? (["finding"] as const) : []),
+export const buildEdgeBadgeKinds = (edge: Edge, hasIssue: boolean): EdgeBadgeKind[] => [
+  ...(hasIssue ? (["finding"] as const) : []),
   ...(edge.mode !== "async" ? [] : edge.awaited ? (["awaited"] as const) : (["async"] as const)),
 ];
 

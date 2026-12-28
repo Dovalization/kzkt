@@ -3,7 +3,7 @@ import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { parseDesignText } from "kzkt/design/format/text";
 import { COMPONENT_REGISTRY, REGISTRY_VERSION, RULES } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
-import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
+import { collectIssues } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -18,7 +18,7 @@ import type { DesignSource } from "kzkt/cli/check";
  * pitch is that your build fails for the reason the tool showed you. So this
  * does not assert a list of findings written down here, which would drift the
  * first time a rule changed and pass while both sides were wrong together. It
- * runs the APP's own path — `solve` then `collectFindings(ruleContext(...))`,
+ * runs the APP's own path — `solve` then `collectIssues(ruleContext(...))`,
  * exactly as `findings-provider.tsx` composes them — and compares.
  */
 
@@ -56,7 +56,7 @@ const asTheAppWould = (name: string) => {
     { components: COMPONENT_REGISTRY },
   );
 
-  return collectFindings(RULES, buildRuleContext(design, solution, COMPONENT_REGISTRY, workload));
+  return collectIssues(RULES, buildRuleContext(design, solution, COMPONENT_REGISTRY, workload));
 };
 
 const checked = (name: string) =>

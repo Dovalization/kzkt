@@ -11,7 +11,7 @@ import { cn } from "@/shared/utils/cn";
 import { setBottomPanelOpen, useIsBottomPanelOpen } from "./board-preferences";
 import { useRepositoryBinding } from "./design-provider";
 import { BOTTOM_PANEL_ATTRIBUTE } from "./find-bottom-panel-tab";
-import { useFindings } from "./findings-provider";
+import { useIssues } from "./findings-provider";
 import { HistoryPanel } from "./history-panel";
 import { IssuesPanel } from "./issues-panel";
 import { useFileLinesByIgnore } from "./use-file-lines-by-ignore";
@@ -110,7 +110,7 @@ interface TabDefinition {
 export function BottomPanel() {
   // Here and not in the inspector, which mounts again with each selection.
   useKeptFocus();
-  const findings = useFindings();
+  const findings = useIssues();
   const issueCount = findings.length + useFileLinesByIgnore().slips.length;
   const { activeId, select, isCollapsed, toggleCollapsed, setPanelHeight } = usePanelShell();
   const panelRef = useRef<HTMLElement>(null);

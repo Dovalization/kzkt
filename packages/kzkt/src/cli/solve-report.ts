@@ -1,6 +1,6 @@
 import { APPROXIMATE_SIGN, formatPastBreakErrorRate } from "kzkt/simulation/figure-format";
 import { toPastBreakFigure } from "kzkt/simulation/past-the-break";
-import { splitFinding } from "kzkt/simulation/rules/findings-pipeline";
+import { splitIssue } from "kzkt/simulation/rules/findings-pipeline";
 import { STATUS_LABEL } from "kzkt/simulation/status-label";
 import { findUnsettledNodes } from "kzkt/simulation/unsettled-nodes";
 
@@ -397,13 +397,13 @@ const formatTable = (rows: readonly NodeRow[], paint: Paint): string => {
  * The findings about a solve that did not converge come first: a figure from an
  * arbitrary iteration is not an answer.
  */
-const UNSETTLED_FINDINGS = new Set([
+const UNSETTLED_ISSUES = new Set([
   "solve.did-not-converge",
   "solve.oscillates",
   "solve.still-converging",
 ]);
 
-const formatFindingLines = (findings: readonly Issue[], paint: Paint): string[] =>
+const formatIssueLines = (findings: readonly Issue[], paint: Paint): string[] =>
   findings.map((finding) =>
     wrap(
       `${paint(SEVERITY_WORD[finding.severity], SEVERITY_TONE[finding.severity])}  ${finding.message} ${paint(`(${finding.ruleId})`, "dim")}`,
@@ -476,11 +476,11 @@ export const formatSolvedDesign = (
   const { design, workload, solution } = solved;
   const isConverged = solution.status === "converged";
   const { entries } = resolveDesignIgnores(design.ignore);
-  const solverFindings = solution.findings
+  const solverIssues = solution.findings
     .filter((finding) => finding.ruleId.startsWith("solve."))
-    .flatMap((finding) => splitFinding(finding, entries).counted ?? []);
-  const unsettled = solverFindings.filter((finding) => UNSETTLED_FINDINGS.has(finding.ruleId));
-  const others = solverFindings.filter((finding) => !UNSETTLED_FINDINGS.has(finding.ruleId));
+    .flatMap((finding) => splitIssue(finding, entries).counted ?? []);
+  const unsettled = solverIssues.filter((finding) => UNSETTLED_ISSUES.has(finding.ruleId));
+  const others = solverIssues.filter((finding) => !UNSETTLED_ISSUES.has(finding.ruleId));
   const rows = buildNodeRows(solved, components);
   const { system } = solution;
   const busiest = formatBusiestNode(rows);
@@ -500,7 +500,7 @@ export const formatSolvedDesign = (
             ),
             "red",
           ),
-          ...formatFindingLines(unsettled, paint),
+          ...formatIssueLines(unsettled, paint),
           "",
         ]),
     formatFigure("Traffic in", formatTrafficIn(workload)),
@@ -531,7 +531,7 @@ export const formatSolvedDesign = (
     paint(wrap(formatInputsLine(rows), "  "), "dim"),
     ...(others.length === 0
       ? []
-      : ["", "The solver also says:", ...formatFindingLines(others, paint)]),
+      : ["", "The solver also says:", ...formatIssueLines(others, paint)]),
     "",
   ].join("\n");
 };

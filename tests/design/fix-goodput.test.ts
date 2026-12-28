@@ -1,5 +1,5 @@
 import { applyCommand } from "kzkt/design/commands";
-import { resolveFixForFinding } from "kzkt/design/fix";
+import { resolveFixForIssue } from "kzkt/design/fix";
 import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import {
   buildComponentRegistry,
@@ -9,7 +9,7 @@ import {
 import { hasChangeFix } from "kzkt/registry/rule";
 import { servesLess } from "kzkt/simulation/figure-moves";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
-import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
+import { collectIssues } from "kzkt/simulation/rules/findings-pipeline";
 import { solve } from "kzkt/simulation/solver";
 import { describe, expect, it } from "vitest";
 
@@ -69,7 +69,7 @@ const findByRule = (
   workload: WorkloadInput,
 ) => {
   const context = buildRuleContext(design, solution, components, workload, 16);
-  return collectFindings(rules, context).find((each) => each.ruleId === ruleId);
+  return collectIssues(rules, context).find((each) => each.ruleId === ruleId);
 };
 
 const LEDGER_CALL = { kind: "edge", id: "history-ledger" } as const;
@@ -107,7 +107,7 @@ describe("a fix that clears its finding and serves less", () => {
 
     const rule = rules.filter(hasChangeFix).find((each) => each.id === finding?.ruleId);
     if (!finding || !rule) throw new Error("the corpus should carry the rule, with its fix");
-    expect(() => resolveFixForFinding(rule, finding, design, components, solution, input)).toThrow(
+    expect(() => resolveFixForIssue(rule, finding, design, components, solution, input)).toThrow(
       expect.objectContaining({ reason: "beyondCapacity" }),
     );
   });

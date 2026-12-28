@@ -1,6 +1,6 @@
 import { RULES } from "kzkt/registry/loader";
 import { RENAMED_RULE_IDS, RETIRED_RULE_IDS } from "kzkt/registry/renamed-rule-ids";
-import { SOLVE_FINDING_CATALOGUE } from "kzkt/simulation/solver";
+import { SOLVE_ISSUE_CATALOGUE } from "kzkt/simulation/solver";
 
 import { listSwitchableIds, REASONS_TO_STAY_ON } from "./config";
 import { FILE_ISSUES } from "./file-issues";
@@ -11,7 +11,7 @@ import type { IgnoreEntry } from "kzkt/design/design";
 /** The titles of everything that an `ignore` entry can name. */
 const TITLES: ReadonlyMap<string, string> = new Map([
   ...RULES.map((rule) => [rule.id, rule.title] as const),
-  ...[...SOLVE_FINDING_CATALOGUE, ...FILE_ISSUES].map(
+  ...[...SOLVE_ISSUE_CATALOGUE, ...FILE_ISSUES].map(
     (issue) => [issue.ruleId, issue.title] as const,
   ),
 ]);

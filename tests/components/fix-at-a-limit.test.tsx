@@ -5,7 +5,7 @@ import { hasChangeFix } from "kzkt/registry/rule";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
-import { useFindings } from "@/components/canvas/findings-provider";
+import { useIssues } from "@/components/canvas/findings-provider";
 import { FixPreview } from "@/components/canvas/fix-preview";
 import { useInteraction } from "@/components/canvas/interaction-provider";
 
@@ -61,7 +61,7 @@ const behindApp = (target: Partial<NodeInstance>, call: Partial<Edge> = {}): Des
 });
 
 function AtLimitFix({ rule }: { rule: ChangeRule }) {
-  const finding = useFindings().find(
+  const finding = useIssues().find(
     (each) => each.ruleId === rule.id && each.subjects[0]?.id === "target",
   );
   const selection = useInteraction((state) => state.selection);

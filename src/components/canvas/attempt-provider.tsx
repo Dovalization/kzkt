@@ -25,11 +25,11 @@ interface AttemptState {
   verdict: Verdict | undefined;
   isRevealed: boolean;
   submit: () => void;
-  hideFindings: () => void;
+  hideIssues: () => void;
   /**
    * Put the board back to the problem as authored, and close the gate.
    *
-   * Distinct from `hideFindings`, which only re-hides the findings — the design
+   * Distinct from `hideIssues`, which only re-hides the findings — the design
    * stays exactly as it was. That difference was invisible on a scenario
    * reopened in a later visit: `readAttempt` restores the saved design with no
    * announcement, so a `hard` starter can arrive as four nodes of its eight and
@@ -50,7 +50,7 @@ const NOT_A_SCENARIO: AttemptState = {
   verdict: undefined,
   isRevealed: false,
   submit: () => {},
-  hideFindings: () => {},
+  hideIssues: () => {},
   resetToStarter: () => {},
 };
 
@@ -97,7 +97,7 @@ export function AttemptProvider({ children }: AttemptProviderProps) {
     setSubmissions((previous) => [...previous, attempt]);
   }, [scenarioId, input]);
 
-  const hideFindings = useCallback(() => {
+  const hideIssues = useCallback(() => {
     setIsRevealed(false);
   }, []);
 
@@ -133,10 +133,10 @@ export function AttemptProvider({ children }: AttemptProviderProps) {
       verdict: buildVerdict(submissions, scenario, components, usdPerCostUnit),
       isRevealed,
       submit,
-      hideFindings,
+      hideIssues,
       resetToStarter,
     };
-  }, [scenario, submissions, isRevealed, submit, hideFindings, resetToStarter, usdPerCostUnit]);
+  }, [scenario, submissions, isRevealed, submit, hideIssues, resetToStarter, usdPerCostUnit]);
 
   return <AttemptContext value={value}>{children}</AttemptContext>;
 }

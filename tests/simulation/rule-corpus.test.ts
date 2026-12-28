@@ -3,7 +3,7 @@ import { parseDesignText } from "kzkt/design/format/text";
 import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
 import { evaluateRules } from "kzkt/simulation/rules/findings-pipeline";
-import { SOLVE_FINDING_CATALOGUE, solveWithRetryStorm } from "kzkt/simulation/solver";
+import { SOLVE_ISSUE_CATALOGUE, solveWithRetryStorm } from "kzkt/simulation/solver";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -930,7 +930,7 @@ describe("the shipped corpus", () => {
     // The popover shows them whole, and a longer text was not read.
     const countSentences = (text: string) => text.split(/(?<=[.!?])\s+/).length;
 
-    [...RULES, ...SOLVE_FINDING_CATALOGUE].forEach((each) => {
+    [...RULES, ...SOLVE_ISSUE_CATALOGUE].forEach((each) => {
       const name = "id" in each ? each.id : each.ruleId;
       expect(countSentences(each.meaning), name).toBeLessThanOrEqual(2);
       expect(countSentences(each.howToFix), name).toBeLessThanOrEqual(3);

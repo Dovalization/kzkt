@@ -1,6 +1,6 @@
 import { RULES } from "kzkt/registry/loader";
 import { RENAMED_RULE_IDS, RETIRED_RULE_IDS } from "kzkt/registry/renamed-rule-ids";
-import { SOLVE_FINDING_CATALOGUE } from "kzkt/simulation/solver";
+import { SOLVE_ISSUE_CATALOGUE } from "kzkt/simulation/solver";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 
@@ -110,7 +110,7 @@ const assertCanSwitchOff = (ids: readonly string[]): void => {
 export const listSwitchableIds = (): ReadonlySet<string> =>
   new Set([
     ...RULES.map((rule) => rule.id),
-    ...[...SOLVE_FINDING_CATALOGUE, ...FILE_ISSUES]
+    ...[...SOLVE_ISSUE_CATALOGUE, ...FILE_ISSUES]
       .filter((issue) => issue.isSwitchable)
       .map((issue) => issue.ruleId),
   ]);

@@ -53,11 +53,11 @@ export interface BoardViewState {
    * The worst finding naming each edge, keyed by edge id. Empty until the first
    * solve, and empty for a design nothing fired on.
    */
-  edgeFindings: ReadonlyMap<string, Issue>;
+  edgeIssues: ReadonlyMap<string, Issue>;
   /**
    * The marks each edge draws, in row order — the same map the hit test is given.
    *
-   * Resolved before it crosses this seam, like `edgeFindings`.
+   * Resolved before it crosses this seam, like `edgeIssues`.
    * Two lists would be two packings, and slot 2 only means the third mark if the
    * painter and the pointer agree about the first two.
    */
@@ -66,7 +66,7 @@ export interface BoardViewState {
    * The worst finding naming each NODE, for its badge row.
    *
    */
-  nodeFindings: ReadonlyMap<string, Issue>;
+  nodeIssues: ReadonlyMap<string, Issue>;
   /**
    * The cards whose footer is open, hold included. Decided upstream, because the pointer
    * reads the same set: bottom ports and bottom-side edge ends snap to it, and only the

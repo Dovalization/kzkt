@@ -1,6 +1,6 @@
 import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
-import { collectFindings } from "kzkt/simulation/rules/findings-pipeline";
+import { collectIssues } from "kzkt/simulation/rules/findings-pipeline";
 import { solveWithRetryStorm } from "kzkt/simulation/solver";
 import { describe, expect, it } from "vitest";
 
@@ -105,7 +105,7 @@ const firedRuleIds = ({ design: probed, workload }: Harness): string[] => {
     { components: COMPONENTS },
   );
 
-  return collectFindings(RULES, buildRuleContext(probed, solution, COMPONENTS, workload)).map(
+  return collectIssues(RULES, buildRuleContext(probed, solution, COMPONENTS, workload)).map(
     (finding) => finding.ruleId,
   );
 };

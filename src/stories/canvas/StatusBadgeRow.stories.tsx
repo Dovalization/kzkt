@@ -58,7 +58,7 @@ const state = (over: Partial<NodeState>): NodeState => ({
   ...over,
 });
 
-const errorFinding: Issue = {
+const errorIssue: Issue = {
   ruleId: "sync.without-timeout-into-saturated",
   severity: "error",
   subjects: [{ kind: "node", id: "api" }],
@@ -90,13 +90,13 @@ const ROWS: readonly Row[] = [
   {
     name: "A full pool, behind a finding and its errors: the widest row.",
     state: state({ status: "queueing", utilisation: 1, errorRate: 0.4, throughputRps: 1200 }),
-    finding: errorFinding,
+    finding: errorIssue,
     statusRow: "thread pool full",
   },
   {
     name: "Saturated. The status takes the usage row.",
     state: state({ status: "saturated", utilisation: 1.4, errorRate: 0.3, throughputRps: 1400 }),
-    finding: errorFinding,
+    finding: errorIssue,
     statusRow: "saturated ≥100% 140%",
   },
   {

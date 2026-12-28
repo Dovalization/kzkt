@@ -6,7 +6,7 @@ import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
-import { useFindings } from "@/components/canvas/findings-provider";
+import { useIssues } from "@/components/canvas/findings-provider";
 import { FixPreview } from "@/components/canvas/fix-preview";
 import { useInteraction } from "@/components/canvas/interaction-provider";
 
@@ -43,7 +43,7 @@ const storeBehindAFleet = (call: Partial<Edge>): Design => ({
 });
 
 function FixOf({ ruleId }: { ruleId: string }) {
-  const finding = useFindings().find((each) => each.ruleId === ruleId);
+  const finding = useIssues().find((each) => each.ruleId === ruleId);
   const rule = rules.find((each) => each.id === ruleId);
   const selection = useInteraction((state) => state.selection);
   return (

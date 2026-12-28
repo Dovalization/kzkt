@@ -1,4 +1,4 @@
-import { SOLVE_FINDING_CATALOGUE } from "kzkt/simulation/solver/solve";
+import { SOLVE_ISSUE_CATALOGUE } from "kzkt/simulation/solver/solve";
 
 import { COMPONENT_DOCUMENTS, RULE_DOCUMENTS, SCENARIO_DOCUMENTS } from "./generated";
 import {
@@ -57,7 +57,7 @@ export const buildRuleRegistry = (): Rule[] => {
   // failure nobody notices.
   assertNoSupersessionCycle(
     rules,
-    SOLVE_FINDING_CATALOGUE.map((finding) => finding.ruleId),
+    SOLVE_ISSUE_CATALOGUE.map((finding) => finding.ruleId),
     "registry/rules",
   );
 
