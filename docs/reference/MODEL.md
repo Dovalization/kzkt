@@ -1155,11 +1155,14 @@ their forms.
     | Designs                                                |  Cases | Board holds, simulation breaks | Board breaks, simulation holds |
     | ------------------------------------------------------ | -----: | -----------------------------: | -----------------------------: |
     | Random trees                                           |  9,000 |                     141 to 115 |                      108 to 87 |
-    | One caller and one target, 7 kinds of target           | 10,080 |                       28 to 28 |                     216 to 212 |
+    | One caller and one target, 7 kinds of target           | 10,080 |                       31 to 31 |                     214 to 210 |
     | One caller and one target, 5 kinds of call             |  5,040 |                       35 to 32 |                     107 to 137 |
     | Random trees, not seen                                 |  3,000 |                       46 to 36 |                       40 to 32 |
-    | One caller and one target, 7 kinds of target, not seen |  3,360 |                         8 to 8 |                       83 to 81 |
+    | One caller and one target, 7 kinds of target, not seen |  3,360 |                         7 to 7 |                       82 to 80 |
     | One caller and one target, 5 kinds of call, not seen   |  1,680 |                        15 to 2 |                       21 to 31 |
+
+    The 2 rows with 7 kinds of target were counted again on 2026-12-28, with a second try that goes
+    back to the same shard.
 
     A design with no call for a share gives the same figures as before: 0 of 20,053 such cases
     moved.
