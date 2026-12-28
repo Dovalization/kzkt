@@ -33,6 +33,7 @@ import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { components } from "./registry";
 import { RequestClassLatencies, useAnsweredNote } from "./request-class-latency";
 import { useScenario, useSolveInput } from "./solution-provider";
+import { TrafficRange } from "./traffic-range";
 import { TrafficReadout } from "./traffic-readout";
 
 /**
@@ -167,34 +168,24 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
 
         <TrafficReadout />
 
-        {/*
-          `--thumb` is the width of the thumb: its centre moves from half of it to the track's end
-          less half of it, and the marks and the numbers take the same path.
-        */}
-        <div className="min-w-0 [--thumb:1rem]">
-          <div className="relative h-8">
-            <input
-              type="range"
-              aria-label="Traffic multiplier"
-              min={TRAFFIC.min}
-              max={TRAFFIC.max}
-              step={TRAFFIC.step}
-              value={trafficFactor}
-              disabled={isSweeping}
-              onChange={(event) => {
-                interaction.getState().setTrafficFactor(event.target.valueAsNumber);
-              }}
-              className="absolute top-[7px] h-1 w-full cursor-pointer appearance-none rounded-full bg-border disabled:cursor-not-allowed disabled:opacity-50 [&::-moz-range-thumb]:size-(--thumb) [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-primary [&::-webkit-slider-thumb]:size-(--thumb) [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary"
-            />
-            <HeadroomPins
-              points={headroom.points ?? []}
-              isAnswered={!headroom.isRunning}
-              recoversUpTo={headroom.recoversUpTo}
-              band={band}
-              max={TRAFFIC.max}
-            />
-          </div>
-        </div>
+        <TrafficRange
+          label="Traffic multiplier"
+          value={trafficFactor}
+          max={TRAFFIC.max}
+          step={TRAFFIC.step}
+          isDisabled={isSweeping}
+          onChange={(factor) => {
+            interaction.getState().setTrafficFactor(factor);
+          }}
+        >
+          <HeadroomPins
+            points={headroom.points ?? []}
+            isAnswered={!headroom.isRunning}
+            recoversUpTo={headroom.recoversUpTo}
+            band={band}
+            max={TRAFFIC.max}
+          />
+        </TrafficRange>
 
         <div className="col-span-4 col-start-1 row-start-2 flex flex-wrap items-end gap-x-4 gap-y-3 @min-[90rem]:contents">
           <div className="flex w-40 flex-col gap-1">
