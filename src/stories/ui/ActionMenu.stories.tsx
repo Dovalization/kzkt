@@ -123,7 +123,7 @@ export const LinesAndANote: Story = {
 export const AHeading: Story = {
   args: {
     trigger: <Button variant="ghost" size="icon" aria-label="Account" />,
-    heading: "someone@example.test",
+    heading: { name: "Someone", line: "someone@example.test" },
     align: "end",
     groups: [
       [{ name: "Scenarios" }, { name: "Designs" }, { name: "Connections" }],

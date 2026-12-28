@@ -6,20 +6,14 @@ import { SquareDashedMousePointer, SquarePlus, Ungroup } from "lucide-react";
 
 import { planUngroup } from "@/board/interaction/keyboard-controls";
 import { buildNodeSelection } from "@/board/store";
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
-  ContextMenuTrigger,
-} from "@/components/ui/context-menu";
-import { MenuKeys } from "@/components/ui/menu-keys";
+import { ActionContextMenu } from "@/components/ui/action-menu";
 import { useKeyNames } from "@/components/ui/use-key-names";
 
 import { useDesign, useDesignStore } from "./design-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
-import { useSelectionActions } from "./selection-actions";
+import { toActionEntry, useSelectionActions } from "./selection-actions";
 
+import type { ActionEntry } from "@/components/ui/action-menu";
 import type { ReactNode, RefObject } from "react";
 
 /**
@@ -117,78 +111,59 @@ export function BoardContextMenu({ hostRef, children }: BoardContextMenuProps) {
   const selectAllKeys = [keyNames.primary, "A"];
   const paletteKeys = [keyNames.primary, keyNames.shift, "P"];
 
+  /*
+    Reset route is the one route control that is not a drag, and the reason it is the only
+    one: every other decision is made by putting something somewhere —
+    dropping an end on a dot chooses that port, sliding a run writes the
+    bend. Neither can say "no opinion" about the whole line, which is an
+    absence rather than a place. So it resets the whole entry — the board
+    chooses both ends again and writes them down, and the fixed ports and the bend go — rather than offering a row per
+    part; ten radio rows for four sides twice over is what a menu looks
+    like when it is doing a gesture's job. Since a bend outlives a move
+    (ADR-039), this is also the one way to straighten a line whose cards
+    have not moved.
+  */
+  const ungroupEntry: ActionEntry = {
+    name: "Ungroup",
+    icon: Ungroup,
+    keys: { shown: ungroupKeys, aria: "Meta+Shift+G Control+Shift+G" },
+    onSelect: ungroup,
+  };
+  const selectionEntries = [...actions.map(toActionEntry), ...(canUngroup ? [ungroupEntry] : [])];
+  const deleteEntry = toActionEntry(deleteAction);
+  /*
+    "Add a component" opens the palette rather than adding anything. A right-click has a point on
+    the board, so it could drop a component there — but which one, and a menu of nineteen
+    components inside a context menu is the browse this palette exists to be.
+  */
+  const boardEntries: ActionEntry[] = [
+    {
+      name: "Select all",
+      icon: SquareDashedMousePointer,
+      keys: { shown: selectAllKeys, aria: "Meta+A Control+A" },
+      onSelect: selectAll,
+    },
+    {
+      name: "Add a component",
+      icon: SquarePlus,
+      keys: { shown: paletteKeys, aria: "Meta+Shift+P Control+Shift+P" },
+      onSelect: addNode,
+    },
+  ];
+  const trigger = <div className="board" ref={hostRef} />;
+
+  const groups = hasSelection ? [selectionEntries] : [boardEntries];
+  const destructive = hasSelection ? deleteEntry : undefined;
+
   return (
-    <ContextMenu onOpenChange={handleOpenChange}>
-      <ContextMenuTrigger render={<div className="board" ref={hostRef} />}>
-        {children}
-      </ContextMenuTrigger>
-      <ContextMenuContent className="min-w-68" finalFocus={findFocusAfterClose}>
-        {/*
-          The one route control that is not a drag, and the reason it is the only
-          one: every other decision is made by putting something somewhere —
-          dropping an end on a dot chooses that port, sliding a run writes the
-          bend. Neither can say "no opinion" about the whole line, which is an
-          absence rather than a place. So it resets the whole entry — the board
-          chooses both ends again and writes them down, and the fixed ports and the bend go — rather than offering a row per
-          part; ten radio rows for four sides twice over is what a menu looks
-          like when it is doing a gesture's job. Since a bend outlives a move
-          (ADR-039), this is also the one way to straighten a line whose cards
-          have not moved.
-        */}
-        {actions.map(({ label, Icon, onSelect, isDisabled, detail, keys, ariaKeys }) => (
-          <ContextMenuItem
-            key={label}
-            aria-keyshortcuts={ariaKeys}
-            disabled={isDisabled}
-            onClick={onSelect}
-          >
-            <Icon />
-            {label}
-            {detail && <span className="ml-auto pl-5 text-xs text-muted-foreground">{detail}</span>}
-            {keys && <MenuKeys keys={keys} />}
-          </ContextMenuItem>
-        ))}
-        {canUngroup && (
-          <ContextMenuItem aria-keyshortcuts="Meta+Shift+G Control+Shift+G" onClick={ungroup}>
-            <Ungroup />
-            Ungroup
-            <MenuKeys keys={ungroupKeys} />
-          </ContextMenuItem>
-        )}
-        {hasSelection ? (
-          <>
-            <ContextMenuSeparator />
-            <ContextMenuItem
-              aria-keyshortcuts={deleteAction.ariaKeys}
-              onClick={deleteAction.onSelect}
-              variant="destructive"
-            >
-              <deleteAction.Icon />
-              {deleteAction.label}
-              {deleteAction.keys && <MenuKeys keys={deleteAction.keys} />}
-            </ContextMenuItem>
-          </>
-        ) : (
-          <>
-            <ContextMenuItem aria-keyshortcuts="Meta+A Control+A" onClick={selectAll}>
-              <SquareDashedMousePointer />
-              Select all
-              <MenuKeys keys={selectAllKeys} />
-            </ContextMenuItem>
-            <ContextMenuSeparator />
-            {/*
-              Opens the palette rather than adding anything. A right-click has a point on the
-              board, so it could drop a component there — but which one, and a menu of nineteen
-              components inside a context menu is the browse this palette exists to be.
-            */}
-            <ContextMenuItem aria-keyshortcuts="Meta+Shift+P Control+Shift+P" onClick={addNode}>
-              <SquarePlus />
-              Add a component
-              <MenuKeys keys={paletteKeys} />
-            </ContextMenuItem>
-          </>
-        )}
-      </ContextMenuContent>
-    </ContextMenu>
+    <ActionContextMenu
+      trigger={trigger}
+      onOpenChange={handleOpenChange}
+      finalFocus={findFocusAfterClose}
+      groups={groups}
+      destructive={destructive}
+    >
+      {children}
+    </ActionContextMenu>
   );
 }

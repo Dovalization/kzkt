@@ -12,14 +12,8 @@ import {
 } from "kzkt/simulation/workload";
 import { ChevronDown, Plus } from "lucide-react";
 
+import { ActionMenu } from "@/components/ui/action-menu";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { OptionText } from "@/components/ui/option-text";
 import { PanelCardFooter } from "@/components/ui/panel";
 
 import { useDesign, useDesignStore } from "../design-provider";
@@ -30,6 +24,7 @@ import { ReadWriteSlider } from "./read-write-slider";
 import { RequestsTable } from "./requests-table";
 import { ScenarioWorkloadPanel } from "./scenario-workload-panel";
 
+import type { ActionEntry } from "@/components/ui/action-menu";
 import type { WorkloadInput } from "kzkt/simulation/workload";
 
 export const ASSUMED_RATE_NOTE =
@@ -186,6 +181,21 @@ export function WorkloadPanel() {
     return !isAdding;
   };
 
+  const addEntries: ActionEntry[] = ADD_KINDS.map((kind) => ({
+    name: kind.label,
+    line: kind.help,
+    onSelect: () => {
+      addRequestClass(kind.value);
+    },
+  }));
+  const addTrigger = (
+    <Button variant="outline" className="gap-1.5 font-normal">
+      <Plus aria-hidden />
+      Add a request
+      <ChevronDown aria-hidden className="size-3.5 shrink-0" />
+    </Button>
+  );
+
   return (
     <div className="flex w-[30rem] flex-col">
       {pairSplit && (
@@ -213,27 +223,7 @@ export function WorkloadPanel() {
         />
       )}
       <div className={FOOT}>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={<Button variant="outline" className="gap-1.5 font-normal" />}
-          >
-            <Plus aria-hidden />
-            Add a request
-            <ChevronDown aria-hidden className="size-3.5 shrink-0" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent className="w-auto" finalFocus={handleMenuFocus}>
-            {ADD_KINDS.map((kind) => (
-              <DropdownMenuItem
-                key={kind.value}
-                onClick={() => {
-                  addRequestClass(kind.value);
-                }}
-              >
-                <OptionText label={kind.label} help={kind.help} />
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <ActionMenu trigger={addTrigger} groups={[addEntries]} finalFocus={handleMenuFocus} />
       </div>
       {copiedFromLabel !== undefined && (
         <PanelCardFooter>

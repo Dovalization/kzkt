@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 
 import { Component, type ReactNode } from "react";
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -39,6 +39,29 @@ const listenAsOtherTab = () => {
   };
   return { readHeardCount };
 };
+
+describe("the heading of the account menu", () => {
+  it("shows the account's name, with the email under it", async () => {
+    const user = userEvent.setup();
+    render(<AccountMenu name="Ada" email="ada@example.test" image={null} workspaceId="ada" />);
+
+    await user.click(screen.getByRole("button", { name: /^Account:/ }));
+
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByText("Ada")).toBeVisible();
+    expect(within(menu).getByText("ada@example.test")).toBeVisible();
+  });
+
+  it("shows the email alone when the account has no name", async () => {
+    const user = userEvent.setup();
+    render(<AccountMenu name={null} email="ada@example.test" image={null} workspaceId="ada" />);
+
+    await user.click(screen.getByRole("button", { name: /^Account:/ }));
+
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getAllByText("ada@example.test")).toHaveLength(1);
+  });
+});
 
 describe("signing out from the account menu", () => {
   it("does not leave where the server cannot be reached", async () => {

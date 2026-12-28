@@ -23,6 +23,7 @@ import { useDesign, useDesignStore } from "./design-provider";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { components } from "./registry";
 
+import type { ActionEntry } from "@/components/ui/action-menu";
 import type { Command } from "kzkt/design/history";
 import type { LucideIcon } from "lucide-react";
 
@@ -38,6 +39,24 @@ export interface SelectionAction {
   /** The same keys as `aria-keyshortcuts` writes them, for both platforms. */
   ariaKeys?: string;
 }
+
+/** A selection's action, as an entry of a menu. */
+export const toActionEntry = ({
+  label,
+  Icon,
+  onSelect,
+  isDisabled,
+  detail,
+  keys,
+  ariaKeys,
+}: SelectionAction): ActionEntry => ({
+  name: label,
+  icon: Icon,
+  onSelect,
+  ...(isDisabled !== undefined && { disabled: isDisabled }),
+  ...(detail !== undefined && { detail }),
+  ...(keys !== undefined && ariaKeys !== undefined && { keys: { shown: keys, aria: ariaKeys } }),
+});
 
 export interface SelectionActions {
   /** What can be done to the selected nodes. Empty when no node is selected. */
