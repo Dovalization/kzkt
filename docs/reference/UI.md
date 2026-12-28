@@ -1971,7 +1971,9 @@ kinds share the popup, the entry, the sizes and the grounds:
 - An entry has a name at 14 px and at most one line under it, at 12 px and quiet. The line is
   the description of the entry, not a part of its name. An entry is 32 px high, or 48 px with a
   line. There are 2 px between two entries, so that two grounds do not touch.
-- The pointer and the keyboard give an entry half of the accent ground.
+- The pointer and the keyboard give an entry half of the accent ground. After a key, the entry
+  also has a thin ring. A pointer move removes the ring.
+- Escape, a press outside or a choice closes the menu, and the focus goes back to the trigger.
 - A line between two entries separates two groups.
 - A note can come last, behind a line, at 12 px and quiet. It is the description of the menu.
 
@@ -1994,4 +1996,9 @@ the legend have the shape of the segmented control, and they use the same classe
 Two lists keep their own shape. "Add a component" is a window with a search field, and the icon
 of each entry is the component. The branch list is in the repository panel, and each row has a
 second button that deletes the branch. Both lists use the sizes, the grounds and the sign of the
-current entry.
+current entry. "Where it comes from" and the places for a new design are not menus, but they show
+their current one with the same sign.
+
+Rule `BD006` in `scripts/check-code-style.ts` refuses an import of the Base UI menu, select and
+context menu parts outside `src/components/ui`. Thus a third kind of menu cannot start in a
+feature.
