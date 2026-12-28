@@ -2061,7 +2061,7 @@ time to an answer or a failure. R0 is the median time to an answer at a twentiet
 and N is rps × (Z + R0) / 1000. So a calm loop offers the rate of the row. A think time of 1 s
 is people, and 100 ms is a busy caller. `docs/evidence/testbeds/waiting-clients/against-open-arrivals.ts`
 runs the rows that are in overload, at the seed of the error table. Each figure is of the entry.
-`tests/event-simulation/waiting-clients.test.ts` holds three of its findings.
+`tests/event-simulation/waiting-clients.test.ts` holds three of its issues.
 
 | Design              | Clients               | Offered | Answered | Errors |    p50 |
 | ------------------- | --------------------- | ------: | -------: | -----: | -----: |

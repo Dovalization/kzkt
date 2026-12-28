@@ -36,7 +36,7 @@ Copy the closest file in `packages/kzkt/registry/components/` and change it.
 - **A provisioned component states a cost weight**, `costUnits`. A sourced weight must agree with
   the price it cites. `docs/adr/020-cost-is-units-never-currency.md` says why it is units.
 - **`accepts` on a port only sorts the insertion menu.** It never blocks a connection. A
-  questionable topology gets a rule finding, not a refusal.
+  questionable topology gets a rule issue, not a refusal.
 - **A param that the solver reads names its field in `affects`**, and its range stays inside that
   field's domain. A text param has no `affects`.
 - **A changed figure on a shipped component moves the solver's output.** That needs the product
@@ -46,7 +46,7 @@ Copy the closest file in `packages/kzkt/registry/components/` and change it.
 
 Copy the closest file in `packages/kzkt/registry/rules/`.
 
-- **State the finding as the user sees it.** `message` is the one line on the board. `meaning`
+- **State the issue as the user sees it.** `message` is the one line on the board. `meaning`
   says what it means for the system, in one or two sentences, and does not repeat the message.
   `howToFix` says what a person can do, in one to three sentences. Check each claim against a solve:
   an earlier text recommended a repair that made the defect worse.

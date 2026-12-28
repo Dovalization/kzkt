@@ -115,6 +115,6 @@ version and drops the unstaged half without an error. Instead:
 
 `scripts/check-code-style.ts` reports rule ids. `code-style.md` names every id with its reason,
 including the boundary rules that ESLint cannot see (BD001 to BD005). A legacy list
-(`scripts/check-code-style.legacy.json`) holds the findings from the day a rule landed. Fix a new
-finding rather than list it. After you fix a listed one, `pnpm check:style-rules --prune-legacy`
+(`scripts/check-code-style.legacy.json`) holds the issues from the day a rule landed. Fix a new
+issue rather than list it. After you fix a listed one, `pnpm check:style-rules --prune-legacy`
 lowers the list to what the tree still finds; it never raises a count or adds an entry.

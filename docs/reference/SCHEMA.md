@@ -57,8 +57,8 @@ change to the schema.
   `timeoutMs` and `retry` are `ByRequestClass`: one value, or one value for each class. A timeline
   write fans out to 150 followers, and an analytics read on the same edge fans out once.
 
-The vector costs more solver code. It gives the finding that one number cannot give: "this store
-is at 320%, and 78% of that is analytics reads." That finding shows where to repair.
+The vector costs more solver code. It gives the issue that one number cannot give: "this store
+is at 320%, and 78% of that is analytics reads." That issue shows where to repair.
 
 **`networkMs` is the one numeric field on an edge that is not `ByRequestClass`.** The delay belongs
 to the link: a read and a write on the same route take the same round trip. The size of a payload
