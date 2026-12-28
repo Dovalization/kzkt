@@ -88,7 +88,7 @@ const applyFromTheStatus = async (opening: "hover" | "press"): Promise<void> => 
   const atIssues = await movePointerTo(input, { x: 640, y: 400 }, issuesButton);
   if (opening === "press") await input.userEvent.click(issuesButton);
   const issues = await screen.findByRole("dialog", { name: "Issues" });
-  expect(within(issues).getByText("on 2 edges")).toBeVisible();
+  expect(within(issues).getByText("on 2 calls")).toBeVisible();
 
   const wrench = within(issues).getByRole("button", {
     name: /^Preview fix for retries with no timeout/i,

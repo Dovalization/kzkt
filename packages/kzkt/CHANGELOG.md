@@ -5,6 +5,8 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ## Unreleased
 
+- **Messages say "call" where they said "edge".** The messages and the two texts of the rules about a
+  call, and `kzkt explain`, use one word for it. No rule fires differently, and the rule ids stay.
 - **A design can switch rules off.** The key `ignore` of a design file names rules, for the whole
   design or at one node or edge (FORMAT §5.11). `kzkt check` still reports what the list names, marked
   "(ignored in the design)", does not fail for it, and counts the places at the end. In SARIF they are

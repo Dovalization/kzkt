@@ -4,12 +4,12 @@ severity: error
 title: Messages lost with no error
 
 message: >-
-  This edge sends without waiting, and its target refuses work. Those
+  This call sends without waiting, and its target refuses work. Those
   messages are lost, and the caller never hears.
 
 meaning: >-
   Nobody waits for the response, so no error reaches the caller. The loss
-  shows on this edge and at the target, and not in the caller's figures.
+  shows on this call and at the target, and not in the caller's figures.
 
 howToFix: >-
   Give the target more capacity. Or make the call awaited, so that the caller

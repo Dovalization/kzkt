@@ -265,16 +265,16 @@ function StatusPanel({ now, figure, bar, after }: StatusPanelProps) {
 
 /**
  * Where a finding is about more than one thing, its fix reaches all of them: "on 3 nodes", "on 1 node
- * and 2 edges". A finding about this one thing alone has nothing to say.
+ * and 2 calls". A finding about this one thing alone has nothing to say.
  */
 const describeReach = (finding: Finding): string | undefined => {
   if (finding.subjects.length < 2) return undefined;
   const nodeCount = finding.subjects.filter((subject) => subject.kind === "node").length;
-  const edgeCount = finding.subjects.length - nodeCount;
+  const callCount = finding.subjects.length - nodeCount;
   const nodes = plural(nodeCount, "node", "nodes");
-  const edges = plural(edgeCount, "edge", "edges");
-  if (edgeCount === 0) return `on ${nodes}`;
-  return nodeCount === 0 ? `on ${edges}` : `on ${nodes} and ${edges}`;
+  const calls = plural(callCount, "call", "calls");
+  if (callCount === 0) return `on ${nodes}`;
+  return nodeCount === 0 ? `on ${calls}` : `on ${nodes} and ${calls}`;
 };
 
 /** The issues as the last line of a status's panel, below a cause that took the way out. */

@@ -41,7 +41,7 @@ const formatHeading = (id: string, title: string, severity: Severity, paint: Pai
 
 const FIX_SENTENCES = {
   change: (field: string) => `The board offers a fix: it sets \`${field}\` on the subject.`,
-  ask: (field: string) => `The app takes you to this field: \`${field}\`, on the edge.`,
+  ask: (field: string) => `The app takes you to this field: \`${field}\`, on the call.`,
 } satisfies Record<Fix["kind"], (field: string) => string>;
 
 const formatSupersession = ({ supersededBy = [] }: Rule): string[] => {
@@ -51,7 +51,7 @@ const formatSupersession = ({ supersededBy = [] }: Rule): string[] => {
     ...(ruleIds.length === 0
       ? []
       : [
-          `Not reported on a node or an edge that ${ruleIds.join(" or ")} is about, which says more. An issue on an edge is also about the node that it calls.`,
+          `Not reported on a node or a call that ${ruleIds.join(" or ")} is about, which says more. An issue on a call is also about the node that it calls.`,
         ]),
     ...(solverIds.length === 0
       ? []
