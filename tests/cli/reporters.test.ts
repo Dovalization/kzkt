@@ -38,8 +38,8 @@ const reportFor = (name: string): Report => {
 };
 
 describe("a rule that is new in this version", () => {
-  // The command line makes this list from `Rule.introducedIn`. No rule is new in
-  // 0.3.0, so this is where the note keeps a test.
+  // The command line makes this list from `Rule.introducedIn`. Which rules are new changes with
+  // each version, so the note keeps its test here.
   const reportOnly = (format: "human" | "github" | "sarif"): string => {
     const source = sourceFor("checkout.fan-out");
     const outcome = checkDesign(source, { components: COMPONENT_REGISTRY, rules: RULES });

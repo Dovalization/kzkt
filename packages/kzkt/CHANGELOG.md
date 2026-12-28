@@ -3,11 +3,10 @@
 What each version changes, for a team that gates on `kzkt check`. A version that changes what a
 rule fires on says so here, because a build can go red with no change to the design.
 
-## Unreleased
+## 0.4.0 (2026-12-28)
 
-- **The code says "issue", as the screen does.** For a program that imports the package: `Finding` is
-  `Issue`, `FindingSubject` is `IssueSubject`, `collectFindings` is `collectIssues` and
-  `SolveResult.findings` is `SolveResult.issues`. The command prints what it printed.
+- **The code says "issue", as the screen does.** For a program that imports the package:
+  `collectFindings` is now `collectIssues`, and `SolveResult.findings` is `SolveResult.issues`.
 - **Messages say "call" where they said "edge".** The messages and the two texts of the rules about a
   call, and `kzkt explain`, use one word for it. No rule fires differently, and the rule ids stay.
 - **A design can switch rules off.** The key `ignore` of a design file names rules, for the whole
@@ -104,7 +103,8 @@ rule fires on says so here, because a build can go red with no change to the des
 - **"Retries with no timeout" is a warning.** A build with the default `--fail-on=error` no longer
   fails for it.
 - **A new rule, `call.without-timeout`**, warns on each call that has no timeout and no retry, where
-  the caller holds a thread while it waits. A client is not such a caller.
+  the caller holds a thread while it waits. A client is not such a caller. It does not block in this
+  version.
 - **"Waiting with no timeout on a saturated node" is gone.** The full node has its own error now,
   at the node, and takes over the button that sizes it. An `ignore` list that names the old rule
   is accepted, and the command says that it is no longer a rule.
