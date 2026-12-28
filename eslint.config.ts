@@ -130,6 +130,7 @@ export default defineConfig([
     // Bundled by `pnpm build:package`. Linting a bundle reports on the source
     // twice and on `esbuild`'s output once, and only the source is editable.
     "packages/*/dist/**",
+    "packages/kzkt/standalone/**",
     "coverage/**",
     "node_modules/**",
     // A checkout of this repository for an agent. Its files are another branch.
