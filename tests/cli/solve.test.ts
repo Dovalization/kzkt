@@ -172,6 +172,16 @@ describe("kzkt solve", () => {
     expect(lineOf(output, rowOf(rowsFor(text), "mailer"))).toContain("≈");
   });
 
+  it("gives the errors of a retry storm, and those before it", () => {
+    const text = readFileSync(CHECKOUT, "utf8")
+      .replace("  rps: 1200\n", "  rps: 3000\n")
+      .replace("    timeoutMs: 36\n", "    timeoutMs: 24\n");
+
+    const { output } = solveCommand([planted("storm.design.yaml", text)]);
+
+    expect(output).toContain("  Errors      ≈100% in a retry storm, ≈70% before it\n");
+  });
+
   it("prints a design that no node strains without a ≈ or its note", () => {
     const { output } = solveCommand([CHECKOUT]);
 

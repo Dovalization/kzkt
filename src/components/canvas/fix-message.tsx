@@ -1,6 +1,7 @@
 import { getEdge } from "kzkt/design/lookup";
 import { formatErrorRate, formatErrorRateOf } from "kzkt/simulation/figure-format";
 import { servesLess } from "kzkt/simulation/figure-moves";
+import { formatStormShare } from "kzkt/simulation/storm-errors";
 import { TriangleExclamationPoint, X } from "lucide-react";
 
 import { toLinkedSubject } from "@/board/subject-links";
@@ -10,7 +11,7 @@ import { cn } from "@/shared/utils/cn";
 import { SubjectLink } from "./subject-link";
 
 import type { HigherLoadCheck } from "./use-higher-load-check";
-import type { HigherLoadLoss } from "@/simulation/higher-load-check";
+import type { HigherLoadLoss, LoadLoss } from "@/simulation/higher-load-check";
 import type { LargeSize } from "@/simulation/large-sizes";
 import type { MovedLimit } from "@/simulation/moved-limits";
 import type { Design } from "kzkt/design/design";
@@ -118,7 +119,7 @@ const NO_DOUBT_KINDS = new Set<FixMessage["kind"]>(["addsIssues", "failsElsewher
 export const readApplyTone = (message: FixMessage | undefined): MessageTone | "none" =>
   message === undefined || NO_DOUBT_KINDS.has(message.kind) ? "none" : MESSAGE_TONE[message.kind];
 
-export const describeHigherLoadLoss = (loss: HigherLoadLoss): string => {
+const describeLossBeforeStorm = (loss: LoadLoss): string => {
   const percentAtFrom = Math.round(loss.lossShareAtFrom * 100);
   const worstPercent = Math.round(loss.worstLossShare * 100);
   const amount =
@@ -127,6 +128,19 @@ export const describeHigherLoadLoss = (loss: HigherLoadLoss): string => {
       : `${worstPercent.toString()}%`;
   return `From ${loss.fromTrafficFactor.toString()}× the traffic, it serves ${amount} fewer requests.`;
 };
+
+const describeLossInStorm = (loss: LoadLoss): string => {
+  const shareAtFrom = formatStormShare(loss.lossShareAtFrom);
+  const worstShare = formatStormShare(loss.worstLossShare);
+  const amount = worstShare === shareAtFrom ? worstShare : `up to ${worstShare}`;
+  return `From ${loss.fromTrafficFactor.toString()}× the traffic, a retry storm can start with this fix. In the storm, it serves ${amount} fewer requests.`;
+};
+
+export const describeHigherLoadLoss = ({ beforeStorm, inStorm }: HigherLoadLoss): string =>
+  [
+    ...(beforeStorm ? [describeLossBeforeStorm(beforeStorm)] : []),
+    ...(inStorm ? [describeLossInStorm(inStorm)] : []),
+  ].join(" ");
 
 /** The figure to look at before a person buys ten times the size. */
 const LARGE_SIZE_CAUSE: Record<LargeSize["cause"], string> = {

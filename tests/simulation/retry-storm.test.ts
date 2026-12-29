@@ -1,4 +1,6 @@
-import { buildComponentRegistry } from "kzkt/registry/loader";
+import { buildComponentRegistry, buildRuleRegistry } from "kzkt/registry/loader";
+import { buildRuleContext } from "kzkt/simulation/rules/context";
+import { collectIssues } from "kzkt/simulation/rules/issues-pipeline";
 import { solve, solveWithRetryStorm } from "kzkt/simulation/solver";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
 import { describe, expect, it } from "vitest";
@@ -139,5 +141,27 @@ describe("a solve with what the retries can do", () => {
     const input = toInput(3000, { timeoutMs: 16, attempts: 3 });
 
     expect(solveWithRetryStorm(input, components)).toEqual(solveWithRetryStorm(input, components));
+  });
+});
+
+describe("the issue of a retry storm", () => {
+  it("gives the errors in the storm and before it", () => {
+    const input = toInput(3000, { timeoutMs: 16, attempts: 3 });
+    const solution = solveWithRetryStorm(input, components);
+    const context = buildRuleContext(
+      input.design,
+      solution,
+      components.components,
+      input.workload,
+      1,
+    );
+
+    const issue = collectIssues(buildRuleRegistry(), context).find(
+      ({ ruleId }) => ruleId === "retry.storm",
+    );
+
+    expect(issue?.message).toBe(
+      "Retries pile load onto a node that is full, so it refuses more calls and draws more retries. In the storm, ≈100% of the requests fail. Before it starts, fewer than 1% do.",
+    );
   });
 });

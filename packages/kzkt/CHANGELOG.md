@@ -3,6 +3,13 @@
 What each version changes, for a team that gates on `kzkt check`. A version that changes what a
 rule fires on says so here, because a build can go red with no change to the design.
 
+## Unreleased
+
+- **A retry storm gives both error shares.** `kzkt check` says how many requests fail in the storm and
+  how many fail before it starts, and `kzkt solve` says the same on its "Errors" line. Before, only
+  the share in the storm showed, with no word that it was one of two. The text of the message changes
+  in each format, so also in SARIF. No figure, rule id or exit code changes.
+
 ## 0.4.0 (2026-12-28)
 
 - **The code says "issue", as the screen does.** For a program that imports the package:

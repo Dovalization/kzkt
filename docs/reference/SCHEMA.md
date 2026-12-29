@@ -181,6 +181,10 @@ Two clauses read what `solveWithRetryStorm` finds, and a plain solve sets neithe
   calm state. The rules about the capacity of a node say `heldByStorm: false`, so that the storm is
   the one issue there.
 
+A rule can also give a `messageInStorm`. It follows the `message` where the figures are those of a
+retry storm. It names both shares of failed requests, `{inStorm}` and `{beforeStorm}`, and the solve
+fills them in. A share below 1% before the storm reads "fewer than 1%".
+
 Six clauses ask about request classes: `carries`, `carriesKind`, `fanout`, `hasRetry`,
 `hasTimeout` and `timeoutHeadroomMs`. They read only the classes that reach the edge, and one class
 must meet all of them. `rules/reach.ts` walks from the entry node of each class, and the rule

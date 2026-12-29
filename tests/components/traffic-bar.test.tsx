@@ -1,6 +1,10 @@
 import { render, screen } from "@testing-library/react";
+import { fromDesignDocument, toWorkload } from "kzkt/design/format/document";
+import { parseDesignText } from "kzkt/design/format/text";
 import { buildScenarioStarterDesign } from "kzkt/design/new-design";
 import { buildScenarioRegistry } from "kzkt/registry/loader";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { CanvasProviders } from "@/components/canvas/canvas-providers";
@@ -231,5 +235,56 @@ describe("what the bar gives up as it narrows", () => {
     );
 
     expect(screen.getByText(/^The request with the slowest p99 is \S[^.]*\.$/)).toBeTruthy();
+  });
+});
+
+/** Our own checkout design with a short timeout, at 2.5 times its traffic: its retries fill a store. */
+const buildStormScene = (): CanvasScene => {
+  const text = readFileSync(join(import.meta.dirname, "../../kzkt/checkout.design.yaml"), "utf8");
+  const { document } = parseDesignText(text);
+  const design = fromDesignDocument(document);
+  const workload = toWorkload(document);
+  if (!workload) throw new Error("the design should declare a workload");
+
+  return {
+    name: "design",
+    design: {
+      id: "design-id",
+      design: {
+        ...design,
+        edges: design.edges.map((edge) =>
+          edge.id === "orders-records" ? { ...edge, timeoutMs: 24 } : edge,
+        ),
+        scenarioId: undefined,
+      },
+      workload: { ...workload, rps: workload.rps * 2.5 },
+    },
+  };
+};
+
+describe("the errors figure, in a retry storm", () => {
+  it("says that it is of the storm, and gives the errors before it on hover", () => {
+    render(
+      <CanvasProviders scene={buildStormScene()}>
+        <TrafficBar />
+      </CanvasProviders>,
+    );
+
+    const errors = document.querySelector("[data-figure=errors]");
+
+    expect(errors).toHaveTextContent("≈100%about 100% errors in a retry storm");
+    expect(errors?.closest("[aria-describedby]")).toHaveAccessibleDescription(
+      "About 70% before the storm starts",
+    );
+  });
+
+  it("says nothing of a storm where the design is in none", () => {
+    render(
+      <CanvasProviders scene={buildOverloadedScene()}>
+        <TrafficBar />
+      </CanvasProviders>,
+    );
+
+    expect(screen.queryByText(/retry storm/)).toBeNull();
   });
 });

@@ -1,3 +1,4 @@
+import { findStormErrors, type StormErrors } from "../storm-errors";
 import { attachFailingNodes } from "./failing-nodes";
 import { isEmpty, matchSubjects } from "./matcher";
 
@@ -22,6 +23,16 @@ import type { Issue, IssueSubject } from "kzkt/simulation/output";
  */
 const SEVERITY_RANK: Record<Severity, number> = { error: 2, warn: 1, info: 0 };
 
+/** The message of a rule, with the errors of both states where the design is in a retry storm. */
+const writeMessage = (rule: Rule, stormErrors: StormErrors | undefined): string => {
+  if (rule.messageInStorm === undefined || stormErrors === undefined) return rule.message;
+  const { inStorm, beforeStorm } = stormErrors;
+  const inBothStates = rule.messageInStorm
+    .replace("{inStorm}", inStorm)
+    .replace("{beforeStorm}", beforeStorm);
+  return `${rule.message} ${inBothStates}`;
+};
+
 /**
  * One issue per rule, with every subject it matched listed on it.
  *
@@ -32,8 +43,9 @@ const SEVERITY_RANK: Record<Severity, number> = { error: 2, warn: 1, info: 0 };
  * A rule that matches nothing produces nothing. There is no "passed" issue —
  * an advisory surface listing what is fine is a surface nobody reads.
  */
-export const evaluateRules = (rules: readonly Rule[], context: RuleContext): Issue[] =>
-  rules.flatMap((rule) => {
+export const evaluateRules = (rules: readonly Rule[], context: RuleContext): Issue[] => {
+  const stormErrors = findStormErrors(context.solution);
+  return rules.flatMap((rule) => {
     const subjects = matchSubjects(rule.match, context);
     if (isEmpty(subjects)) return [];
 
@@ -48,12 +60,13 @@ export const evaluateRules = (rules: readonly Rule[], context: RuleContext): Iss
         severity: rule.severity,
         subjects: named,
         title: rule.title,
-        message: rule.message,
+        message: writeMessage(rule, stormErrors),
         meaning: rule.meaning,
         howToFix: rule.howToFix,
       },
     ];
   });
+};
 
 /** An issue of the solver says that the figures have no end value, so it counts everywhere. */
 const isSolverIssueId = (ruleId: string): boolean => ruleId.startsWith("solve.");
