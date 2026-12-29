@@ -88,3 +88,25 @@ describe("the order of the request classes", () => {
     });
   });
 });
+
+/** Both classes wait on the records for the same time. The orders wait longer on the ledger. */
+describe("a full pool, where two classes wait on one call for the same time", () => {
+  it.each([
+    { name: "checkout.design.yaml", trafficFactor: 3, waitsOn: "orders-ledger" },
+    { name: "checkout.fan-out", trafficFactor: 4.25, waitsOn: "orders-history" },
+    { name: "checkout.fan-out.design.yaml", trafficFactor: 4.25, waitsOn: "orders-history" },
+  ])("waits on the slower call, in $name", ({ name, trafficFactor, waitsOn }) => {
+    const subject = subjects.find((each) => each.name === name);
+    if (!subject) throw new Error(`the corpus should hold ${name}`);
+
+    const { edges, nodes } = solveWithRetryStorm(
+      inputOf(subject, subject.workload.requestClasses, trafficFactor),
+      components,
+    );
+
+    const { orders, browse } = edges["orders-records"]?.byRequestClass ?? {};
+    expect(orders?.waitMs).toEqual(browse?.waitMs);
+    expect(orders?.setsCallerWait?.p50).not.toBe(browse?.setsCallerWait?.p50);
+    expect(nodes.orders?.waitedOnEdgeId).toBe(waitsOn);
+  });
+});
