@@ -9,6 +9,7 @@ import { solveWithRetryStorm } from "kzkt/simulation/solver";
 
 import { getNodeDisplayName } from "../design/display-name";
 import { resolveDesignIgnores } from "./design-ignores";
+import { findPlacesBefore } from "./stricter";
 
 import type { Design, IgnoreEntry } from "kzkt/design/design";
 import type { DiscoveredDesign } from "kzkt/design/format/discover";
@@ -44,6 +45,8 @@ export interface CheckedProfile {
   issues: readonly Issue[];
   /** What the design's `ignore` list switches off. Reported, and never blocking. */
   ignored: readonly Issue[];
+  /** For each rule with a `stricterIn`: the places that its matcher of the version before finds. */
+  placesBefore: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
 export type CheckResult =
@@ -181,13 +184,23 @@ const getIssues = (
   design: Design,
   workload: WorkloadInput,
   { components, rules, ignoredRules = new Set() }: CheckOptions,
-): SplitIssues =>
-  collectSplitIssues(
-    rules,
-    buildRuleContext(design, solveAt(design, workload, components), components, workload),
-    resolveDesignIgnores(design.ignore).entries,
-    [...ignoredRules].map((rule) => ({ rule })),
+): SplitIssues & Pick<CheckedProfile, "placesBefore"> => {
+  const context = buildRuleContext(
+    design,
+    solveAt(design, workload, components),
+    components,
+    workload,
   );
+  return {
+    ...collectSplitIssues(
+      rules,
+      context,
+      resolveDesignIgnores(design.ignore).entries,
+      [...ignoredRules].map((rule) => ({ rule })),
+    ),
+    placesBefore: findPlacesBefore(rules, context),
+  };
+};
 
 /** One design file, solved at the workload it declares, never at a profile. */
 export const solveSource = (source: DesignSource, options: CheckOptions): SolvedSource => {

@@ -44,6 +44,7 @@ import {
 } from "./printable";
 import { formatGithubUnread, formatReport, type ReportFormat, toReport } from "./reporters";
 import { formatSolvedDesign } from "./solve-report";
+import { getCountedSeverity } from "./stricter";
 import { ansi, type Paint, plain } from "./terminal";
 import {
   findUnreadDesign,
@@ -380,12 +381,11 @@ const runCheck = (
     });
   });
 
-  const reportOnly = RULES.filter((rule) => rule.introducedIn === VERSION).map((rule) => rule.id);
   const report = toReport(
     outcomes,
     (path) => positions.get(path),
     { engine: VERSION, registry: REGISTRY_VERSION, rules: RULES_VERSION },
-    reportOnly,
+    RULES,
   );
 
   const writeInFormat = format === "human" ? write : writeReport;
@@ -396,16 +396,13 @@ const runCheck = (
   const blocking = BLOCKS_AT[failOn];
   const isBlocking =
     report.rejected.length > 0 ||
-    // Ignored rules, and rules new in this version, are still REPORTED — a team
+    // Ignored rules, and what this version made stricter, are still REPORTED — a team
     // turns the gate on, sees everything, and blocks only on what they agreed to
-    // block on. `Rule.introducedIn`.
-    report.annotations.some(
-      (each) =>
-        blocking.has(each.severity) &&
-        !each.isIgnored &&
-        !ignored.has(each.ruleId) &&
-        !reportOnly.includes(each.ruleId),
-    );
+    // block on.
+    report.annotations.some((each) => {
+      const counted = getCountedSeverity(each);
+      return counted !== undefined && blocking.has(counted) && !ignored.has(each.ruleId);
+    });
 
   return isBlocking ? FOUND : OK;
 };

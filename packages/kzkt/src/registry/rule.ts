@@ -395,6 +395,11 @@ export type AskFix = z.infer<typeof AskFix>;
 export const Fix = z.discriminatedUnion("kind", [ChangeFix, AskFix]);
 export type Fix = z.infer<typeof Fix>;
 
+/** A version of kzkt, as a rule file names it. */
+const KzktVersion = z.string().regex(/^\d+\.\d+\.\d+$/, {
+  message: "a kzkt version has three numbers, as in `0.5.0`",
+});
+
 export const Rule = SchemaFileBase.extend({
   schema: z.literal("kzkt/rule@1"),
   /** `solve.` marks an issue of the solver, so a rule that wore it would be listed as one. */
@@ -435,20 +440,40 @@ export const Rule = SchemaFileBase.extend({
    * adds it and does not block on it, so a team sees a new rule for one release before it can
    * fail their build. The next version blocks on it with no edit.
    */
-  introducedIn: z.string().optional(),
+  introducedIn: KzktVersion.optional(),
+  /**
+   * The kzkt version that raised `severity`, and the level before it. In that version an issue
+   * counts against `failOn` at the level before, and it is printed at `severity`.
+   */
+  raisedIn: z.strictObject({ version: KzktVersion, from: Severity }).optional(),
+  /**
+   * The kzkt version in which `match` began to find more, and the matcher before it. In that
+   * version `kzkt check` reports a place that `before` does not find, and does not block on it.
+   */
+  stricterIn: z.strictObject({ version: KzktVersion, before: Matcher }).optional(),
   fix: Fix.optional(),
-}).superRefine(({ fix, match }, ctx) => {
-  if (fix?.kind !== "ask" || fix.field !== "networkMs") return;
+})
+  .superRefine(({ severity, raisedIn }, ctx) => {
+    if (raisedIn === undefined) return;
+    if (Severity.options.indexOf(raisedIn.from) < Severity.options.indexOf(severity)) return;
+    ctx.addIssue({
+      code: "custom",
+      path: ["raisedIn", "from"],
+      message: `is \`${raisedIn.from}\`, which is not below the rule's \`${severity}\`. \`from\` is the level before the raise`,
+    });
+  })
+  .superRefine(({ fix, match }, ctx) => {
+    if (fix?.kind !== "ask" || fix.field !== "networkMs") return;
 
-  const isFieldMissing = match.kind === "edge" && match.where.edge.hasNetworkTime === false;
-  if (isFieldMissing) return;
-  ctx.addIssue({
-    code: "custom",
-    path: ["fix"],
-    message:
-      "asks for `networkMs`, so `match` must be about an edge with `hasNetworkTime: false`. Else the board leads to a figure that is there already",
+    const isFieldMissing = match.kind === "edge" && match.where.edge.hasNetworkTime === false;
+    if (isFieldMissing) return;
+    ctx.addIssue({
+      code: "custom",
+      path: ["fix"],
+      message:
+        "asks for `networkMs`, so `match` must be about an edge with `hasNetworkTime: false`. Else the board leads to a figure that is there already",
+    });
   });
-});
 export type Rule = z.infer<typeof Rule>;
 
 /** A rule whose fix the engine can work out. */
