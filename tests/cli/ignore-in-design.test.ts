@@ -60,7 +60,7 @@ describe("kzkt check with a list in the design", () => {
     plant("head", ignoring(NO_TIMEOUTS, WHOLE));
     expect(kzkt(...failOnWarn)).toBe(OK);
     expect(written()).toContain("(retry.without-timeout) (ignored in the design)");
-    expect(written()).toContain("Nothing to report.");
+    expect(written()).toContain("The check passes: 1 warning is ignored in the design.");
     expect(written()).toContain("4 places ignored in the designs.");
   });
 
@@ -68,7 +68,7 @@ describe("kzkt check with a list in the design", () => {
     plant("head", ignoring(NO_TIMEOUTS, ONE_CALL));
 
     expect(kzkt(...failOnWarn)).toBe(FOUND);
-    expect(written()).toContain("1 issue");
+    expect(written()).toContain("The check fails on 1 warning: failOn is warn (--fail-on).");
     expect(written()).toContain("1 place ignored in the designs.");
   });
 

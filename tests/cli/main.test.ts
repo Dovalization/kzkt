@@ -85,7 +85,7 @@ describe("kzkt check", () => {
     plant("collab.live-room", "infra/room/kzkt");
 
     expect(run(["check", "--format=human"], write)).toBe(OK);
-    expect(written()).toContain("Nothing to report.");
+    expect(written()).toContain("1 design read.\nThe check passes: nothing to report.\n");
   });
 
   it("exits 1 on an issue, naming the file and the rule", () => {

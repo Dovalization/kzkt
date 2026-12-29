@@ -44,7 +44,6 @@ import {
 } from "./printable";
 import { formatGithubUnread, formatReport, type ReportFormat, toReport } from "./reporters";
 import { formatSolvedDesign } from "./solve-report";
-import { getCountedSeverity } from "./stricter";
 import { ansi, type Paint, plain } from "./terminal";
 import {
   findUnreadDesign,
@@ -52,13 +51,13 @@ import {
   formatUnreadInCheck,
   type UnreadDesign,
 } from "./unread-design";
+import { type FailOnSource, readVerdict } from "./verdict";
 
 import type { DesignSource } from "./check";
 import type { Design } from "kzkt/design/design";
 import type { DesignDocument } from "kzkt/design/format/document";
 import type { PositionMap } from "kzkt/design/format/positions";
 import type { ParsedDocument } from "kzkt/design/format/text";
-import type { Severity } from "kzkt/registry/rule";
 
 /**
  * The shell around the engine — the half that is allowed to touch a disk.
@@ -329,17 +328,16 @@ const formatNoDesignIn = (root: string, paths: readonly string[], command: strin
     command,
   });
 
-const BLOCKS_AT: Record<FailOn, ReadonlySet<Severity>> = {
-  error: new Set<Severity>(["error"]),
-  warn: new Set<Severity>(["error", "warn"]),
-  never: new Set<Severity>(),
-};
-
 const toFormat = (args: Args): ReportFormat =>
   readChoice(args, "format", ["human", "sarif", "github"]) ??
   (process.env["GITHUB_ACTIONS"] === "true" ? "github" : "human");
 
 class UsageError extends Error {}
+
+const readFailOnSource = (asked: FailOn | undefined, config: CliConfig): FailOnSource => {
+  if (asked !== undefined) return "flag";
+  return config.failOn === undefined ? "default" : "config";
+};
 
 const runCheck = (
   root: string,
@@ -359,8 +357,8 @@ const runCheck = (
   for (const notice of notices) writeError(`kzkt: ${CONFIG_FILE}: ${notice}\n`);
 
   const { sources, unread } = readDesignFiles(root, args.paths);
-  writeUnreadNotes(unread, writeError, formatUnreadInCheck);
-  if (format === "github") writeReport(formatGithubUnread(unread));
+  writeUnreadNotes(unread, writeError, (file) => formatUnreadInCheck(file, VERSION));
+  if (format === "github") writeReport(formatGithubUnread(unread, VERSION));
   if (sources.length === 0) {
     writeError(`kzkt: no ${formatNoDesignIn(root, args.paths, "kzkt check")}\n`);
     return TOOL_ERROR;
@@ -388,23 +386,20 @@ const runCheck = (
     rules: RULES_VERSION,
   });
 
+  const verdict = readVerdict({
+    report,
+    failOn,
+    failOnSource: readFailOnSource(askedFailOn, config),
+    ignoredByConfig: ignored,
+    unreadCount: unread.length,
+    unsupportedCount: outcomes.filter((outcome) => outcome.kind === "unsupported").length,
+  });
+
   const writeInFormat = format === "human" ? write : writeReport;
-  writeInFormat(formatReport(report, format, paint));
+  writeInFormat(formatReport(report, format, paint, verdict.line));
 
   if (outcomes.some((outcome) => outcome.kind === "unsupported")) return TOOL_ERROR;
-
-  const blocking = BLOCKS_AT[failOn];
-  const isBlocking =
-    report.rejected.length > 0 ||
-    // Ignored rules, and what this version made stricter, are still REPORTED — a team
-    // turns the gate on, sees everything, and blocks only on what they agreed to
-    // block on.
-    report.annotations.some((each) => {
-      const counted = getCountedSeverity(each);
-      return counted !== undefined && blocking.has(counted) && !ignored.has(each.ruleId);
-    });
-
-  return isBlocking ? FOUND : OK;
+  return verdict.isFailing ? FOUND : OK;
 };
 
 const toDiffFormat = (args: Args): DiffFormat =>
