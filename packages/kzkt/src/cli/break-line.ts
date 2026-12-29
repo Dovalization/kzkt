@@ -7,9 +7,6 @@ import { buildNodeNames, type SolvedDesign } from "./solve-report";
 
 import type { ComponentDefinition } from "kzkt/registry/component";
 
-/** The sign before a factor that the ladder found to its step. */
-export const ABOUT_SIGN = "≈";
-
 /** How many nodes the line names before it says how many more there are, as a pin of the board. */
 const NAMED_LIMIT = 2;
 
@@ -31,7 +28,7 @@ export const formatFirstBreak = (
   const verb = names.length === 1 ? "breaks" : "break";
   if (firstBreak.atTrafficFactor <= 1)
     return `${formatNames(names)} already ${verb} at this traffic`;
-  return `${formatNames(names)} ${verb} at ${ABOUT_SIGN}${formatTrafficFactor(firstBreak.atTrafficFactor)} the traffic`;
+  return `${formatNames(names)} ${verb} at ${formatTrafficFactor(firstBreak.atTrafficFactor)} the traffic`;
 };
 
 /**

@@ -1,4 +1,4 @@
-import { ABOUT_SIGN, formatFirstBreak } from "kzkt/cli/break-line";
+import { formatFirstBreak } from "kzkt/cli/break-line";
 import { solveSource } from "kzkt/cli/check";
 import { run } from "kzkt/cli/main";
 import { COMPONENT_REGISTRY, REGISTRY_VERSION, RULES } from "kzkt/registry/loader";
@@ -194,13 +194,9 @@ describe("the words of the first break", () => {
   const at = (atTrafficFactor: number) => ({ atTrafficFactor, nodeIds: [] });
 
   it.each([
-    [4.25, ["Order ledger"], `Order ledger breaks at ${ABOUT_SIGN}4.25× the traffic`],
-    [
-      7.25,
-      ["Posts", "Author profiles"],
-      `Posts and Author profiles break at ${ABOUT_SIGN}7.25× the traffic`,
-    ],
-    [2, ["A", "B", "C", "D"], `A, B and 2 more break at ${ABOUT_SIGN}2× the traffic`],
+    [4.25, ["Order ledger"], "Order ledger breaks at 4.25× the traffic"],
+    [7.25, ["Posts", "Author profiles"], "Posts and Author profiles break at 7.25× the traffic"],
+    [2, ["A", "B", "C", "D"], "A, B and 2 more break at 2× the traffic"],
     [1, ["Order ledger"], "Order ledger already breaks at this traffic"],
     [0.5, ["A", "B"], "A and B already break at this traffic"],
   ])("at %s× of %j", (factor, names, words) => {
@@ -245,7 +241,7 @@ describe("`kzkt solve`", () => {
       ).points;
       const factor = formatTrafficFactor(first?.atTrafficFactor ?? 0);
 
-      expect(solveText(readGolden(name))).toContain(`at ${ABOUT_SIGN}${factor} the traffic\n`);
+      expect(solveText(readGolden(name))).toContain(`at ${factor} the traffic\n`);
     },
   );
 
