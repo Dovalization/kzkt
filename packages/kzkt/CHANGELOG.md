@@ -5,6 +5,10 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ## Unreleased
 
+- **A design that is not read is named.** A `*.design.yaml` file that has lost or mistyped its
+  `schema:` line was skipped without a word, so `kzkt check` passed over it. Now `check`, `solve`,
+  `diff` and `fmt` say that they did not read it, and `diff` no longer says that it was removed.
+  In 0.5.0 this is a warning and does not fail a build. From 0.6.0, `kzkt check` can fail for it.
 - **`kzkt explain` takes a title, or a part of an id.** `kzkt explain retry` lists the issues that
   match, and `kzkt explain "at its limit"` explains the one that does. Before, both exited with 2.
 - **Each command has its own help.** `kzkt help check` and `kzkt check --help` say what `check` does

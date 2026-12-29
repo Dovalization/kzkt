@@ -42,9 +42,15 @@ import {
   withVisibleControls,
   withVisibleControlsButColours,
 } from "./printable";
-import { formatReport, type ReportFormat, toReport } from "./reporters";
+import { formatGithubUnread, formatReport, type ReportFormat, toReport } from "./reporters";
 import { formatSolvedDesign } from "./solve-report";
 import { ansi, type Paint, plain } from "./terminal";
+import {
+  findUnreadDesign,
+  formatUnreadDesign,
+  formatUnreadInCheck,
+  type UnreadDesign,
+} from "./unread-design";
 
 import type { DesignSource } from "./check";
 import type { Design } from "kzkt/design/design";
@@ -219,16 +225,25 @@ const readIfPresent = (path: string): string | undefined => {
   }
 };
 
-const readSourcesUnder = (root: string): DesignSource[] => {
+/** The designs of a tree, and each file that looks like one and is not read as one. */
+interface DesignFiles {
+  sources: DesignSource[];
+  unread: UnreadDesign[];
+}
+
+const readSourcesUnder = (root: string): DesignFiles => {
   const candidates = readCandidatePaths(root).map((path) => ({
     path,
     text: readText(join(root, path)),
   }));
 
-  return discoverDesigns(candidates).map((design) => ({
-    design,
-    designText: candidates.find((each) => each.path === design.designPath)?.text ?? "",
-  }));
+  return {
+    sources: discoverDesigns(candidates).map((design) => ({
+      design,
+      designText: candidates.find((each) => each.path === design.designPath)?.text ?? "",
+    })),
+    unread: candidates.flatMap(({ path, text }) => findUnreadDesign(path, text) ?? []),
+  };
 };
 
 const isWithin = (folder: string, path: string): boolean => {
@@ -243,35 +258,50 @@ const isLedOutside = (root: string, path: string): boolean => {
   return isWithin(folder, named) && !isWithin(folder, realpathSync(named));
 };
 
-const readDesignSources = (root: string, paths: readonly string[]): DesignSource[] => {
+/** One path as it was given: a folder, or a file. */
+const readPath = (root: string, path: string): DesignFiles => {
+  const absolute = resolve(root, path);
+  if (statSync(absolute).isDirectory()) {
+    const toPathFromRoot = (within: string) => relative(root, join(absolute, within));
+    const { sources, unread } = readSourcesUnder(absolute);
+    return {
+      sources: sources.map((source) => ({
+        ...source,
+        design: { ...source.design, designPath: toPathFromRoot(source.design.designPath) },
+      })),
+      unread: unread.map((file) => ({ ...file, path: toPathFromRoot(file.path) })),
+    };
+  }
+
+  const text = readText(absolute);
+  const file = relative(root, absolute);
+  const unread = findUnreadDesign(file, text);
+  if (!claimsToBeADesign(text)) return { sources: [], unread: unread ? [unread] : [] };
+  const sources = discoverDesigns([{ path: file, text }]).map((design) => ({
+    design,
+    designText: text,
+  }));
+  return { sources, unread: [] };
+};
+
+const readDesignFiles = (root: string, paths: readonly string[]): DesignFiles => {
   if (paths.length === 0) return readSourcesUnder(root);
 
-  return paths.flatMap((each) => {
-    const absolute = resolve(root, each);
-    if (statSync(absolute).isDirectory()) {
-      return readSourcesUnder(absolute).map((source) => ({
-        ...source,
-        design: {
-          ...source.design,
-          designPath: relative(root, join(absolute, source.design.designPath)),
-        },
-      }));
-    }
-
-    const text = readText(absolute);
-    if (!claimsToBeADesign(text)) return [];
-    const [discovered] = discoverDesigns([{ path: relative(root, absolute), text }]);
-    if (discovered === undefined) return [];
-    return [{ design: discovered, designText: text }];
-  });
+  const read = paths.map((path) => readPath(root, path));
+  return {
+    sources: read.flatMap(({ sources }) => sources),
+    unread: read.flatMap(({ unread }) => unread),
+  };
 };
 
 /** A change can add or remove a folder, so a path that one tree of a diff lacks holds no design. */
-const readDiffSources = (root: string, paths: readonly string[]): DesignSource[] => {
+const readDiffFiles = (root: string, paths: readonly string[]): DesignFiles => {
   if (paths.length === 0) return readSourcesUnder(root);
 
   const presentPaths = paths.filter((path) => existsSync(resolve(root, path)));
-  return presentPaths.length === 0 ? [] : readDesignSources(root, presentPaths);
+  return presentPaths.length === 0
+    ? { sources: [], unread: [] }
+    : readDesignFiles(root, presentPaths);
 };
 
 const loadConfig = (root: string): CliConfig => {
@@ -280,6 +310,15 @@ const loadConfig = (root: string): CliConfig => {
 };
 
 // ── commands ──
+
+/** On stderr, so that stdout stays a report that a program can parse. */
+const writeUnreadNotes = (
+  unread: readonly UnreadDesign[],
+  writeError: (text: string) => void,
+  describe: (file: UnreadDesign) => string = formatUnreadDesign,
+): void => {
+  for (const file of unread) writeError(`kzkt: ${describe(file)}\n`);
+};
 
 const formatNoDesignIn = (root: string, paths: readonly string[], command: string): string =>
   formatNoDesignFound({
@@ -318,7 +357,9 @@ const runCheck = (
   // On stderr, so stdout stays a report that a program can parse in every format.
   for (const notice of notices) writeError(`kzkt: ${CONFIG_FILE}: ${notice}\n`);
 
-  const sources = readDesignSources(root, args.paths);
+  const { sources, unread } = readDesignFiles(root, args.paths);
+  writeUnreadNotes(unread, writeError, formatUnreadInCheck);
+  if (format === "github") writeReport(formatGithubUnread(unread));
   if (sources.length === 0) {
     writeError(`kzkt: no ${formatNoDesignIn(root, args.paths, "kzkt check")}\n`);
     return TOOL_ERROR;
@@ -381,7 +422,8 @@ const formatNoDesignToCompare = (
   baseRoot: string,
 ): string => {
   if (format === "markdown") {
-    return `### KZKT\n\nNo design found. kzkt reads the files that end in \`${DESIGN_EXTENSION}\`.\n`;
+    const whatIsRead = `files that end in \`${DESIGN_EXTENSION}\` and have a \`schema:\` line`;
+    return `### KZKT\n\nNo design found. kzkt reads the ${whatIsRead}.\n`;
   }
   const notFound = formatNoDesignFound({
     paths,
@@ -430,13 +472,15 @@ const runDiff = (root: string, args: Args, write: (text: string) => void, paint:
 
   // The same paths on both sides, so `kzkt diff ../base kzkt` means "compare the
   // designs under `kzkt` with the ones at the same places over there".
-  const baseSources = readDiffSources(base, paths);
-  const sources = readDiffSources(root, paths);
-  if (baseSources.length === 0 && sources.length === 0) {
+  const { sources: baseSources, unread: unreadOfBase } = readDiffFiles(base, paths);
+  const { sources, unread } = readDiffFiles(root, paths);
+  const hasNothing = baseSources.length === 0 && sources.length === 0 && unread.length === 0;
+  if (hasNothing) {
     write(formatNoDesignToCompare(format, [root, base], paths, baseRoot));
     return OK;
   }
-  write(formatDiff(diffDesigns(baseSources, sources, options), format, paint));
+  const result = diffDesigns(baseSources, sources, options, unread, unreadOfBase);
+  write(formatDiff(result, format, paint));
 
   return OK;
 };
@@ -452,9 +496,11 @@ const runSolve = (
   root: string,
   args: Args,
   write: (text: string) => void,
+  writeError: (text: string) => void,
   paint: Paint,
 ): number => {
-  const sources = readDesignSources(root, args.paths);
+  const { sources, unread } = readDesignFiles(root, args.paths);
+  writeUnreadNotes(unread, writeError);
   if (sources.length === 0) {
     write(`No ${formatNoDesignIn(root, args.paths, "kzkt solve")}\n`);
     return OK;
@@ -537,9 +583,15 @@ const describeRewrite = (
 const LINK_LEADS_OUTSIDE =
   "a symbolic link leads out of the folder that kzkt started in, so the file is not written";
 
-const runFmt = (root: string, args: Args, write: (text: string) => void): number => {
+const runFmt = (
+  root: string,
+  args: Args,
+  write: (text: string) => void,
+  writeError: (text: string) => void,
+): number => {
   const isCheckOnly = args.flags.get("check") === true || args.flags.get("check") === "true";
-  const sources = readDesignSources(root, args.paths);
+  const { sources, unread } = readDesignFiles(root, args.paths);
+  writeUnreadNotes(unread, writeError);
   const changed: string[] = [];
   const refused: string[] = [];
 
@@ -647,7 +699,7 @@ export function run(
       return runCheck(root, args, writeSafe, writeReport, writeSafeError, paint);
     }
     if (args.command === "diff") return runDiff(root, args, writeSafe, paint);
-    if (args.command === "solve") return runSolve(root, args, writeSafe, paint);
+    if (args.command === "solve") return runSolve(root, args, writeSafe, writeSafeError, paint);
     if (args.command === "explain") {
       // A title has spaces, and a person types it without quotation marks.
       const typed = args.paths.join(" ");
@@ -670,7 +722,7 @@ export function run(
       write(readExplanationFor(String(id), issues, paint));
       return OK;
     }
-    if (args.command === "fmt") return runFmt(root, args, writeSafe);
+    if (args.command === "fmt") return runFmt(root, args, writeSafe, writeSafeError);
     if (args.command === "version") {
       write(`kzkt ${VERSION}\nregistry ${REGISTRY_VERSION}\nrules ${RULES_VERSION}\n`);
       return OK;

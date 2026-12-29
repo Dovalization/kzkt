@@ -99,7 +99,7 @@ export const formatNoDesignFound = ({
   return [
     `design found in ${listAlternatives(hasPaths ? paths : folders)}.`,
     "kzkt reads the files that end in",
-    `${DESIGN_EXTENSION}${hasPaths ? "" : `, ${whereBelow}`}.`,
+    `${DESIGN_EXTENSION} and have a \`schema:\` line${hasPaths ? "" : `,\n${whereBelow}`}.`,
     `It does not look in ${listAlternatives(skippedFolders)}.`,
     ...(hasPaths ? [] : [`Give a path: ${command} designs`]),
   ].join("\n");

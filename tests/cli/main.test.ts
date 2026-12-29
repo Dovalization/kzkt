@@ -708,7 +708,7 @@ describe("a mistake", () => {
   it("of `check` where there is no design says where it looked, on stderr, and exits 2", () => {
     expect(refuse("check")).toEqual({
       code: TOOL_ERROR,
-      said: `kzkt: no design found in ${process.cwd()}.\nkzkt reads the files that end in\n.design.yaml, in this folder and below.\n${skipped}\nGive a path: kzkt check designs\n`,
+      said: `kzkt: no design found in ${process.cwd()}.\nkzkt reads the files that end in\n.design.yaml and have a \`schema:\` line,\nin this folder and below.\n${skipped}\nGive a path: kzkt check designs\n`,
     });
     expect(written()).toBe("");
   });
@@ -717,7 +717,7 @@ describe("a mistake", () => {
     expect(run(["solve"], write, { writeError })).toBe(OK);
 
     expect(written()).toBe(
-      `No design found in ${process.cwd()}.\nkzkt reads the files that end in\n.design.yaml, in this folder and below.\n${skipped}\nGive a path: kzkt solve designs\n`,
+      `No design found in ${process.cwd()}.\nkzkt reads the files that end in\n.design.yaml and have a \`schema:\` line,\nin this folder and below.\n${skipped}\nGive a path: kzkt solve designs\n`,
     );
     expect(writtenErrors()).toBe("");
   });
@@ -729,7 +729,7 @@ describe("a mistake", () => {
     expect(run(["diff", "base", "--format=human"], write, { writeError })).toBe(OK);
 
     expect(written()).toBe(
-      `No design found in ${folders.join(" or ")}.\nkzkt reads the files that end in\n.design.yaml, in those folders and below.\n${skipped}\nGive a path: kzkt diff base designs\n`,
+      `No design found in ${folders.join(" or ")}.\nkzkt reads the files that end in\n.design.yaml and have a \`schema:\` line,\nin those folders and below.\n${skipped}\nGive a path: kzkt diff base designs\n`,
     );
     expect(writtenErrors()).toBe("");
   });
@@ -738,7 +738,7 @@ describe("a mistake", () => {
     mkdirSync(join(sandbox.repo, "infra"));
 
     expect(refuse("check infra").said).toBe(
-      `kzkt: no design found in infra.\nkzkt reads the files that end in\n.design.yaml.\n${skipped}\n`,
+      `kzkt: no design found in infra.\nkzkt reads the files that end in\n.design.yaml and have a \`schema:\` line.\n${skipped}\n`,
     );
   });
 
@@ -748,7 +748,7 @@ describe("a mistake", () => {
     run(["diff", "base", "--format=markdown"], write);
 
     expect(written()).toBe(
-      "### KZKT\n\nNo design found. kzkt reads the files that end in `.design.yaml`.\n",
+      "### KZKT\n\nNo design found. kzkt reads the files that end in `.design.yaml` and have a `schema:` line.\n",
     );
   });
 });

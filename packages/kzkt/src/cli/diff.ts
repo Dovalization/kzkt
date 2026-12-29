@@ -8,6 +8,7 @@ import { listIgnoreChanges } from "./diff-ignores";
 import { buildNodeNames } from "./solve-report";
 
 import type { CheckOptions, DesignSource, SolvedSource } from "./check";
+import type { UnreadDesign } from "./unread-design";
 import type { FileSlip } from "kzkt/design/format/slips";
 import type { NodeStatus } from "kzkt/primitives";
 import type { ComponentDefinition } from "kzkt/registry/component";
@@ -85,6 +86,10 @@ export interface DiffResult {
   slipsByFile: readonly FileSlips[];
   /** Set when the base has no designs at all, which is a sentence rather than an empty report. */
   emptyBase: boolean;
+  /** Files of the head that look like designs and are not read, so they are not "removed". */
+  unread: readonly UnreadDesign[];
+  /** The same of the base, for a design that the head reads. It shows as added. */
+  unreadInBase: readonly UnreadDesign[];
 }
 
 /** What a solve reads of a workload. A label, a colour or a source moves no figure. */
@@ -171,12 +176,17 @@ export const diffDesigns = (
   base: readonly DesignSource[],
   head: readonly DesignSource[],
   options: CheckOptions,
+  unread: readonly UnreadDesign[] = [],
+  unreadOfBase: readonly UnreadDesign[] = [],
 ): DiffResult => {
   const baseByPath = new Map(base.map((source) => [source.design.designPath, source]));
   const headByPath = new Map(head.map((source) => [source.design.designPath, source]));
 
+  const unreadPaths = new Set(unread.map(({ path }) => path));
   const removed = base
-    .filter((source) => !headByPath.has(source.design.designPath))
+    .filter(
+      ({ design }) => !headByPath.has(design.designPath) && !unreadPaths.has(design.designPath),
+    )
     .map((source): DesignComparison => ({ kind: "removed", path: source.design.designPath }));
 
   const compared = head.map((source): DesignComparison => {
@@ -220,7 +230,9 @@ export const diffDesigns = (
     .map(readSlips)
     .filter(({ slips }) => slips.length > 0);
 
-  return { designs: [...compared, ...removed], slipsByFile, emptyBase: base.length === 0 };
+  const designs = [...compared, ...removed];
+  const unreadInBase = unreadOfBase.filter(({ path }) => headByPath.has(path));
+  return { designs, slipsByFile, emptyBase: base.length === 0, unread, unreadInBase };
 };
 
 /**

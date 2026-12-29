@@ -3,6 +3,7 @@ import { isWorseStatus } from "kzkt/simulation/node-status";
 import { STATUS_LABEL } from "kzkt/simulation/status-label";
 
 import { type Paint, plain, STATUS_TONE, wrap } from "./terminal";
+import { formatUnreadDesign } from "./unread-design";
 
 import type { BoardChange, ChangedParts, DesignComparison, DiffResult } from "./diff";
 import type { NodeStatus } from "kzkt/primitives";
@@ -194,17 +195,34 @@ const listIgnoreLines = (entry: DesignComparison): readonly string[] =>
 const isQuietResult = (result: DiffResult): boolean =>
   result.designs.every((entry) => entry.kind === "unchanged");
 
+const listUnreadSentences = (result: DiffResult, quote: Quote): string[] => [
+  ...result.unread.map((file) => quote(formatUnreadDesign(file))),
+  ...result.unreadInBase.map((file) => quote(`The base's copy of ${formatUnreadDesign(file)}`)),
+];
+
+/** The lines under their own heading in a comment, or nothing where there is none. */
+const formatFileNotes = (sentences: readonly string[]): string =>
+  sentences.length === 0
+    ? ""
+    : `### In the files\n\n${sentences.map((sentence) => `- ${sentence}`).join("\n")}`;
+
+const formatEmptyBase = (result: DiffResult, format: DiffFormat): string => {
+  const sentence = "Nothing to compare against — the base has no designs.";
+  if (format === "human") {
+    const notes = listUnreadSentences(result, keepText).map((note) => wrap(note, "  ", "    "));
+    return `${[sentence, ...notes].join("\n")}\n`;
+  }
+  const notes = formatFileNotes(listUnreadSentences(result, toMarkdownText));
+  return `${["### KZKT", sentence, notes].filter((part) => part !== "").join("\n\n")}\n`;
+};
+
 /** Only the terminal text is painted and wrapped: Markdown is a comment body. */
 export const formatDiff = (
   result: DiffResult,
   format: DiffFormat,
   paint: Paint = plain,
 ): string => {
-  if (result.emptyBase) {
-    return format === "markdown"
-      ? "### KZKT\n\nNothing to compare against — the base has no designs.\n"
-      : "Nothing to compare against — the base has no designs.\n";
-  }
+  if (result.emptyBase) return formatEmptyBase(result, format);
 
   if (format === "human") {
     const lines = [
@@ -212,7 +230,9 @@ export const formatDiff = (
         wrap(formatSentence(entry, paint, keepText), "  ", "    "),
         ...listIgnoreLines(entry).map((line) => wrap(line, "    ", "      ")),
       ]),
-      ...listSlipSentences(result, keepText).map((sentence) => wrap(sentence, "  ", "    ")),
+      ...[...listUnreadSentences(result, keepText), ...listSlipSentences(result, keepText)].map(
+        (sentence) => wrap(sentence, "  ", "    "),
+      ),
     ];
     return `${lines.join("\n")}\n`;
   }
@@ -225,14 +245,14 @@ export const formatDiff = (
     .map(({ entry }) => formatListLine(entry))
     .join("\n");
   const body = [...sections, ...(list === "" ? [] : [list])].join("\n\n");
-  const slipSentences = listSlipSentences(result, toMarkdownText);
-  const notes =
-    slipSentences.length === 0
-      ? ""
-      : `\n\n### In the files\n\n${slipSentences.map((sentence) => `- ${sentence}`).join("\n")}`;
-  const closing = isQuietResult(result)
-    ? "\n\nNothing in this pull request changes what these designs do."
-    : "";
+  const notes = formatFileNotes([
+    ...listUnreadSentences(result, toMarkdownText),
+    ...listSlipSentences(result, toMarkdownText),
+  ]);
+  // A design that was not read may have changed, so nothing is said of the whole.
+  const isAllQuiet = isQuietResult(result) && result.unread.length === 0;
+  const closing = isAllQuiet ? "Nothing in this pull request changes what these designs do." : "";
+  const parts = ["### What this changes", body, closing, notes].filter((part) => part !== "");
 
-  return `### What this changes\n\n${body}${closing}${notes}\n`;
+  return `${parts.join("\n\n")}\n`;
 };
