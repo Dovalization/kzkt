@@ -1,9 +1,12 @@
+import { buildScenarioStarterDesign } from "kzkt/design/new-design";
+import { buildScenarioRegistry } from "kzkt/registry/loader";
 import { expect, waitFor, within } from "storybook/test";
 
 import { TrafficBar } from "@/components/canvas/traffic-bar";
 
 import { AFTER_THE_SOLVE, canvasHarness, designScene, scenarioScene } from "./harness";
 
+import type { CanvasScene } from "@/app/scenes";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 
 /**
@@ -225,25 +228,95 @@ export const WithoutTheP50: Story = {
 const THRESHOLD_WIDTHS_PX = [777, 818, 905, 1096];
 const WIDTHS_PAST_A_THRESHOLD_PX = 8;
 
+/** The widths, at each threshold and just above it, where the bar takes a second row. */
+const findWrappedWidths = async (
+  canvasElement: HTMLElement,
+  thresholds: readonly number[],
+): Promise<number[]> => {
+  const bar = canvasElement.querySelector<HTMLElement>("header.traffic-bar");
+  const holder = bar?.closest<HTMLElement>("[class*='w-[']");
+  if (!bar || !holder) throw new Error("the story has no bar in a box of a set width");
+
+  const wrapped: number[] = [];
+  const widths = thresholds.flatMap((threshold) =>
+    Array.from({ length: WIDTHS_PAST_A_THRESHOLD_PX + 1 }, (_, past) => threshold + past),
+  );
+  for (const width of widths) {
+    holder.style.width = `${width}px`;
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    if (bar.getBoundingClientRect().height >= ONE_ROW_MAX_HEIGHT_PX) wrapped.push(width);
+  }
+  return wrapped;
+};
+
 /** One row on both sides of each threshold, and at no width that a story names by chance. */
 export const OneRowAtEachThreshold: Story = {
   decorators: loadedBar("w-[1100px]"),
   play: async ({ canvasElement }) => {
     await waitForTheSolve(canvasElement);
-    const { bar } = readBar(canvasElement);
-    const holder = bar.closest<HTMLElement>(".w-\\[1100px\\]");
-    if (!holder) throw new Error("the story has no box of a set width");
+    await expect(await findWrappedWidths(canvasElement, THRESHOLD_WIDTHS_PX)).toEqual([]);
+  },
+};
 
-    const wrapped: number[] = [];
-    const widths = THRESHOLD_WIDTHS_PX.flatMap((threshold) =>
-      Array.from({ length: WIDTHS_PAST_A_THRESHOLD_PX + 1 }, (_, past) => threshold + past),
+/** A starter whose gateway tries its calls again after a short timeout. At 2×, they start a storm. */
+const stormScene = (): CanvasScene => {
+  const scenario = buildScenarioRegistry().get("region.split");
+  if (!scenario) throw new Error("the corpus should carry `region.split`");
+  const { scenarioId: _scenarioId, ...design } = buildScenarioStarterDesign(scenario);
+  const edges = design.edges.map((edge) =>
+    edge.id === "gateway-api" ? { ...edge, timeoutMs: 100, retry: { attempts: 3 } } : edge,
+  );
+  return {
+    name: "design",
+    design: { id: "story-design", design: { ...design, edges }, workload: scenario.workload },
+  };
+};
+const stormBar = (className: string) => [
+  canvasHarness({ scene: stormScene(), trafficFactor: 2, className }),
+];
+
+/** In a retry storm, the errors say so, and the note gives the errors before it. */
+export const InARetryStorm: Story = {
+  decorators: stormBar("w-[1300px]"),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const words = await canvas.findByText("in a retry storm", {}, AFTER_THE_SOLVE);
+    await expectOnScreen(words);
+    await expectOnScreen(readReading(canvasElement, "slowest-class"));
+
+    const errors = words.closest<HTMLElement>("[tabindex]");
+    if (!errors) throw new Error("the errors take no focus");
+    errors.focus();
+    await waitFor(
+      () =>
+        expect(document.querySelector("[data-slot=tooltip-content]")).toHaveTextContent(
+          "Fewer than 1% before the storm starts",
+        ),
+      AFTER_THE_SOLVE,
     );
-    for (const width of widths) {
-      holder.style.width = `${width}px`;
-      await new Promise((resolve) => requestAnimationFrame(resolve));
-      if (bar.getBoundingClientRect().height >= ONE_ROW_MAX_HEIGHT_PX) wrapped.push(width);
-    }
-    await expect(wrapped).toEqual([]);
+  },
+};
+
+/** At the narrowest supported width the storm keeps its words, on one row. */
+export const InARetryStormAtTheNarrowestPage: Story = {
+  decorators: stormBar("w-[1024px]"),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const words = await canvas.findByText("in a retry storm", {}, AFTER_THE_SOLVE);
+    await expectOnScreen(words);
+    await expectGivenUpButAnnounced(readReading(canvasElement, "slowest-class"));
+  },
+};
+
+/** The widths where the bar gives up words in a retry storm, as `traffic-bar.tsx` sets them. */
+const STORM_THRESHOLD_WIDTHS_PX = [777, 818, 917, 1004, 1195];
+
+/** One row on both sides of each threshold, in a retry storm too. */
+export const OneRowAtEachThresholdInAStorm: Story = {
+  decorators: stormBar("w-[1300px]"),
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByText("in a retry storm", {}, AFTER_THE_SOLVE);
+    await expect(await findWrappedWidths(canvasElement, STORM_THRESHOLD_WIDTHS_PX)).toEqual([]);
   },
 };
 

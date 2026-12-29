@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { StandInWorker } from "./stand-in-worker";
 
 import type { LoadCheckRequest } from "@/components/canvas/use-higher-load-check";
+import type { HigherLoadLoss } from "@/simulation/higher-load-check";
 import type { Command } from "kzkt/design/history";
 
 vi.stubGlobal("Worker", StandInWorker);
@@ -45,7 +46,7 @@ function Check({ request }: { request: LoadCheckRequest | undefined }) {
 const readCheck = () =>
   JSON.parse(screen.getByLabelText("check").textContent) as {
     kind: string;
-    loss?: { fromTrafficFactor: number };
+    loss?: HigherLoadLoss;
   };
 
 const replyToAll = (): void => {
@@ -79,7 +80,10 @@ describe("the higher-load check on workers", () => {
     const asks = StandInWorker.created.flatMap((worker) => worker.requests);
     expect(asks).toHaveLength(8);
     expect(asks.every((ask) => ask.kind === "system")).toBe(true);
-    expect(readCheck()).toMatchObject({ kind: "checked", loss: { fromTrafficFactor: 4 } });
+    expect(readCheck()).toMatchObject({
+      kind: "checked",
+      loss: { beforeStorm: { fromTrafficFactor: 4 } },
+    });
   });
 
   it("drops the workers of a request that a new one replaced", () => {
@@ -112,6 +116,9 @@ describe("the higher-load check on workers", () => {
       StandInWorker.created[0]?.fail();
     });
 
-    expect(readCheck()).toMatchObject({ kind: "checked", loss: { fromTrafficFactor: 4 } });
+    expect(readCheck()).toMatchObject({
+      kind: "checked",
+      loss: { beforeStorm: { fromTrafficFactor: 4 } },
+    });
   });
 });

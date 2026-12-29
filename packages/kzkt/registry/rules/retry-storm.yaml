@@ -7,9 +7,13 @@ message: >-
   Retries pile load onto a node that is full, so it refuses more calls and
   draws more retries.
 
+messageInStorm: >-
+  In the storm, {inStorm} of the requests fail. Before it starts,
+  {beforeStorm} do.
+
 meaning: >-
-  The usual changes in traffic are enough to start this, and it can last, so
-  the figures show that state.
+  A burst of traffic can start this, and it can last after the burst. The
+  figures show the storm.
 
 howToFix: >-
   Add replicas to the target, so that it stops refusing calls. Or let fewer

@@ -110,6 +110,22 @@ describe("Rule", () => {
     expect(parsed.match.kind).toBe("edge");
   });
 
+  it("refuses a message for a storm that leaves out the errors before it", () => {
+    const parsed = Rule.safeParse({
+      schema: "kzkt/rule@1",
+      id: "retry.storm",
+      severity: "error",
+      title: "Retry storm",
+      message: "Retries pile load onto a full node.",
+      messageInStorm: "In the storm, {inStorm} of the requests fail.",
+      meaning: "Retries land on a node that is already full.",
+      howToFix: "Add replicas to it.",
+      match: { kind: "edge", where: { edge: { hasRetry: true } } },
+    });
+
+    expect(parsed.success).toBe(false);
+  });
+
   it("refuses an id with the prefix of the solver's own issues", () => {
     const parsed = Rule.safeParse({
       schema: "kzkt/rule@1",

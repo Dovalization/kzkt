@@ -54,7 +54,7 @@ export type SolveAsk =
 export type SolveAnswer =
   | { kind: "solve"; result: SolveResult }
   | { kind: "rung"; summary: RungSummary }
-  | { kind: "system"; system: SolveResult["system"]; status: SolveResult["status"] }
+  | ({ kind: "system" } & Pick<SolveResult, "system" | "status" | "retryStorm">)
   | { kind: "without-caches"; refusing: ReadonlySet<string> }
   | { kind: "impact"; comparison: SolveComparison }
   | { kind: "fix"; resolution: FixResolution };
@@ -104,11 +104,11 @@ export const answer = (request: SolveRequest): SolveReply => {
         summary: solveRung(request.input, components, request.from),
       };
     case "system": {
-      const { system, status } = solveWithRetryStorm(request.input, {
+      const { system, status, retryStorm } = solveWithRetryStorm(request.input, {
         components,
         shouldCheckBurst: false,
       });
-      return { id: request.id, kind: "system", system, status };
+      return { id: request.id, kind: "system", system, status, retryStorm };
     }
     case "without-caches":
       return {
