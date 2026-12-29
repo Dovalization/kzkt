@@ -37,6 +37,8 @@ git worktree add ../base origin/main
 
 Solves each design and prints its figures,
 at the workload that the design declares.
+It also says at what traffic a node first
+breaks, which takes more solves.
 
 The text is for people, and its layout can
 change between versions. A program reads

@@ -8,7 +8,7 @@ import type { Issue, SolveResult } from "kzkt/simulation/output";
  * The share of the calls on an edge that fail, from which the edge passes a failure up. Above each
  * default error rate of a component, so a call that fails only by that rate is not followed.
  */
-const FAILING_CALL_SHARE = 0.001;
+export const FAILING_CALL_SHARE = 0.001;
 
 /**
  * A node that fails only because of a node below it gets no issue of its own: the issue at the

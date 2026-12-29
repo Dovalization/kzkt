@@ -179,9 +179,7 @@ export const formatCount = (count: number): string => formatRps(count);
 export const capitaliseLabel = (label: string): string =>
   /^p\d+\b/.test(label) ? label : label.charAt(0).toUpperCase() + label.slice(1);
 
-/** A multiple of the traffic, at most two decimals: `1×`, `2.5×`, `4.25×`. */
-export const formatFactor = (factor: number): string =>
-  `${factor.toFixed(2).replace(/\.?0+$/, "")}×`;
+export { formatTrafficFactor as formatFactor } from "kzkt/simulation/figure-format";
 
 /**
  * "1 node" / "12 nodes" — the count, and getting it right at one.

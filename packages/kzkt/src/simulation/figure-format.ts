@@ -254,3 +254,7 @@ export const formatErrorRateOf = (marks: PastBreakMarks, errorRate: number): str
 /** The requests per second of a node or an edge, rounded and marked where retries or refusals feed them. */
 export const formatRpsOf = (marks: PastBreakMarks, rps: number): string =>
   marks.isRatePastBreak ? formatPastBreakRps(rps) : formatRps(rps);
+
+/** A multiple of the traffic, at most two decimals: `1×`, `2.5×`, `4.25×`. */
+export const formatTrafficFactor = (factor: number): string =>
+  `${factor.toFixed(2).replace(/\.?0+$/, "")}×`;

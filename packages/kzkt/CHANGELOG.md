@@ -15,6 +15,10 @@ rule fires on says so here, because a build can go red with no change to the des
 - **The last line of `check` says the verdict.** It says that the check passes or fails, and the one
   reason that decided it. The count of issues is by level. A script that reads the old line, such as
   "2 issues" or "Nothing to report.", must change.
+- **`kzkt solve` says at what traffic a node first breaks.** For example "Order ledger breaks at
+  ≈4.25× the traffic", with the number that the board shows. To find it, `solve` solves each design at
+  more traffic levels, so it takes longer: a fraction of a second for most designs, and seconds for a
+  design with hundreds of nodes.
 - **`kzkt explain` takes a title, or a part of an id.** `kzkt explain retry` lists the issues that
   match, and `kzkt explain "at its limit"` explains the one that does. Before, both exited with 2.
 - **Each command has its own help.** `kzkt help check` and `kzkt check --help` say what `check` does
