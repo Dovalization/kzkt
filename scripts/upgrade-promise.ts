@@ -21,7 +21,8 @@ import type { Rule } from "../packages/kzkt/src/registry/rule";
  *
  * The commit of a release runs `pnpm exec tsx scripts/upgrade-promise.ts`. That writes the
  * snapshot again, and copies the design files of the repository to
- * `tests/format/released/<version>/`, where each release keeps the files that it wrote.
+ * `tests/format/released/<version>/`, where each release keeps the files that it wrote. It refuses
+ * a second run for one version.
  *
  * The fields of the exported types are a check of the compiler. The script writes them as types to
  * `upgrade-promise.released-types.ts`, and the typecheck fails when a type loses one. That check
@@ -449,8 +450,20 @@ export const formatReleasedTypes = ({ version, types }: ReleasedSnapshot): strin
   ].join("\n");
 };
 
+/**
+ * One snapshot for each release. A second run for the same version would write the registry of
+ * today under the name of the last release, and the check would compare the registry with itself.
+ */
+export const assertNotYetWritten = (released: ReleasedSnapshot, packageVersion: string): void => {
+  if (released.version !== packageVersion) return;
+  throw new Error(
+    `The snapshot of kzkt ${packageVersion} exists. Change the version of the package first: the commit of a release runs this script, and no other commit does. For a second run in that commit, put the snapshot of the last release back first.`,
+  );
+};
+
 export const main = (): number => {
   const version = readPackageVersion();
+  assertNotYetWritten(readReleasedSnapshot(), version);
   const types = readExportedTypeFields(INDEX_PATH);
   const snapshot = buildSnapshot(version, readCurrentRegistry(), types);
   writeFileSync(SNAPSHOT_PATH, `${JSON.stringify(snapshot, null, 2)}\n`, "utf8");

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { Rule } from "../packages/kzkt/src/registry/rule";
 import {
+  assertNotYetWritten,
   findBrokenPromises,
   formatReleasedTypes,
   readCurrentRegistry,
@@ -405,6 +406,20 @@ describe("the fields of the types that a module exports", () => {
     const gone: Has<Order, "total"> = "total";
 
     expect([kept, gone]).toEqual(["id", "total"]);
+  });
+});
+
+describe("a run of the script", () => {
+  it("is refused for the version that the snapshot has, because it would compare today with today", () => {
+    expect(() => {
+      assertNotYetWritten(RELEASED, "0.4.0");
+    }).toThrow("The snapshot of kzkt 0.4.0 exists. Change the version of the package first");
+  });
+
+  it.each(["0.4.1", "0.5.0"])("writes for the next version: %s", (packageVersion) => {
+    expect(() => {
+      assertNotYetWritten(RELEASED, packageVersion);
+    }).not.toThrow();
   });
 });
 
