@@ -35,6 +35,15 @@ export const BORDER_TONE: Record<Tone, string> = {
   "status-down": "border-status-down",
 };
 
+/** The colour itself, for a CSS value that a class cannot reach, such as a mix in a stylesheet. */
+export const COLOUR_TONE: Record<Tone, string> = {
+  "status-idle": "var(--color-status-idle)",
+  warning: "var(--color-warning)",
+  "status-shedding": "var(--color-status-shedding)",
+  "status-saturated": "var(--color-status-saturated)",
+  "status-down": "var(--color-status-down)",
+};
+
 /**
  * `ui/toast.tsx` records the convention -- a ring, not a border, defines an edge
  * on a floating dark surface -- and the hover panels over the board need that

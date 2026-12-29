@@ -39,6 +39,7 @@ import { useInteractionStore } from "./interaction-provider";
 import { components } from "./registry";
 import { useSolveInput } from "./solution-provider";
 import { SubjectLink } from "./subject-link";
+import { PinFlag, toTrackPosition, TrafficScale } from "./traffic-range";
 
 import type { BreakingPoint } from "kzkt/simulation/traffic-sweep";
 
@@ -71,9 +72,6 @@ const BAND_DELAY_MS = 150;
 /** The labelled multiples of the scale, on their true places on the linear track. */
 const SCALE_FACTORS = [0, 1, 2, 4, 8, 16] as const;
 
-const toTrackPosition = (factor: number, max: number): string =>
-  `${((factor / max) * 100).toString()}%`;
-
 /**
  * The scale under the track and the breaking points on it, in the coordinates of the thumb.
  *
@@ -81,9 +79,7 @@ const toTrackPosition = (factor: number, max: number): string =>
  * gives way up to the top of the track, the top of the track carries a cap instead, which is not
  * a pin: it states that the design holds to there.
  *
- * Absolutely positioned over the path of the thumb's centre, in by half of `--thumb` at each end,
- * so the range input keeps its own behaviour and nothing here reimplements dragging. Its height
- * ends where the numbers start: they stand inside the control row, on its bottom line.
+ * It goes inside a `TrafficRange`, which places it over the path of the thumb's centre.
  */
 export function HeadroomPins({ points, isAnswered, recoversUpTo, band, max }: HeadroomPinsProps) {
   const interaction = useInteractionStore();
@@ -95,57 +91,42 @@ export function HeadroomPins({ points, isAnswered, recoversUpTo, band, max }: He
 
   return (
     <TooltipProvider>
-      <div className="@container pointer-events-none absolute top-0 right-[calc(var(--thumb)/2)] bottom-3.5 left-[calc(var(--thumb)/2)]">
-        {SCALE_FACTORS.map((factor) => (
-          <span
-            key={factor}
-            aria-hidden="true"
-            style={{ left: toTrackPosition(factor, max) }}
-            className={cn(
-              "absolute top-full -translate-x-1/2 font-mono text-2xs leading-[14px] text-muted-foreground-subtle",
-              hasNoBreakingPoint && factor === max && "font-semibold text-muted-foreground",
-            )}
-          >
-            {factor === 0 ? "0" : formatFactor(factor)}
-          </span>
-        ))}
+      <TrafficScale
+        factors={SCALE_FACTORS}
+        max={max}
+        emphasisedFactor={hasNoBreakingPoint ? max : undefined}
+      />
 
-        {recoversUpTo !== undefined && recoversUpTo > 0 && (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <button
-                  type="button"
-                  aria-label={recoveryLabel}
-                  style={{ left: toTrackPosition(recoversUpTo, max) }}
-                  onClick={() => {
-                    interaction.getState().setTrafficFactor(recoversUpTo);
-                  }}
-                  className="pointer-events-auto absolute top-1/2 h-3.5 w-1.5 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full border border-warning focus-ring"
-                />
-              }
-            />
-            <TooltipContent variant="note">{recoveryLabel}</TooltipContent>
-          </Tooltip>
-        )}
+      {recoversUpTo !== undefined && recoversUpTo > 0 && (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <button
+                type="button"
+                aria-label={recoveryLabel}
+                style={{ left: toTrackPosition(recoversUpTo, max) }}
+                onClick={() => {
+                  interaction.getState().setTrafficFactor(recoversUpTo);
+                }}
+                className="pointer-events-auto absolute top-1/2 h-3.5 w-1.5 -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-full border border-warning focus-ring"
+              />
+            }
+          />
+          <TooltipContent variant="note">{recoveryLabel}</TooltipContent>
+        </Tooltip>
+      )}
 
-        {band && <HeadroomBand band={band} max={max} />}
+      {band && <HeadroomBand band={band} max={max} />}
 
-        {groups.map((group, index) => {
-          const groupKey = group.map((point) => point.nodeId).join();
+      {groups.map((group, index) => {
+        const groupKey = group.map((point) => point.nodeId).join();
 
-          return (
-            <PinGroup
-              key={groupKey}
-              group={group}
-              isLanding={hasSeenRun && index === 0}
-              max={max}
-            />
-          );
-        })}
+        return (
+          <PinGroup key={groupKey} group={group} isLanding={hasSeenRun && index === 0} max={max} />
+        );
+      })}
 
-        {hasNoBreakingPoint && <CapMark max={max} />}
-      </div>
+      {hasNoBreakingPoint && <CapMark max={max} />}
     </TooltipProvider>
   );
 }
@@ -253,22 +234,12 @@ function PinGroup({ group, isLanding, max }: PinGroupProps) {
           }
         >
           {group.map((point) => (
-            <span
+            <PinFlag
               key={point.nodeId}
-              aria-hidden
-              style={{
-                left: `calc(0.5rem + ${(((point.atTrafficFactor - firstFactor) / max) * 100).toString()}cqw)`,
-              }}
-              className={cn("absolute inset-y-0 w-0", TEXT_TONE[STATUS_COLOUR[point.status]])}
-            >
-              <span className="absolute top-1/2 -mt-4 -ml-1 border-x-4 border-t-[6px] border-x-transparent border-t-current" />
-              <span
-                className={cn(
-                  "absolute top-1/2 -mt-2.5 -ml-px h-3.5 w-0.5 rounded-full bg-current group-hover:-ml-[1.5px] group-hover:h-[18px] group-hover:w-[3px] group-focus-visible:-ml-[1.5px] group-focus-visible:h-[18px] group-focus-visible:w-[3px]",
-                  isLanding && "headroom-pin-landing",
-                )}
-              />
-            </span>
+              left={`calc(0.5rem + ${(((point.atTrafficFactor - firstFactor) / max) * 100).toString()}cqw)`}
+              status={point.status}
+              isLanding={isLanding}
+            />
           ))}
         </TooltipTrigger>
         <HoverPanel tone={tone} width="chip" side="top" className="text-xs">

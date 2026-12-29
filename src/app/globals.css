@@ -681,6 +681,35 @@ body {
   animation: working-line-shimmer 1.5s linear infinite;
 }
 
+/*
+ * The traffic slider's thumb is blue, and takes the colour of the rail past the first break once
+ * the solve on screen is at or past that break: `--thumb-past` is 1 there and 0 below it. The step
+ * is in CSS, so that it also follows a break that moves. The colour is registered, so that it is
+ * computed on the input, where a script can read what the thumb is painted with.
+ */
+@property --thumb-colour {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+.traffic-thumb {
+  --thumb-past: clamp(0, (var(--rail-solved, 0) - var(--rail-break, 2)) * 100000 + 1, 1);
+  --thumb-colour: color-mix(
+    in srgb,
+    var(--rail-past-colour, var(--color-primary)) calc(var(--thumb-past) * 100%),
+    var(--color-primary)
+  );
+}
+
+.traffic-thumb::-webkit-slider-thumb {
+  background: var(--thumb-colour);
+}
+
+.traffic-thumb::-moz-range-thumb {
+  background: var(--thumb-colour);
+}
+
 /* The pin of the headroom brightens once, as the run ends and it lands. */
 .headroom-pin-landing {
   animation: headroom-pin-landing 700ms ease-out;

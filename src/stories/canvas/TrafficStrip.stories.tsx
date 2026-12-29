@@ -1,5 +1,5 @@
 import { withRps } from "kzkt/simulation/workload";
-import { expect, screen, waitFor, within } from "storybook/test";
+import { expect, fireEvent, screen, waitFor, within } from "storybook/test";
 
 import { TrafficControl } from "@/components/canvas/traffic-control";
 import { TrafficStrip } from "@/components/canvas/traffic-strip";
@@ -292,6 +292,67 @@ export const NothingBreaksHeadroomPast16: Story = {
       ),
     ).toBeVisible();
     await expect(within(strip).queryByRole("button", { name: /, where / })).toBeNull();
+  },
+};
+
+/** A colour as CSS computes it, `rgb()` or `color(srgb …)`, in bytes. */
+const toBytes = (colour: string): number[] => {
+  const numbers = (colour.match(/[\d.]+/g) ?? []).map(Number);
+  return colour.startsWith("color(")
+    ? numbers.slice(0, 3).map((share) => Math.round(share * 255))
+    : numbers.slice(0, 3);
+};
+
+/**
+ * The rail is blue up to the thumb while the traffic holds, and up to the first break past it. The
+ * thumb is blue below the break, and from the break on it has the colour of the rail past it. Both
+ * are CSS over the thumb's share and the break's, so only a browser can measure them.
+ */
+export const TheRailIsBlueUpToTheBreak: Story = {
+  decorators: [canvasHarness({ scene: designScene() })],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /^traffic,/i }));
+    const strip = await canvas.findByRole("region", { name: "Traffic" });
+    const track = within(strip).getByRole("slider", { name: "Traffic multiplier" });
+    const getThumbCentre = (factor: number): number => {
+      const bounds = track.getBoundingClientRect();
+      const thumbWidth = parseFloat(getComputedStyle(track).getPropertyValue("--thumb")) * 16;
+      return bounds.left + thumbWidth / 2 + (factor / 16) * (bounds.width - thumbWidth);
+    };
+    await within(strip).findByRole(
+      "button",
+      { name: /^4\.25×, where / },
+      { timeout: LADDER_TIMEOUT_MS },
+    );
+    const [blue, past] = [...(track.previousElementSibling?.querySelectorAll("span span") ?? [])];
+    if (!blue || !past)
+      throw new Error("the rail should draw a blue part and a part past the break");
+    const getThumbColour = () =>
+      toBytes(getComputedStyle(track).getPropertyValue("--thumb-colour"));
+    const getColour = (element: Element) => toBytes(getComputedStyle(element).backgroundColor);
+    const moveTo = (factor: number) => {
+      fireEvent.change(track, { target: { value: String(factor) } });
+    };
+
+    await expect(
+      Math.abs(blue.getBoundingClientRect().right - getThumbCentre(1)),
+    ).toBeLessThanOrEqual(1);
+    await expect(getThumbColour()).toEqual(getColour(blue));
+
+    moveTo(4.25);
+    await waitFor(() => expect(getThumbColour()).toEqual(getColour(past)));
+    await expect(getThumbColour()).not.toEqual(getColour(blue));
+
+    moveTo(8);
+    await waitFor(() =>
+      expect(
+        Math.abs(blue.getBoundingClientRect().right - getThumbCentre(4.25)),
+      ).toBeLessThanOrEqual(1),
+    );
+    await waitFor(() => expect(getThumbColour()).toEqual(getColour(past)));
+
+    moveTo(1);
+    await waitFor(() => expect(getThumbColour()).toEqual(getColour(blue)));
   },
 };
 

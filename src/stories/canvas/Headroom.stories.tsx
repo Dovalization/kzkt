@@ -1,9 +1,11 @@
+import { TRAFFIC_STEP } from "kzkt/simulation/traffic-sweep";
 import { expect, screen, waitFor } from "storybook/test";
 
 import { HeadroomPanel } from "@/components/canvas/headroom";
 import { HeadroomPins } from "@/components/canvas/headroom-pins";
 import { useHeadroom } from "@/components/canvas/headroom-provider";
-import { useInteraction } from "@/components/canvas/interaction-provider";
+import { useInteraction, useInteractionStore } from "@/components/canvas/interaction-provider";
+import { TrafficRange } from "@/components/canvas/traffic-range";
 
 import { canvasHarness, designScene } from "./harness";
 
@@ -277,16 +279,28 @@ const WRITE_BOUND_WORKLOAD: WorkloadInput = {
 /** The pins of the same ladder, on a track of their own. */
 function PinsStory() {
   const { points } = useHeadroom();
+  const interaction = useInteractionStore();
+  const trafficFactor = useInteraction((state) => state.trafficFactor);
 
   return (
-    <div className="relative mt-24 h-10 w-full">
-      <HeadroomPins
-        points={points ?? []}
-        isAnswered={points !== undefined}
-        recoversUpTo={undefined}
-        band={undefined}
+    <div className="mt-24 w-full">
+      <TrafficRange
+        label="Traffic multiplier"
+        value={trafficFactor}
         max={16}
-      />
+        step={TRAFFIC_STEP}
+        onChange={(factor) => {
+          interaction.getState().setTrafficFactor(factor);
+        }}
+      >
+        <HeadroomPins
+          points={points ?? []}
+          isAnswered={points !== undefined}
+          recoversUpTo={undefined}
+          band={undefined}
+          max={16}
+        />
+      </TrafficRange>
     </div>
   );
 }
