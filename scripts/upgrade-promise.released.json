@@ -823,5 +823,96 @@
     "toDesignDocument",
     "toDesignText",
     "toWorkload"
-  ]
+  ],
+  "types": {
+    "ComponentDefinition": [
+      "archetype",
+      "baseline",
+      "canStateRateLimit",
+      "category",
+      "caveats",
+      "fixedReplicas",
+      "icon",
+      "id",
+      "inboundEdgeMode",
+      "params",
+      "ports",
+      "products",
+      "schema",
+      "searchTerms",
+      "summary",
+      "title"
+    ],
+    "Design": [
+      "edges",
+      "groups",
+      "ignore",
+      "layout",
+      "meta",
+      "nodes",
+      "routes",
+      "scenarioId",
+      "title"
+    ],
+    "FormatError": [
+      "path",
+      "reason"
+    ],
+    "Issue": [
+      "alsoFailing",
+      "howToFix",
+      "meaning",
+      "message",
+      "ruleId",
+      "severity",
+      "subjects",
+      "title"
+    ],
+    "IssueSubject": [
+      "id",
+      "kind"
+    ],
+    "Rule": [
+      "explainsFailures",
+      "fix",
+      "howToFix",
+      "id",
+      "introducedIn",
+      "match",
+      "meaning",
+      "message",
+      "schema",
+      "severity",
+      "supersededBy",
+      "title"
+    ],
+    "SolveInput": [
+      "design",
+      "registryVersion",
+      "trafficFactor",
+      "workload"
+    ],
+    "SolveResult": [
+      "divergence",
+      "edges",
+      "issues",
+      "iterations",
+      "nodes",
+      "retryStorm",
+      "status",
+      "system"
+    ],
+    "UnsupportedVersionError": [
+      "declared",
+      "path",
+      "reason",
+      "supported"
+    ],
+    "WorkloadInput": [
+      "profiles",
+      "provenance",
+      "requestClasses",
+      "rps"
+    ]
+  }
 }

@@ -21,10 +21,16 @@ import type { Rule } from "../packages/kzkt/src/registry/rule";
  * The commit of a release runs `pnpm exec tsx scripts/upgrade-promise.ts`. That writes the
  * snapshot again, and copies the design files of the repository to
  * `tests/format/released/<version>/`, where each release keeps the files that it wrote.
+ *
+ * The fields of the exported types are a check of the compiler. The script writes them as types to
+ * `upgrade-promise.released-types.ts`, and the typecheck fails when a type loses one. That check
+ * is one level deep: it does not see the type of a field, a field of a field, or the parameters of
+ * a function.
  */
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SNAPSHOT_PATH = join(ROOT, "scripts", "upgrade-promise.released.json");
+export const RELEASED_TYPES_PATH = join(ROOT, "scripts", "upgrade-promise.released-types.ts");
 const INDEX_PATH = join(ROOT, "packages", "kzkt", "src", "index.ts");
 const PACKAGE_PATH = join(ROOT, "packages", "kzkt", "package.json");
 /** The design files that the repository keeps with the released kzkt. */
@@ -41,6 +47,8 @@ export const ReleasedSnapshot = z.strictObject({
   solverIssues: z.record(z.string(), Severity),
   /** The names that `packages/kzkt/src/index.ts` exports. */
   exports: z.array(z.string()),
+  /** The fields of each type that it exports, one level deep. */
+  types: z.record(z.string(), z.array(z.string())),
 });
 export type ReleasedSnapshot = z.infer<typeof ReleasedSnapshot>;
 
@@ -69,6 +77,55 @@ export const readExportNames = (source: string): string[] => {
       return exported.elements.map((element) => element.name.text);
     })
     .sort();
+};
+
+/** The name of a field that the type has. A name that it does not have fails to compile. */
+export type Has<Type, Field extends keyof Type> = Field;
+
+const HIDDEN = ts.ModifierFlags.Private | ts.ModifierFlags.Protected;
+
+/** A field that `keyof` gives and this repository declares: not one of `Error` or of `String`. */
+const isOwnPublicField = (program: ts.Program, field: ts.Symbol): boolean => {
+  const declarations = field.declarations ?? [];
+  const isOfLibrary =
+    declarations.length > 0 &&
+    declarations.every((declaration) =>
+      program.isSourceFileDefaultLibrary(declaration.getSourceFile()),
+    );
+  const isHidden = declarations.some(
+    (declaration) => (ts.getCombinedModifierFlags(declaration) & HIDDEN) !== 0,
+  );
+  return !isOfLibrary && !isHidden && !field.name.startsWith("__");
+};
+
+/** The fields of each type that a module exports, one level deep. A type with no field is not there. */
+export const readExportedTypeFields = (modulePath: string): Record<string, string[]> => {
+  const configPath = ts.findConfigFile(dirname(modulePath), (path) => ts.sys.fileExists(path));
+  if (configPath === undefined) throw new Error(`No tsconfig.json is above ${modulePath}`);
+  const { options } = ts.parseJsonConfigFileContent(
+    ts.readConfigFile(configPath, (path) => ts.sys.readFile(path)).config,
+    // The files of the program are the module and what it imports, not what the config includes.
+    { ...ts.sys, readDirectory: () => [] },
+    dirname(configPath),
+  );
+  const program = ts.createProgram([modulePath], { ...options, noEmit: true });
+  const checker = program.getTypeChecker();
+  const source = program.getSourceFile(modulePath);
+  const moduleSymbol = source === undefined ? undefined : checker.getSymbolAtLocation(source);
+  if (moduleSymbol === undefined) throw new Error(`${modulePath} is not a module`);
+
+  const entries = checker.getExportsOfModule(moduleSymbol).flatMap((exported) => {
+    const isAlias = (exported.flags & ts.SymbolFlags.Alias) !== 0;
+    const symbol = isAlias ? checker.getAliasedSymbol(exported) : exported;
+    if ((symbol.flags & ts.SymbolFlags.Type) === 0) return [];
+    const fields = checker
+      .getPropertiesOfType(checker.getDeclaredTypeOfSymbol(symbol))
+      .filter((field) => isOwnPublicField(program, field))
+      .map((field) => field.name)
+      .sort();
+    return fields.length === 0 ? [] : [[exported.name, fields] as const];
+  });
+  return Object.fromEntries(entries.sort(([left], [right]) => (left < right ? -1 : 1)));
 };
 
 /** The same text for the same value: the keys of each object are in order. */
@@ -294,7 +351,11 @@ export const readCurrentRegistry = (): CurrentRegistry => ({
 });
 
 /** What the release of `version` ships, from the registry of today. */
-export const buildSnapshot = (version: string, current: CurrentRegistry): ReleasedSnapshot => ({
+export const buildSnapshot = (
+  version: string,
+  current: CurrentRegistry,
+  types: ReleasedSnapshot["types"],
+): ReleasedSnapshot => ({
   version,
   rules: Object.fromEntries(
     current.rules.map(({ id, severity, match, supersededBy = [] }) => [
@@ -304,12 +365,36 @@ export const buildSnapshot = (version: string, current: CurrentRegistry): Releas
   ),
   solverIssues: { ...current.solverIssues },
   exports: [...current.exportNames],
+  types,
 });
+
+/** The fields of the snapshot as types, for the typecheck. */
+export const formatReleasedTypes = ({ version, types }: ReleasedSnapshot): string => {
+  const entries = Object.entries(types);
+  const toUnion = (fields: readonly string[]): string =>
+    fields.map((field) => JSON.stringify(field)).join(" | ");
+
+  return [
+    `// Written by \`scripts/upgrade-promise.ts\` from the snapshot of kzkt ${version}. Do not edit.`,
+    "//",
+    "// Each line names the fields that an exported type had in that release, one level deep.",
+    "// A line that does not compile: the type lost a field. Keep the field for one version.",
+    `import type { ${entries.map(([name]) => name).join(", ")} } from "../packages/kzkt/src/index";`,
+    'import type { Has } from "./upgrade-promise";',
+    "",
+    "export type ReleasedFields = [",
+    ...entries.map(([name, fields]) => `  Has<${name}, ${toUnion(fields)}>,`),
+    "];",
+    "",
+  ].join("\n");
+};
 
 export const main = (): number => {
   const version = readPackageVersion();
-  const snapshot = buildSnapshot(version, readCurrentRegistry());
+  const types = readExportedTypeFields(INDEX_PATH);
+  const snapshot = buildSnapshot(version, readCurrentRegistry(), types);
   writeFileSync(SNAPSHOT_PATH, `${JSON.stringify(snapshot, null, 2)}\n`, "utf8");
+  writeFileSync(RELEASED_TYPES_PATH, formatReleasedTypes(snapshot), "utf8");
 
   const designFolder = join(ROOT, "tests", "format", "released", version);
   mkdirSync(designFolder, { recursive: true });

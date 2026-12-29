@@ -1,17 +1,20 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { Rule } from "../packages/kzkt/src/registry/rule";
 import {
   findBrokenPromises,
+  formatReleasedTypes,
   readCurrentRegistry,
+  readExportedTypeFields,
   readExportNames,
   readPackageVersion,
   readReleasedSnapshot,
+  RELEASED_TYPES_PATH,
 } from "./upgrade-promise";
 
-import type { CurrentRegistry, ReleasedSnapshot } from "./upgrade-promise";
+import type { CurrentRegistry, Has, ReleasedSnapshot } from "./upgrade-promise";
 
 /**
  * The upgrade promise, held by a machine: what changed in the registry since the last release
@@ -27,6 +30,7 @@ const RELEASED: ReleasedSnapshot = {
   rules: { "retry.kept": { severity: "warn", match: WITHOUT_TIMEOUT, supersededBy: [] } },
   solverIssues: {},
   exports: ["Issue", "solve"],
+  types: {},
 };
 
 const rule = (changes: Record<string, unknown> = {}): Rule =>
@@ -294,6 +298,44 @@ describe("the export names of a module", () => {
   );
 });
 
+describe("the fields of the types that a module exports", () => {
+  const FIXTURE = join(
+    import.meta.dirname,
+    "..",
+    "tests",
+    "fixtures",
+    "exported-types",
+    "index.ts",
+  );
+
+  it("reads each field that the module declares and a caller can name", () => {
+    // Not there: a value, a type with no field, a private field, and the fields of `Error`.
+    expect(readExportedTypeFields(FIXTURE)).toEqual({
+      Order: ["id", "total"],
+      OrderError: ["describe", "orderId"],
+      Subject: ["id", "kind"],
+    });
+  });
+
+  it("writes one line of types for each type", () => {
+    const text = formatReleasedTypes({ ...RELEASED, types: { Issue: ["ruleId", "severity"] } });
+
+    expect(text).toContain('import type { Issue } from "../packages/kzkt/src/index";');
+    expect(text).toContain('  Has<Issue, "ruleId" | "severity">,');
+  });
+
+  it("does not compile for a field that the type does not have", () => {
+    interface Order {
+      id: string;
+    }
+    const kept: Has<Order, "id"> = "id";
+    // @ts-expect-error -- `total` is not a field of `Order`. A directive with no error fails the typecheck too.
+    const gone: Has<Order, "total"> = "total";
+
+    expect([kept, gone]).toEqual(["id", "total"]);
+  });
+});
+
 describe("the registry of today", () => {
   const released = readReleasedSnapshot();
 
@@ -309,6 +351,12 @@ describe("the registry of today", () => {
     expect(
       existsSync(join(import.meta.dirname, "..", "tests", "format", "released", version)),
     ).toBe(true);
+  });
+
+  it("has the fields of the release as types, as the snapshot states them", () => {
+    expect(readFileSync(RELEASED_TYPES_PATH, "utf8")).toBe(formatReleasedTypes(released));
+    expect(released.types.Issue).toContain("ruleId");
+    expect(released.types.Rule).toContain("severity");
   });
 
   it("has a snapshot with rules, levels and exports, so the comparison is not empty", () => {
