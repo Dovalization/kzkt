@@ -1,5 +1,5 @@
 import { withRps } from "kzkt/simulation/workload";
-import { expect, screen, waitFor, within } from "storybook/test";
+import { expect, fireEvent, screen, waitFor, within } from "storybook/test";
 
 import { TrafficControl } from "@/components/canvas/traffic-control";
 import { TrafficStrip } from "@/components/canvas/traffic-strip";
@@ -292,6 +292,41 @@ export const NothingBreaksHeadroomPast16: Story = {
       ),
     ).toBeVisible();
     await expect(within(strip).queryByRole("button", { name: /, where / })).toBeNull();
+  },
+};
+
+/**
+ * The rail is blue up to the thumb while the traffic holds, and up to the first break past it. The
+ * width is CSS over the thumb's share and the break's, so only a browser can measure it.
+ */
+export const TheRailIsBlueUpToTheBreak: Story = {
+  decorators: [canvasHarness({ scene: designScene() })],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button", { name: /^traffic,/i }));
+    const strip = await canvas.findByRole("region", { name: "Traffic" });
+    const track = within(strip).getByRole("slider", { name: "Traffic multiplier" });
+    const getThumbCentre = (factor: number): number => {
+      const bounds = track.getBoundingClientRect();
+      const thumbWidth = parseFloat(getComputedStyle(track).getPropertyValue("--thumb")) * 16;
+      return bounds.left + thumbWidth / 2 + (factor / 16) * (bounds.width - thumbWidth);
+    };
+    await within(strip).findByRole(
+      "button",
+      { name: /^4\.25×, where / },
+      { timeout: LADDER_TIMEOUT_MS },
+    );
+    const getBlueEnd = (): number => {
+      const blue = track.previousElementSibling?.querySelector(".bg-primary");
+      if (!blue) throw new Error("the rail should draw a blue part");
+      return blue.getBoundingClientRect().right;
+    };
+
+    await expect(Math.abs(getBlueEnd() - getThumbCentre(1))).toBeLessThanOrEqual(1);
+
+    fireEvent.change(track, { target: { value: "8" } });
+    await waitFor(() =>
+      expect(Math.abs(getBlueEnd() - getThumbCentre(4.25))).toBeLessThanOrEqual(1),
+    );
   },
 };
 

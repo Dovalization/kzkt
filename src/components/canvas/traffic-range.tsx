@@ -54,7 +54,7 @@ interface PinFlagProps {
   isLanding: boolean;
 }
 
-interface PastBreakProps {
+interface RailWithBreakProps {
   breakShare: number;
   pastTone: Tone;
   aheadTone: Tone;
@@ -123,32 +123,38 @@ const PAST_WIDTH = "calc((100% - var(--thumb)) * max(0, var(--rail-value) - var(
  */
 function TrafficRailLine({ max, rail }: { max: number; rail: TrafficRail | undefined }) {
   const breakShare = rail?.firstBreak && rail.firstBreak.atTrafficFactor / max;
-  const holdsUpTo =
-    breakShare === undefined ? "var(--rail-value)" : "min(var(--rail-value), var(--rail-break))";
-  const holdsStyle = { width: toRailLength(holdsUpTo) };
-  const pastBreak = rail && breakShare !== undefined && (
-    <PastBreak breakShare={breakShare} pastTone={rail.pastTone} aheadTone={rail.aheadTone} />
-  );
+  const holdsStyle = { width: toRailLength("var(--rail-value)") };
+  const parts =
+    rail &&
+    (breakShare === undefined ? (
+      <span style={holdsStyle} className="absolute inset-y-0 left-0 bg-primary" />
+    ) : (
+      <RailWithBreak breakShare={breakShare} pastTone={rail.pastTone} aheadTone={rail.aheadTone} />
+    ));
 
   return (
     <div
       aria-hidden
       className="pointer-events-none absolute inset-x-0 top-[7px] h-1 overflow-hidden rounded-full bg-border"
     >
-      {rail && <span style={holdsStyle} className="absolute inset-y-0 left-0 bg-primary" />}
-      {pastBreak}
+      {parts}
     </div>
   );
 }
 
-/** The two parts past the break: bright up to the thumb, faint from there to the end. */
-function PastBreak({ breakShare, pastTone, aheadTone }: PastBreakProps) {
+/**
+ * The rail round a break, which holds `--rail-break` for all three of its parts: blue up to the
+ * thumb or the break, bright from the break to the thumb, faint from past both to the end.
+ */
+function RailWithBreak({ breakShare, pastTone, aheadTone }: RailWithBreakProps) {
   const breakStyle = { "--rail-break": breakShare } as CSSProperties;
+  const holdsStyle = { width: toRailLength("min(var(--rail-value), var(--rail-break))") };
   const pastStyle = { left: toRailLength("var(--rail-break)"), width: PAST_WIDTH };
   const aheadStyle = { left: toRailLength("max(var(--rail-value), var(--rail-break))") };
 
   return (
     <span style={breakStyle} className="absolute inset-0">
+      <span style={holdsStyle} className="absolute inset-y-0 left-0 bg-primary" />
       <span style={pastStyle} className={cn("absolute inset-y-0", BACKGROUND_TONE[pastTone])} />
       <span
         style={aheadStyle}

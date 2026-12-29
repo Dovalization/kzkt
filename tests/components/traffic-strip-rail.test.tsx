@@ -43,10 +43,12 @@ const openStrip = async (replicas: number) => {
   return view;
 };
 
-/** The two parts of the rail past the break, in the order the rail draws them. */
+/** The three parts of the rail round a break, in the order the rail draws them. */
 const readPastBreak = (container: HTMLElement) => {
-  const [past, ahead] = container.querySelectorAll<HTMLElement>("[style*='--rail-break'] > span");
-  return { past, ahead };
+  const [holds, past, ahead] = container.querySelectorAll<HTMLElement>(
+    "[style*='--rail-break'] > span",
+  );
+  return { holds, past, ahead };
 };
 
 describe("the rail of the app's traffic slider", () => {
@@ -57,7 +59,8 @@ describe("the rail of the app's traffic slider", () => {
       target: { value: "16" },
     });
 
-    const { past, ahead } = readPastBreak(container);
+    const { holds, past, ahead } = readPastBreak(container);
+    expect(holds?.className).toContain("bg-primary");
     expect(past?.className).toContain("bg-status-saturated");
     expect(ahead?.className).toContain("bg-status-saturated");
   });
