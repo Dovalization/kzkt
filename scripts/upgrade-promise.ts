@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { z } from "zod";
 
+import { FILE_ISSUES } from "../packages/kzkt/src/cli/file-issues";
 import { readRelease } from "../packages/kzkt/src/cli/stricter";
 import { RULES } from "../packages/kzkt/src/registry/loader";
 import { RENAMED_RULE_IDS, RETIRED_RULE_IDS } from "../packages/kzkt/src/registry/renamed-rule-ids";
@@ -15,7 +16,7 @@ import type { Rule } from "../packages/kzkt/src/registry/rule";
 
 /**
  * The upgrade promise as a check. A snapshot holds what the last release shipped: each rule with
- * its level, its matcher and the issues that it yields to, the level of each issue of the solver, and the names that the package exports. `findBrokenPromises` compares
+ * its level, its matcher and the issues that it yields to, each issue that has no rule file, and the names that the package exports. `findBrokenPromises` compares
  * the registry of today with it, and names each change that would reach a team with no warning.
  *
  * The commit of a release runs `pnpm exec tsx scripts/upgrade-promise.ts`. That writes the
@@ -43,8 +44,14 @@ export const ReleasedSnapshot = z.strictObject({
     // The matcher stays as the release wrote it. A later schema can have other clauses.
     z.strictObject({ severity: Severity, match: z.unknown(), supersededBy: z.array(z.string()) }),
   ),
-  /** The level of each issue of the solver. A rule can yield to one. */
-  solverIssues: z.record(z.string(), Severity),
+  /**
+   * Each issue that has no rule file: those of the solver and those of a design file. A config can
+   * name its id, and a rule can yield to one of the solver.
+   */
+  engineIssues: z.record(
+    z.string(),
+    z.strictObject({ severity: Severity, isSwitchable: z.boolean() }),
+  ),
   /** The names that `packages/kzkt/src/index.ts` exports. */
   exports: z.array(z.string()),
   /** The fields of each type that it exports, one level deep. */
@@ -53,6 +60,7 @@ export const ReleasedSnapshot = z.strictObject({
 export type ReleasedSnapshot = z.infer<typeof ReleasedSnapshot>;
 
 type ReleasedRule = ReleasedSnapshot["rules"][string];
+type EngineIssue = ReleasedSnapshot["engineIssues"][string];
 
 /** The registry of today, as the check and the snapshot read it. */
 export interface CurrentRegistry {
@@ -60,7 +68,7 @@ export interface CurrentRegistry {
   renamedRuleIds: Readonly<Record<string, string>>;
   retiredRuleIds: ReadonlySet<string>;
   exportNames: readonly string[];
-  solverIssues: Readonly<Record<string, Severity>>;
+  engineIssues: Readonly<Record<string, EngineIssue>>;
 }
 
 /** The names that a module exports. It refuses a form that hides a name. */
@@ -240,7 +248,8 @@ const findYieldProblems = (
   released: ReleasedSnapshot,
 ): string[] =>
   lostIds.flatMap((otherId) => {
-    const otherLevel = released.rules[otherId]?.severity ?? released.solverIssues[otherId];
+    const otherLevel =
+      released.rules[otherId]?.severity ?? released.engineIssues[otherId]?.severity;
     if (otherLevel === undefined) {
       throw new Error(
         `The snapshot of kzkt ${released.version} has no level for \`${otherId}\`, which \`${rule.id}\` yields to.`,
@@ -300,13 +309,61 @@ const findRuleProblems = (
 };
 
 /**
+ * An issue with no rule file has no record that holds it back for one version. So its level cannot
+ * go up, and a new one cannot start above info. A config can name its id, so an id that is gone
+ * needs its row in the lists of old ids.
+ */
+const findEngineIssueProblems = (
+  released: ReleasedSnapshot,
+  { engineIssues, renamedRuleIds, retiredRuleIds }: CurrentRegistry,
+): string[] => {
+  const last = released.version;
+  const releasedIds = Object.keys(released.engineIssues);
+  const noRecord = "An issue with no rule file has no record that holds it back for one version";
+
+  const changed = Object.entries(engineIssues).flatMap(([issueId, today]) => {
+    const releasedId =
+      released.engineIssues[issueId] === undefined
+        ? releasedIds.find((oldId) => renamedRuleIds[oldId] === issueId)
+        : issueId;
+    const before = releasedId === undefined ? undefined : released.engineIssues[releasedId];
+    if (before === undefined) {
+      return today.severity === "info"
+        ? []
+        : [
+            `issue \`${issueId}\` is new since kzkt ${last}, at ${today.severity}. ${noRecord}: a new issue starts at info.`,
+          ];
+    }
+    return Severity.options.indexOf(today.severity) > Severity.options.indexOf(before.severity)
+      ? [
+          `issue \`${issueId}\`: the level went from ${before.severity} to ${today.severity} since kzkt ${last}. ${noRecord}: keep the level.`,
+        ]
+      : [];
+  });
+  const gone = releasedIds
+    .filter(
+      (releasedId) =>
+        engineIssues[releasedId] === undefined &&
+        renamedRuleIds[releasedId] === undefined &&
+        !retiredRuleIds.has(releasedId),
+    )
+    .map(
+      (releasedId) =>
+        `issue \`${releasedId}\` of kzkt ${last} is gone, and a config can name it. Add a row to \`RENAMED_RULE_IDS\` or to \`RETIRED_RULE_IDS\`.`,
+    );
+
+  return [...changed, ...gone];
+};
+
+/**
  * Each change since the release that the promise does not allow, as a sentence that says what to
  * add. An empty list: the promise holds.
  */
 export const findBrokenPromises = (
   released: ReleasedSnapshot,
-  { rules, renamedRuleIds, retiredRuleIds, exportNames }: CurrentRegistry,
+  current: CurrentRegistry,
 ): string[] => {
+  const { rules, renamedRuleIds, retiredRuleIds, exportNames } = current;
   const currentIds = new Set(rules.map((rule) => rule.id));
   const hasNoRecord = (releasedId: string): boolean =>
     !currentIds.has(releasedId) &&
@@ -325,6 +382,7 @@ export const findBrokenPromises = (
         (releasedId) =>
           `rule \`${releasedId}\` of kzkt ${released.version} is gone. Add a row to \`RENAMED_RULE_IDS\` or to \`RETIRED_RULE_IDS\`.`,
       ),
+    ...findEngineIssueProblems(released, current),
     ...released.exports
       .filter((name) => !exportNames.includes(name))
       .map(
@@ -345,8 +403,11 @@ export const readCurrentRegistry = (): CurrentRegistry => ({
   renamedRuleIds: RENAMED_RULE_IDS,
   retiredRuleIds: RETIRED_RULE_IDS,
   exportNames: readExportNames(readFileSync(INDEX_PATH, "utf8")),
-  solverIssues: Object.fromEntries(
-    SOLVE_ISSUE_CATALOGUE.map(({ ruleId, severity }) => [ruleId, severity]),
+  engineIssues: Object.fromEntries(
+    [...SOLVE_ISSUE_CATALOGUE, ...FILE_ISSUES].map(({ ruleId, severity, isSwitchable }) => [
+      ruleId,
+      { severity, isSwitchable },
+    ]),
   ),
 });
 
@@ -363,7 +424,7 @@ export const buildSnapshot = (
       { severity, match, supersededBy },
     ]),
   ),
-  solverIssues: { ...current.solverIssues },
+  engineIssues: { ...current.engineIssues },
   exports: [...current.exportNames],
   types,
 });

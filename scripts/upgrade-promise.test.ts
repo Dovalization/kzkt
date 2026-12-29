@@ -28,7 +28,7 @@ const WITH_RETRY = { kind: "edge", where: { edge: { hasRetry: true } } };
 const RELEASED: ReleasedSnapshot = {
   version: "0.4.0",
   rules: { "retry.kept": { severity: "warn", match: WITHOUT_TIMEOUT, supersededBy: [] } },
-  solverIssues: {},
+  engineIssues: {},
   exports: ["Issue", "solve"],
   types: {},
 };
@@ -52,7 +52,7 @@ const findBroken = (rules: Rule[], changes: Partial<CurrentRegistry> = {}): stri
     renamedRuleIds: {},
     retiredRuleIds: new Set(),
     exportNames: ["Issue", "solve"],
-    solverIssues: {},
+    engineIssues: {},
     ...changes,
   });
 
@@ -179,7 +179,7 @@ describe("the registry against the last release", () => {
         },
         "retry.sharper": { severity: sharper, match: WITH_RETRY, supersededBy: [] },
       },
-      solverIssues: { "solve.unsettled": unsettled },
+      engineIssues: { "solve.unsettled": { severity: unsettled, isSwitchable: false } },
     });
 
     const findBrokenAfter = (
@@ -193,7 +193,7 @@ describe("the registry against the last release", () => {
         renamedRuleIds: {},
         retiredRuleIds: new Set(),
         exportNames: ["Issue", "solve"],
-        solverIssues: released.solverIssues,
+        engineIssues: released.engineIssues,
         ...changes,
       });
     };
@@ -245,6 +245,66 @@ describe("the registry against the last release", () => {
       ];
 
       expect(findBrokenAfter(released, {}, { rules, renamedRuleIds })).toEqual([]);
+    });
+  });
+
+  describe("an issue with no rule file", () => {
+    type Level = "info" | "warn" | "error";
+    const issue = (severity: Level): { severity: Level; isSwitchable: boolean } => ({
+      severity,
+      isSwitchable: true,
+    });
+    const released: ReleasedSnapshot = {
+      ...RELEASED,
+      engineIssues: { "file.kept": issue("warn") },
+    };
+    const findBrokenWith = (
+      engineIssues: CurrentRegistry["engineIssues"],
+      changes: Partial<CurrentRegistry> = {},
+    ): string[] =>
+      findBrokenPromises(released, {
+        rules: [rule()],
+        renamedRuleIds: {},
+        retiredRuleIds: new Set(),
+        exportNames: ["Issue", "solve"],
+        engineIssues,
+        ...changes,
+      });
+
+    it("holds the promise where nothing changed, and where the level went down", () => {
+      expect(findBrokenWith({ "file.kept": issue("warn") })).toEqual([]);
+      expect(findBrokenWith({ "file.kept": issue("info") })).toEqual([]);
+    });
+
+    it("cannot go up, because no record holds it back for one version", () => {
+      expect(findBrokenWith({ "file.kept": issue("error") })).toEqual([
+        "issue `file.kept`: the level went from warn to error since kzkt 0.4.0. An issue with no rule file has no record that holds it back for one version: keep the level.",
+      ]);
+    });
+
+    it("cannot be new above info, and can be new at info", () => {
+      const kept = { "file.kept": issue("warn") };
+
+      expect(findBrokenWith({ ...kept, "file.added": issue("info") })).toEqual([]);
+      expect(findBrokenWith({ ...kept, "file.added": issue("warn") })).toEqual([
+        "issue `file.added` is new since kzkt 0.4.0, at warn. An issue with no rule file has no record that holds it back for one version: a new issue starts at info.",
+      ]);
+    });
+
+    it("needs a row where its id is gone, because a config can name it", () => {
+      expect(findBrokenWith({})).toEqual([
+        "issue `file.kept` of kzkt 0.4.0 is gone, and a config can name it. Add a row to `RENAMED_RULE_IDS` or to `RETIRED_RULE_IDS`.",
+      ]);
+      expect(findBrokenWith({}, { retiredRuleIds: new Set(["file.kept"]) })).toEqual([]);
+    });
+
+    it("is the same issue under a new id, at a level that cannot go up", () => {
+      const renamedRuleIds = { "file.kept": "file.renamed" };
+
+      expect(findBrokenWith({ "file.renamed": issue("warn") }, { renamedRuleIds })).toEqual([]);
+      expect(findBrokenWith({ "file.renamed": issue("error") }, { renamedRuleIds })).toEqual([
+        "issue `file.renamed`: the level went from warn to error since kzkt 0.4.0. An issue with no rule file has no record that holds it back for one version: keep the level.",
+      ]);
     });
   });
 
@@ -362,7 +422,14 @@ describe("the registry of today", () => {
   it("has a snapshot with rules, levels and exports, so the comparison is not empty", () => {
     expect(Object.keys(released.rules).length).toBeGreaterThan(20);
     expect(released.rules["retry.storm"]?.supersededBy).toContain("solve.did-not-converge");
-    expect(released.solverIssues["solve.did-not-converge"]).toBe("error");
+    expect(released.engineIssues["solve.did-not-converge"]).toEqual({
+      severity: "error",
+      isSwitchable: false,
+    });
+    expect(released.engineIssues["file.unread-key"]).toEqual({
+      severity: "info",
+      isSwitchable: true,
+    });
     expect(released.exports).toContain("solve");
   });
 });

@@ -786,14 +786,59 @@
       "supersededBy": []
     }
   },
-  "solverIssues": {
-    "solve.did-not-converge": "error",
-    "solve.request-class-source-missing": "error",
-    "solve.unknown-request-class": "warn",
-    "solve.oscillates": "error",
-    "solve.still-converging": "info",
-    "solve.sync-cycle-latency-unbounded": "error",
-    "solve.value-out-of-range": "warn"
+  "engineIssues": {
+    "solve.did-not-converge": {
+      "severity": "error",
+      "isSwitchable": false
+    },
+    "solve.request-class-source-missing": {
+      "severity": "error",
+      "isSwitchable": false
+    },
+    "solve.unknown-request-class": {
+      "severity": "warn",
+      "isSwitchable": true
+    },
+    "solve.oscillates": {
+      "severity": "error",
+      "isSwitchable": false
+    },
+    "solve.still-converging": {
+      "severity": "info",
+      "isSwitchable": true
+    },
+    "solve.sync-cycle-latency-unbounded": {
+      "severity": "error",
+      "isSwitchable": false
+    },
+    "solve.value-out-of-range": {
+      "severity": "warn",
+      "isSwitchable": true
+    },
+    "kzkt.unreadable": {
+      "severity": "error",
+      "isSwitchable": false
+    },
+    "file.unread-key": {
+      "severity": "info",
+      "isSwitchable": true
+    },
+    "file.unknown-entry": {
+      "severity": "info",
+      "isSwitchable": true
+    },
+    "file.refused-entry": {
+      "severity": "info",
+      "isSwitchable": true
+    },
+    "file.unknown-place": {
+      "severity": "info",
+      "isSwitchable": true
+    },
+    "file.ignore-entry": {
+      "severity": "info",
+      "isSwitchable": true
+    }
   },
   "exports": [
     "COMPONENT_REGISTRY",
