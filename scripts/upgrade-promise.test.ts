@@ -166,10 +166,15 @@ describe("the registry against the last release", () => {
 
   describe("a rule that yields to an issue no more", () => {
     type Level = "info" | "warn" | "error";
-    const REASON = "The other rule reports each of these places.";
+    const REASON = "The other issue reports each of these places.";
+    const NO_RECORD =
+      "No record makes this change report for one version: keep the entry, or build the record first.";
 
     /** In this release `retry.kept` yields to the rule `retry.sharper` and to `solve.unsettled`. */
-    const releasedWith = (sharper: Level, unsettled: Level): ReleasedSnapshot => ({
+    const releasedWith = (unsettled: {
+      severity: Level;
+      isSwitchable: boolean;
+    }): ReleasedSnapshot => ({
       ...RELEASED,
       rules: {
         "retry.kept": {
@@ -177,74 +182,81 @@ describe("the registry against the last release", () => {
           match: WITHOUT_TIMEOUT,
           supersededBy: ["retry.sharper", "solve.unsettled"],
         },
-        "retry.sharper": { severity: sharper, match: WITH_RETRY, supersededBy: [] },
+        "retry.sharper": { severity: "error", match: WITH_RETRY, supersededBy: [] },
       },
-      engineIssues: { "solve.unsettled": { severity: unsettled, isSwitchable: false } },
+      engineIssues: { "solve.unsettled": unsettled },
     });
+    const STAYS_ON = releasedWith({ severity: "error", isSwitchable: false });
 
     const findBrokenAfter = (
       released: ReleasedSnapshot,
       kept: Record<string, unknown>,
       changes: Partial<CurrentRegistry> = {},
-    ): string[] => {
-      const sharper = released.rules["retry.sharper"]?.severity;
-      return findBrokenPromises(released, {
-        rules: [rule(kept), rule({ id: "retry.sharper", severity: sharper, match: WITH_RETRY })],
+    ): string[] =>
+      findBrokenPromises(released, {
+        rules: [rule(kept), rule({ id: "retry.sharper", severity: "error", match: WITH_RETRY })],
         renamedRuleIds: {},
         retiredRuleIds: new Set(),
         exportNames: ["Issue", "solve"],
         engineIssues: released.engineIssues,
         ...changes,
       });
-    };
 
     it("holds while each entry stays", () => {
       const supersededBy = ["solve.unsettled", "retry.sharper"];
 
-      expect(findBrokenAfter(releasedWith("warn", "error"), { supersededBy })).toEqual([]);
+      expect(findBrokenAfter(STAYS_ON, { supersededBy })).toEqual([]);
     });
 
-    it.each([
-      ["a rule at the same level", "retry.sharper", releasedWith("warn", "error")],
-      ["a rule at a higher level", "retry.sharper", releasedWith("error", "error")],
-      [
-        "an issue of the solver at a higher level",
-        "solve.unsettled",
-        releasedWith("warn", "error"),
-      ],
-    ])("needs a reason where it yielded to %s", (_name, lostId, released) => {
-      const supersededBy = ["retry.sharper", "solve.unsettled"].filter((id) => id !== lostId);
+    it("is refused where it yielded to a rule, because a team can ignore that rule", () => {
+      const supersededBy = ["solve.unsettled"];
+      const refusal = [
+        `rule \`retry.kept\`: yields to \`retry.sharper\` no more, so it reports at more places. A team that ignores \`retry.sharper\` gets a build that fails with no warning. ${NO_RECORD}`,
+      ];
 
-      const [problem, ...others] = findBrokenAfter(released, { supersededBy });
-
-      expect(problem).toContain(`rule \`retry.kept\`: yields to \`${lostId}\` no more`);
-      expect(problem).toContain("Add `notStricter` with the reason.");
-      expect(others).toEqual([]);
-      expect(findBrokenAfter(released, { supersededBy, notStricter: REASON })).toEqual([]);
+      expect(findBrokenAfter(STAYS_ON, { supersededBy })).toEqual(refusal);
+      expect(findBrokenAfter(STAYS_ON, { supersededBy, notStricter: REASON })).toEqual(refusal);
     });
 
-    it.each([
-      ["a rule", "retry.sharper", releasedWith("info", "error")],
-      ["an issue of the solver", "solve.unsettled", releasedWith("warn", "info")],
-    ])("refuses a reason where it yielded to %s below it", (_name, lostId, released) => {
-      const supersededBy = ["retry.sharper", "solve.unsettled"].filter((id) => id !== lostId);
+    it("is refused where it yielded to an issue of the solver that a config can switch off", () => {
+      const released = releasedWith({ severity: "error", isSwitchable: true });
+      const supersededBy = ["retry.sharper"];
 
-      const [problem, ...others] = findBrokenAfter(released, { supersededBy, notStricter: REASON });
-
-      expect(problem).toContain(`\`${lostId}\` is at info in kzkt 0.4.0, below this rule`);
-      expect(problem).toContain("keep the entry");
-      expect(others).toEqual([]);
+      expect(findBrokenAfter(released, { supersededBy, notStricter: REASON })).toEqual([
+        `rule \`retry.kept\`: yields to \`solve.unsettled\` no more, so it reports at more places. A team that ignores \`solve.unsettled\` gets a build that fails with no warning. ${NO_RECORD}`,
+      ]);
     });
+
+    it("is refused where it yielded to an issue that stays on below it", () => {
+      const released = releasedWith({ severity: "info", isSwitchable: false });
+      const supersededBy = ["retry.sharper"];
+
+      expect(findBrokenAfter(released, { supersededBy, notStricter: REASON })).toEqual([
+        `rule \`retry.kept\`: yields to \`solve.unsettled\` no more, so it reports at more places. \`solve.unsettled\` is at info in kzkt 0.4.0, below this rule, so a build can fail where only that issue reported. ${NO_RECORD}`,
+      ]);
+    });
+
+    it.each(["warn", "error"] as const)(
+      "needs a reason where it yielded to an issue that stays on at %s, not below it",
+      (severity) => {
+        const released = releasedWith({ severity, isSwitchable: false });
+        const supersededBy = ["retry.sharper"];
+
+        expect(findBrokenAfter(released, { supersededBy })).toEqual([
+          `rule \`retry.kept\`: yields to \`solve.unsettled\` no more, so it reports at more places. \`solve.unsettled\` stays on, at ${severity} in kzkt 0.4.0, so the place counted already. Add \`notStricter\` with the reason.`,
+        ]);
+        expect(findBrokenAfter(released, { supersededBy, notStricter: REASON })).toEqual([]);
+      },
+    );
 
     it("reads an entry under the new id of the other rule as the same entry", () => {
-      const released = releasedWith("warn", "error");
       const renamedRuleIds = { "retry.sharper": "retry.sharpest" };
       const rules = [
         rule({ supersededBy: ["retry.sharpest", "solve.unsettled"] }),
-        rule({ id: "retry.sharpest", match: WITH_RETRY }),
+        rule({ id: "retry.sharpest", severity: "error", match: WITH_RETRY }),
       ];
 
-      expect(findBrokenAfter(released, {}, { rules, renamedRuleIds })).toEqual([]);
+      expect(findBrokenAfter(STAYS_ON, {}, { rules, renamedRuleIds })).toEqual([]);
     });
   });
 

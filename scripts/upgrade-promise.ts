@@ -233,13 +233,11 @@ const listLostYields = (
 };
 
 /**
- * A rule that yields to an issue no more reports where only that issue did. Where that issue is at
- * the same level or above, the place counted already, and a reason is enough. Where it is below,
- * the change can fail a build, and no record of a rule file makes it report for one version. The
- * levels are those of the release.
- *
- * A limit: where a team ignores the other issue, the place did not count, and it counts with this
- * rule. The check does not see that.
+ * A rule that yields to an issue no more reports where only that issue did. A team can ignore a
+ * rule, and an issue of the solver that a config can switch off. For that team the place did not
+ * count, and it counts with this rule, so the check refuses the change. An issue of the solver
+ * that stays on counted for each team. There the levels of the release decide: at the same level
+ * or above, a reason is enough.
  */
 const findYieldProblems = (
   rule: Rule,
@@ -248,22 +246,23 @@ const findYieldProblems = (
   released: ReleasedSnapshot,
 ): string[] =>
   lostIds.flatMap((otherId) => {
-    const otherLevel =
-      released.rules[otherId]?.severity ?? released.engineIssues[otherId]?.severity;
-    if (otherLevel === undefined) {
-      throw new Error(
-        `The snapshot of kzkt ${released.version} has no level for \`${otherId}\`, which \`${rule.id}\` yields to.`,
-      );
-    }
     const lost = `yields to \`${otherId}\` no more, so it reports at more places.`;
-    if (Severity.options.indexOf(otherLevel) < levelIndexBefore) {
+    const noRecord =
+      "No record makes this change report for one version: keep the entry, or build the record first.";
+    const solverIssue = released.engineIssues[otherId];
+    if (solverIssue === undefined || solverIssue.isSwitchable) {
       return [
-        `${lost} \`${otherId}\` is at ${otherLevel} in kzkt ${released.version}, below this rule, so a build can fail where only that issue reported. No record makes this change report for one version: keep the entry.`,
+        `${lost} A team that ignores \`${otherId}\` gets a build that fails with no warning. ${noRecord}`,
+      ];
+    }
+    if (Severity.options.indexOf(solverIssue.severity) < levelIndexBefore) {
+      return [
+        `${lost} \`${otherId}\` is at ${solverIssue.severity} in kzkt ${released.version}, below this rule, so a build can fail where only that issue reported. ${noRecord}`,
       ];
     }
     return rule.notStricter === undefined
       ? [
-          `${lost} \`${otherId}\` is at ${otherLevel} in kzkt ${released.version}, not below this rule, so the place counted already. Add \`notStricter\` with the reason.`,
+          `${lost} \`${otherId}\` stays on, at ${solverIssue.severity} in kzkt ${released.version}, so the place counted already. Add \`notStricter\` with the reason.`,
         ]
       : [];
   });
