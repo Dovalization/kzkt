@@ -5,6 +5,8 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ## Unreleased
 
+- **`kzkt explain` takes a title, or a part of an id.** `kzkt explain retry` lists the issues that
+  match, and `kzkt explain "at its limit"` explains the one that does. Before, both exited with 2.
 - **Each command has its own help.** `kzkt help check` and `kzkt check --help` say what `check` does
   and list its flags. Before, `--help` printed the help of every command.
 - **A mistake says what to type.** A mistyped command, flag or value gets the nearest one. Where

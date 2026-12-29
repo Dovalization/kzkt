@@ -32,7 +32,7 @@ import {
 } from "./config";
 import { diffDesigns } from "./diff";
 import { type DiffFormat, formatDiff } from "./diff-report";
-import { explainText } from "./explain";
+import { explainText, findExplanation, type IssueText } from "./explain";
 import { FILE_ISSUES } from "./file-issues";
 import { COMMAND_HELP } from "./help";
 import { formatRenameNotice, formatRetiredNotice } from "./ignored-rules";
@@ -586,6 +586,20 @@ const runFmt = (root: string, args: Args, write: (text: string) => void): number
   return isCheckOnly && changed.length > 0 ? FOUND : OK;
 };
 
+const readExplanationFor = (words: string, issues: readonly IssueText[], paint: Paint): string => {
+  const answer = findExplanation(words, RULES, issues, paint);
+  if (answer.kind === "text") return answer.text;
+
+  const { nearestId } = answer;
+  throw new UsageError(
+    formatMistake({
+      problem: `no issue matches \`${words}\`.`,
+      meant: nearestId === undefined ? undefined : `kzkt explain ${nearestId}`,
+      pointer: "kzkt explain lists the issues.",
+    }),
+  );
+};
+
 const writeUnknownCommand = (command: string, writeError: (text: string) => void): number => {
   const nearest = findNearest(command, [...DECLARED_FLAGS.keys()]);
   const mistake = formatMistake({
@@ -635,7 +649,9 @@ export function run(
     if (args.command === "diff") return runDiff(root, args, writeSafe, paint);
     if (args.command === "solve") return runSolve(root, args, writeSafe, paint);
     if (args.command === "explain") {
-      const [askedId] = args.paths;
+      // A title has spaces, and a person types it without quotation marks.
+      const typed = args.paths.join(" ");
+      const askedId = typed === "" ? undefined : typed;
       if (askedId !== undefined && RETIRED_RULE_IDS.has(askedId)) {
         write(`${formatRetiredNotice(askedId)}\n`);
         return OK;
@@ -645,13 +661,13 @@ export function run(
         writeSafeError(`kzkt: ${formatRenameNotice(askedId, renamedTo)}\n`);
       }
       const id = renamedTo ?? askedId;
-      const text = explainText(id, RULES, [...SOLVE_ISSUE_CATALOGUE, ...FILE_ISSUES], paint);
-      if (text === undefined) {
-        throw new UsageError(
-          `no rule or issue is called \`${String(id)}\`. \`kzkt explain\` lists them.`,
-        );
+      const issues = [...SOLVE_ISSUE_CATALOGUE, ...FILE_ISSUES];
+      const text = explainText(id, RULES, issues, paint);
+      if (text !== undefined) {
+        write(text);
+        return OK;
       }
-      write(text);
+      write(readExplanationFor(String(id), issues, paint));
       return OK;
     }
     if (args.command === "fmt") return runFmt(root, args, writeSafe);
