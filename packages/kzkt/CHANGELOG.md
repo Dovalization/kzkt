@@ -9,6 +9,10 @@ rule fires on says so here, because a build can go red with no change to the des
   how many fail before it starts, and `kzkt solve` says the same on its "Errors" line. Before, only
   the share in the storm showed, with no word that it was one of two. The text of the message changes
   in each format, so also in SARIF. No figure, rule id or exit code changes.
+- **The order of the request classes changes nothing.** A saved file lists them by id. So a design
+  could name another node after "Waits on" when it was opened again. The solve now reads the classes by
+  id in every case. One figure can differ from before: the p50 of a node where two classes have the
+  same p99. It shows the p50 of the class whose id comes first. No rule fires differently.
 
 ## 0.4.0 (2026-12-28)
 
