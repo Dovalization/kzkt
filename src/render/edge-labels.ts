@@ -16,6 +16,7 @@ import {
   type EdgeLabelObstacles,
   type EdgeLabelRequest,
 } from "@/board/edge-label-placement";
+import { toEdgeOpacityShare } from "@/board/light";
 import { getDrawnCardBounds, getExtentBounds, getFooterBounds } from "@/board/node-frame";
 import { BODY_INSET, getStackDepth } from "@/board/node-geometry";
 import { type ScreenRect } from "@/board/picking";
@@ -219,6 +220,8 @@ export interface EdgeAnnotationsRequest {
   coveredBottomPx: number;
   /** How far each node's bottom port sits below its card — `getOpenFooterDrop`. */
   getFooterDrop: (nodeId: string) => number;
+  /** How lit each edge is, 0 to 1; its label and its disc dim with it. */
+  getEdgeLight?: (edgeId: string) => number;
   /** The replica count each node ran — `BoardViewState.solvedReplicaCounts`. */
   solvedReplicaCounts: ReadonlyMap<string, number>;
 }
@@ -285,6 +288,7 @@ export const renderEdgeAnnotations = ({
   coveredBottomPx,
   getFooterDrop,
   solvedReplicaCounts,
+  getEdgeLight = () => 1,
   attachmentsFor = (current) => resolveEdgeAttachments(current, (nodeId) => byId.get(nodeId)),
 }: EdgeAnnotationsRequest): Map<string, EdgeLabelIconSpot> => {
   const drawn = new Map<string, { key: string; edgeId: string }>(
@@ -363,7 +367,12 @@ export const renderEdgeAnnotations = ({
     const world = projector.unproject(placement.icon.centre);
     if (!world) return;
 
-    renderEdgeBadge(discs, placement.icon.centre, getThemeColour(MODE_COLOUR), originScale);
+    renderEdgeBadge(discs, {
+      centre: placement.icon.centre,
+      colour: getThemeColour(MODE_COLOUR),
+      scale: originScale,
+      opacityShare: toEdgeOpacityShare(getEdgeLight(edgeId)),
+    });
     iconSpots.set(edgeId, { centre: world, radius: placement.icon.radius / originScale });
   });
 
@@ -397,6 +406,9 @@ export const renderEdgeAnnotations = ({
     const wrapped = row.lines.join("\n");
     if (annotation.text.text !== wrapped) annotation.text.text = wrapped;
     annotation.text.visible = true;
+    const opacityShare = toEdgeOpacityShare(getEdgeLight(edgeId));
+    annotation.text.alpha = opacityShare;
+    annotation.plate.alpha = opacityShare;
     annotation.text.anchor.set(0.5);
     // Floored like a node's name, so a label on a far edge of a zoomed-out board
     // stays legible rather than collapsing into a smear.

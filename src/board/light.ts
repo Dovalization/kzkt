@@ -12,6 +12,10 @@ export interface BoardLight {
 /** A dim edge keeps this share of its opacity, so the design stays readable. */
 export const DIM_SHARE = { edge: 0.28 };
 
+/** The opacity of an edge and of everything on it, its label and marks too, at this light level. */
+export const toEdgeOpacityShare = (level: number): number =>
+  DIM_SHARE.edge + (1 - DIM_SHARE.edge) * level;
+
 /**
  * A dim card keeps this share of each colour channel. It stays opaque, so the grid behind it does
  * not show through, and it is a little warmer than grey, so its blue does not carry.
@@ -27,6 +31,16 @@ export const toCardTint = (level: number): number => {
     toChannel(CARD_DIM_SHARE.blue)
   );
 };
+
+/** Below this light a card says nothing: its words and figures go before its shape does. */
+const WORDS_FROM = 0.5;
+
+/**
+ * How visible a card's words and figures are at this light level: none up to `WORDS_FROM`, then
+ * rising to all of them at 1. A dim card keeps its shape and loses what it says.
+ */
+export const toWordsLevel = (level: number): number =>
+  Math.min(1, Math.max(0, (level - WORDS_FROM) / (1 - WORDS_FROM)));
 
 export const getLightLevel = (
   light: BoardLight | undefined,
