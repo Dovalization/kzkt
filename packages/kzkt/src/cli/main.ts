@@ -1,5 +1,10 @@
 import { withoutRoutes } from "kzkt/design/edge-commands";
-import { claimsToBeADesign, discoverDesigns, isDesignPath } from "kzkt/design/format/discover";
+import {
+  claimsToBeADesign,
+  DESIGN_EXTENSION,
+  discoverDesigns,
+  isDesignPath,
+} from "kzkt/design/format/discover";
 import { fromDesignDocument, toDesignDocument, toWorkload } from "kzkt/design/format/document";
 import { FormatError } from "kzkt/design/format/errors";
 import { parseDesignText, toDesignText, tryParseDesignText } from "kzkt/design/format/text";
@@ -31,6 +36,7 @@ import { explainText } from "./explain";
 import { FILE_ISSUES } from "./file-issues";
 import { COMMAND_HELP } from "./help";
 import { formatRenameNotice, formatRetiredNotice } from "./ignored-rules";
+import { findNearest, formatMistake, formatNoDesignFound } from "./mistakes";
 import {
   withoutWorkflowCommands,
   withVisibleControls,
@@ -146,10 +152,37 @@ const assertFlagsAreDeclared = (args: Args): void => {
   const [undeclaredFlag] = [...args.flags.keys()].filter((name) => !declaredFlags.includes(name));
   if (undeclaredFlag === undefined) return;
 
-  const declaredList = declaredFlags.map((name) => `--${name}`).join(", ");
-  const takes = declaredFlags.length === 0 ? "takes no flag" : `takes ${declaredList}`;
+  const command = String(args.command);
+  const nearest = findNearest(undeclaredFlag, declaredFlags);
+  const whatHelpSays = declaredFlags.length === 0 ? "says what it does" : "lists its flags";
   throw new UsageError(
-    `unknown flag \`--${undeclaredFlag}\`. \`kzkt ${String(args.command)}\` ${takes}.`,
+    formatMistake({
+      problem: `\`kzkt ${command}\` has no flag \`--${undeclaredFlag}\`.`,
+      meant: nearest === undefined ? undefined : `--${nearest}`,
+      pointer: `kzkt help ${command} ${whatHelpSays}.`,
+    }),
+  );
+};
+
+/** The value of a flag that takes one word of a list, and nothing where the flag is not given. */
+const readChoice = <Choice extends string>(
+  args: Args,
+  flag: string,
+  choices: readonly Choice[],
+): Choice | undefined => {
+  const asked = args.flags.get(flag);
+  if (asked === undefined) return undefined;
+
+  const choice = choices.find((each) => each === asked);
+  if (choice !== undefined) return choice;
+
+  const isMissing = asked === true || asked === "";
+  throw new UsageError(
+    formatMistake({
+      problem: isMissing ? `--${flag} needs a value.` : `--${flag} does not take \`${asked}\`.`,
+      meant: isMissing ? undefined : findNearest(asked, choices),
+      pointer: `kzkt help ${String(args.command)} lists its values.`,
+    }),
   );
 };
 
@@ -248,18 +281,23 @@ const loadConfig = (root: string): CliConfig => {
 
 // ── commands ──
 
+const formatNoDesignIn = (root: string, paths: readonly string[], command: string): string =>
+  formatNoDesignFound({
+    paths,
+    folders: [root],
+    skippedFolders: [...IGNORED_DIRECTORIES],
+    command,
+  });
+
 const BLOCKS_AT: Record<FailOn, ReadonlySet<Severity>> = {
   error: new Set<Severity>(["error"]),
   warn: new Set<Severity>(["error", "warn"]),
   never: new Set<Severity>(),
 };
 
-const toFormat = (flags: Args["flags"]): ReportFormat => {
-  const asked = flags.get("format");
-  if (asked === "sarif" || asked === "github" || asked === "human") return asked;
-  if (asked !== undefined) throw new UsageError(`unknown --format \`${String(asked)}\``);
-  return process.env["GITHUB_ACTIONS"] === "true" ? "github" : "human";
-};
+const toFormat = (args: Args): ReportFormat =>
+  readChoice(args, "format", ["human", "sarif", "github"]) ??
+  (process.env["GITHUB_ACTIONS"] === "true" ? "github" : "human");
 
 class UsageError extends Error {}
 
@@ -272,17 +310,8 @@ const runCheck = (
   paint: Paint,
 ): number => {
   const config = loadConfig(root);
-  const format = toFormat(args.flags);
-
-  const askedFailOn = args.flags.get("fail-on");
-  if (
-    askedFailOn !== undefined &&
-    askedFailOn !== "error" &&
-    askedFailOn !== "warn" &&
-    askedFailOn !== "never"
-  ) {
-    throw new UsageError(`unknown --fail-on \`${String(askedFailOn)}\``);
-  }
+  const format = toFormat(args);
+  const askedFailOn = readChoice(args, "fail-on", ["error", "warn", "never"]);
   const failOn: FailOn = askedFailOn ?? config.failOn ?? "error";
 
   const { ruleIds: ignored, notices } = readIgnoredRules(config);
@@ -291,7 +320,7 @@ const runCheck = (
 
   const sources = readDesignSources(root, args.paths);
   if (sources.length === 0) {
-    writeError("kzkt: No designs found.\n");
+    writeError(`kzkt: no ${formatNoDesignIn(root, args.paths, "kzkt check")}\n`);
     return TOOL_ERROR;
   }
   const positions = new Map<string, PositionMap | undefined>();
@@ -340,11 +369,27 @@ const runCheck = (
   return isBlocking ? FOUND : OK;
 };
 
-const toDiffFormat = (flags: Args["flags"]): DiffFormat => {
-  const asked = flags.get("format");
-  if (asked === "markdown" || asked === "human") return asked;
-  if (asked !== undefined) throw new UsageError(`unknown --format \`${String(asked)}\``);
-  return process.env["GITHUB_ACTIONS"] === "true" ? "markdown" : "human";
+const toDiffFormat = (args: Args): DiffFormat =>
+  readChoice(args, "format", ["human", "markdown"]) ??
+  (process.env["GITHUB_ACTIONS"] === "true" ? "markdown" : "human");
+
+/** A comment on a pull request names no folder: the folders of a runner say nothing to its reader. */
+const formatNoDesignToCompare = (
+  format: DiffFormat,
+  folders: readonly string[],
+  paths: readonly string[],
+  baseRoot: string,
+): string => {
+  if (format === "markdown") {
+    return `### KZKT\n\nNo design found. kzkt reads the files that end in \`${DESIGN_EXTENSION}\`.\n`;
+  }
+  const notFound = formatNoDesignFound({
+    paths,
+    folders,
+    skippedFolders: [...IGNORED_DIRECTORIES],
+    command: `kzkt diff ${baseRoot}`,
+  });
+  return `No ${notFound}\n`;
 };
 
 /**
@@ -375,7 +420,7 @@ const runDiff = (root: string, args: Args, write: (text: string) => void, paint:
   );
   if (unknownPath !== undefined) throw new UsageError(`neither tree has \`${unknownPath}\``);
 
-  const format = toDiffFormat(args.flags);
+  const format = toDiffFormat(args);
   const config = loadConfig(root);
   const options = {
     components: COMPONENT_REGISTRY,
@@ -385,13 +430,13 @@ const runDiff = (root: string, args: Args, write: (text: string) => void, paint:
 
   // The same paths on both sides, so `kzkt diff ../base kzkt` means "compare the
   // designs under `kzkt` with the ones at the same places over there".
-  write(
-    formatDiff(
-      diffDesigns(readDiffSources(base, paths), readDiffSources(root, paths), options),
-      format,
-      paint,
-    ),
-  );
+  const baseSources = readDiffSources(base, paths);
+  const sources = readDiffSources(root, paths);
+  if (baseSources.length === 0 && sources.length === 0) {
+    write(formatNoDesignToCompare(format, [root, base], paths, baseRoot));
+    return OK;
+  }
+  write(formatDiff(diffDesigns(baseSources, sources, options), format, paint));
 
   return OK;
 };
@@ -411,7 +456,7 @@ const runSolve = (
 ): number => {
   const sources = readDesignSources(root, args.paths);
   if (sources.length === 0) {
-    write("No designs found.\n");
+    write(`No ${formatNoDesignIn(root, args.paths, "kzkt solve")}\n`);
     return OK;
   }
 
@@ -542,7 +587,13 @@ const runFmt = (root: string, args: Args, write: (text: string) => void): number
 };
 
 const writeUnknownCommand = (command: string, writeError: (text: string) => void): number => {
-  writeError(`kzkt: unknown command \`${command}\`\n\n${USAGE}`);
+  const nearest = findNearest(command, [...DECLARED_FLAGS.keys()]);
+  const mistake = formatMistake({
+    problem: `there is no command \`${command}\`.`,
+    meant: nearest === undefined ? undefined : `kzkt ${nearest}`,
+    pointer: "kzkt help lists the commands.",
+  });
+  writeError(`kzkt: ${mistake}\n`);
   return TOOL_ERROR;
 };
 

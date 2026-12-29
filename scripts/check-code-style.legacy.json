@@ -359,10 +359,6 @@
     }
   },
   "PR004": {
-    "packages/kzkt/src/cli/main.ts": {
-      "runCheck": 1,
-      "toFormat": 1
-    },
     "packages/kzkt/src/design/fix.ts": {
       "getClearingThreshold": 1
     },
