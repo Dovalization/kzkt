@@ -59,7 +59,6 @@ export type DesignComparison =
   | {
       kind: "moved";
       path: string;
-      comparison: SolveComparison;
       board: BoardChange;
       /**
        * Where the workload changed with the design, the difference is honestly
@@ -220,7 +219,7 @@ export const diffDesigns = (
     const ignores = listIgnoreChanges(toSide(previous), toSide(after));
     return isQuiet(comparison)
       ? { kind: "quiet", path, board, changed, ignores }
-      : { kind: "moved", path, comparison, board, changed, ignores };
+      : { kind: "moved", path, board, changed, ignores };
   });
 
   const slipsByFile = head

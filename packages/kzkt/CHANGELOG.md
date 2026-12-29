@@ -19,6 +19,10 @@ rule fires on says so here, because a build can go red with no change to the des
   ≈4.25× the traffic", with the number that the board shows. To find it, `solve` solves each design at
   more traffic levels, so it takes longer: a fraction of a second for most designs, and seconds for a
   design with hundreds of nodes.
+- **`kzkt diff` in the terminal shows the table of the pull request comment.** Each design that
+  changed has its figures before and after, the cost included, then each node whose status changes, by
+  name. Before, the terminal could not show a change of the cost. It no longer prints a signed
+  difference such as "p99 +202.4ms". A script that reads the terminal text must change.
 - **`kzkt explain` takes a title, or a part of an id.** `kzkt explain retry` lists the issues that
   match, and `kzkt explain "at its limit"` explains the one that does. Before, both exited with 2.
 - **Each command has its own help.** `kzkt help check` and `kzkt check --help` say what `check` does

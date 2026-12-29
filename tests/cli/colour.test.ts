@@ -95,7 +95,7 @@ describe("the text for people", () => {
   it("gives a status that moved the board's colours", () => {
     const painted = outputOf(["diff", "--format", "human", "base", "kzkt"], true);
 
-    expect(painted).toContain("\u001b[31msaturated\u001b[0m → \u001b[32mhealthy\u001b[0m");
+    expect(painted).toContain("\u001b[31mSaturated\u001b[0m → \u001b[32mHealthy\u001b[0m");
   });
 
   it("gives an issue's severity its colour", () => {
