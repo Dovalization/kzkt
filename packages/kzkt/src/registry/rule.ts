@@ -410,6 +410,16 @@ export const Rule = SchemaFileBase.extend({
   title: z.string(),
   /** The one line about this design. */
   message: z.string(),
+  /**
+   * What follows `message` where the figures are those of a retry storm. It gives the share of the
+   * requests that fail in the storm as `{inStorm}`, and the share before it as `{beforeStorm}`.
+   */
+  messageInStorm: z
+    .string()
+    .refine((text) => text.includes("{inStorm}") && text.includes("{beforeStorm}"), {
+      message: "has to give both shares, as `{inStorm}` and `{beforeStorm}`",
+    })
+    .optional(),
   /** What the issue means for the system, in one or two sentences. It does not repeat `message`. */
   meaning: z.string(),
   /** What a person can do about it, in one to three sentences, with what each way costs. */

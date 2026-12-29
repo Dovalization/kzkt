@@ -28,7 +28,7 @@ export type HigherLoadCheck =
   | { kind: "checking"; trafficFactors: number[] }
   | { kind: "checked"; trafficFactors: number[]; loss: HigherLoadLoss | undefined };
 
-type Settled = Pick<SolveResult, "system" | "status">;
+type Settled = Pick<SolveResult, "system" | "status" | "retryStorm">;
 
 interface RungAsk {
   trafficFactor: number;
@@ -98,7 +98,7 @@ export function useHigherLoadCheck(request: LoadCheckRequest | undefined): Highe
     workers.forEach((worker) => {
       worker.onmessage = (event: MessageEvent<SolveReply>) => {
         if (event.data.kind !== "system") return;
-        answers[event.data.id] = { system: event.data.system, status: event.data.status };
+        answers[event.data.id] = event.data;
         if (answers.filter(Boolean).length === asks.length) {
           finish(buildCheckedRungs(asks, answers));
           return;

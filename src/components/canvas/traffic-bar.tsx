@@ -3,6 +3,7 @@
 import { carriesItsTraffic } from "kzkt/scenario/objective";
 import { formatErrorRateOf, formatLatencyOf } from "kzkt/simulation/figure-format";
 import { FAILING_ERROR_SHARE } from "kzkt/simulation/node-status";
+import { findStormErrors } from "kzkt/simulation/storm-errors";
 import { findUnsettledNodes } from "kzkt/simulation/unsettled-nodes";
 import { Maximize, Pause, Play, Plus, Timer, X, ZoomIn, ZoomOut } from "lucide-react";
 
@@ -14,7 +15,7 @@ import { Noted } from "@/components/ui/noted";
 import { SpokenFigure } from "@/components/ui/spoken-figure";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useKeyNames } from "@/components/ui/use-key-names";
-import { formatAnsweredRate, toSpokenFigure } from "@/shared/lib/format";
+import { capitaliseLabel, formatAnsweredRate, toSpokenFigure } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
 import { ArrangeControl } from "./arrange-control";
@@ -64,11 +65,20 @@ const NOTHING_MEASURED = "—";
 /**
  * Where the bar gives up words, as its own width, in the order it gives them up as it narrows. A word
  * that goes is still read aloud: `sr-only` leaves it in the accessibility tree, and `hidden` would take
- * it out. Its slot shrinks with it.
+ * it out. Its slot shrinks with it. The words of a retry storm take room, so the words before them go
+ * at a wider bar.
  */
-const DROP_SLOWEST_CLASS = "@max-[1096px]:sr-only";
-const AFTER_THE_NAME = "ml-3.5 @max-[1096px]:ml-0";
-const DROP_P50 = "@max-[905px]:sr-only";
+const CALM_WORDS = {
+  slowestClass: "@max-[1096px]:sr-only",
+  afterTheName: "ml-3.5 @max-[1096px]:ml-0",
+  p50: "@max-[905px]:sr-only",
+};
+const STORM_WORDS = {
+  slowestClass: "@max-[1195px]:sr-only",
+  afterTheName: "ml-3.5 @max-[1195px]:ml-0",
+  p50: "@max-[1004px]:sr-only",
+};
+const DROP_STORM_WORDS = "@max-[917px]:sr-only";
 const DROP_ERRORS_WORD = "@max-[818px]:sr-only";
 const CLOSE_GAP_COLUMN = "@max-[777px]:gap-x-2";
 const CLOSE_GAP_READINGS = "@max-[777px]:gap-2";
@@ -114,10 +124,15 @@ export function TrafficBar() {
   const p99Text = isMeasurable && slowest ? formatLatencyOf(system, slowest.p99) : NOTHING_MEASURED;
   const p50Spoken = toSpokenFigure(p50Text);
   const p99Spoken = toSpokenFigure(p99Text);
-  const errorsTitle = isMeasurable ? ERRORS_TITLE : noEndValueTitle;
+  const stormErrors = isMeasurable ? findStormErrors(solution) : undefined;
+  const beforeStormTitle =
+    stormErrors?.beforeStorm && `${stormErrors.beforeStorm} before the storm starts`;
+  const errorsTitle = isMeasurable ? (beforeStormTitle ?? ERRORS_TITLE) : noEndValueTitle;
+  const words = stormErrors ? STORM_WORDS : CALM_WORDS;
   const hasVisibleErrors = isMeasurable && solution.system.errorRate >= FAILING_ERROR_SHARE;
   const answeredText = formatAnsweredRate(solution.system.errorRate);
-  const errorsText = isMeasurable ? formatErrorRateOf(system, system.errorRate) : NOTHING_MEASURED;
+  const errorsMeasured = stormErrors?.inStorm ?? formatErrorRateOf(system, system.errorRate);
+  const errorsText = isMeasurable ? errorsMeasured : NOTHING_MEASURED;
   const errorsSpoken = toSpokenFigure(errorsText);
   const slowestTitle = slowestName && `The request with the slowest p99 is ${slowestName}.`;
   const answeredTitle =
@@ -196,7 +211,7 @@ export function TrafficBar() {
             <Timer aria-hidden className="size-3.5" />
             {slowestName && (
               <span
-                className={cn("flex items-center gap-1 text-muted-foreground", DROP_SLOWEST_CLASS)}
+                className={cn("flex items-center gap-1 text-muted-foreground", words.slowestClass)}
                 data-reading="slowest-class"
               >
                 <span>Slowest: </span>
@@ -210,7 +225,7 @@ export function TrafficBar() {
               </span>
             )}
             {/* Apart from the name, as three readings. A name that the bar gives up leaves no room. */}
-            <span className={cn(slowestName && AFTER_THE_NAME, DROP_P50)} data-figure="p50">
+            <span className={cn(slowestName && words.afterTheName, words.p50)} data-figure="p50">
               p50{" "}
               <LiveFigure width={6} align="right">
                 <SpokenFigure figure={p50Text} spokenFigure={p50Spoken} />
@@ -230,7 +245,8 @@ export function TrafficBar() {
             not do, and 1 in 100 requests failing is where a user should look
             up. */}
           <Noted
-            note={errorsTitle}
+            note={errorsTitle && capitaliseLabel(errorsTitle)}
+            spokenNote={errorsTitle && capitaliseLabel(toSpokenFigure(errorsTitle))}
             className={cn("flex items-center gap-1.5", hasVisibleErrors && "text-destructive")}
           >
             <X aria-hidden className="size-3.5" />
@@ -239,6 +255,9 @@ export function TrafficBar() {
                 <SpokenFigure figure={errorsText} spokenFigure={errorsSpoken} />
               </LiveFigure>
               <span className={cn("font-sans", DROP_ERRORS_WORD)}> errors</span>
+              {stormErrors && (
+                <span className={cn("font-sans", DROP_STORM_WORDS)}> in a retry storm</span>
+              )}
             </span>
           </Noted>
         </div>

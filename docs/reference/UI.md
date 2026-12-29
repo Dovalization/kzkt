@@ -87,6 +87,11 @@ The bar is a container, and its own width decides. Below 1,096 px it drops "Slow
 request name. Below 905 px it drops the p50. Below 818 px it drops the word "errors" and keeps
 the red share. Below 777 px the gap between the pieces goes from 16 px to 8 px.
 
+**In a retry storm, the bar says that the errors are those of the storm** _(decided 2026-12-28)_.
+It gives "≈100% errors in a retry storm". The note gives the share before the storm starts. These
+words take 99 px, so "Slowest" goes below 1,195 px and the p50 below 1,004 px. Below 917 px the bar
+drops "in a retry storm" too. The words stay at 1,024 px, the narrowest supported width.
+
 Each figure has a place of a fixed width, so a run of the traffic moves nothing. A request name
 longer than 16 characters is cut with a mark. The note on the readings keeps the whole name and
 the share of the requests that are answered, so no figure loses its meaning. A screen reader still reads

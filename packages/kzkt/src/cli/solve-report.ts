@@ -2,6 +2,7 @@ import { APPROXIMATE_SIGN, formatPastBreakErrorRate } from "kzkt/simulation/figu
 import { toPastBreakFigure } from "kzkt/simulation/past-the-break";
 import { splitIssue } from "kzkt/simulation/rules/issues-pipeline";
 import { STATUS_LABEL } from "kzkt/simulation/status-label";
+import { findStormErrors } from "kzkt/simulation/storm-errors";
 import { findUnsettledNodes } from "kzkt/simulation/unsettled-nodes";
 
 import { getNodeDisplayName } from "../design/display-name";
@@ -61,6 +62,17 @@ const formatDurationOf = (marks: PastBreakMarks, milliseconds: number): string =
 const formatErrorsOf = (marks: PastBreakMarks, errorRate: number): string => {
   const isEstimate = marks.isPastBreak === true && errorRate > 0 && errorRate < 1;
   return isEstimate ? formatPastBreakErrorRate(errorRate) : formatPct(errorRate, 2);
+};
+
+/** The errors of the system. In a retry storm, they are those of the storm, and of the calm start. */
+const formatSystemErrors = (solution: SolveResult): string => {
+  const stormErrors = findStormErrors(solution);
+  if (stormErrors === undefined) {
+    return formatErrorsOf(solution.system, solution.system.errorRate);
+  }
+  const { inStorm, beforeStorm } = stormErrors;
+  const before = beforeStorm === undefined ? "" : `, ${beforeStorm} before it`;
+  return `${inStorm} in a retry storm${before}`;
 };
 
 /** A rate of a node, rounded and marked where retries or refusals feed it. */
@@ -508,7 +520,7 @@ export const formatSolvedDesign = (
     formatFigure("Throughput", isConverged ? `${formatRate(system.totalRps)} rps` : "—"),
     formatFigure("p50", isConverged ? formatDurationOf(system, system.p50) : "—"),
     formatFigure("p99", isConverged ? formatDurationOf(system, system.p99) : "—"),
-    formatFigure("Errors", isConverged ? formatErrorsOf(system, system.errorRate) : "—"),
+    formatFigure("Errors", isConverged ? formatSystemErrors(solution) : "—"),
     formatFigure("Cost", isConverged ? `${system.costUnits.toFixed(1)} units` : "—"),
     isConverged
       ? formatFigure("Converged", `after ${formatIterations(solution)}`)
