@@ -206,6 +206,45 @@ describe("Rule", () => {
     );
   });
 
+  describe("a key that the schema does not have", () => {
+    const rule = {
+      schema: "kzkt/rule@1",
+      id: "retry.without-timeout",
+      severity: "error",
+      title: "Retry with no timeout",
+      message: "This edge retries a call that can wait forever.",
+      meaning: "Attempts multiply the load without bounding the wait.",
+      howToFix: "Set a timeout.",
+      match: { kind: "edge", where: { edge: { hasRetry: true } } },
+    };
+
+    it("is refused beside the keys of the rule, and named", () => {
+      // A misspelt `raisedIn` that the schema dropped would let the rule block at once.
+      const parsed = Rule.safeParse({ ...rule, raisedin: { version: "0.5.0", from: "warn" } });
+
+      expect(parsed.success).toBe(false);
+      expect(JSON.stringify(parsed.error?.issues)).toContain("raisedin");
+    });
+
+    it("is refused for a `before` that is not inside `stricterIn`", () => {
+      expect(Rule.safeParse({ ...rule, before: rule.match }).success).toBe(false);
+    });
+
+    it("is refused in a clause of the matcher, where it would match each edge", () => {
+      const match = { kind: "edge", where: { edge: { hasRetri: true } } };
+
+      expect(Rule.safeParse({ ...rule, match }).success).toBe(false);
+    });
+
+    it("is refused in a comparison and in a fix", () => {
+      const match = { kind: "node", where: { node: { replicas: { gte: 2, atLeast: 2 } } } };
+      const fix = { kind: "ask", field: "timeoutMs", valueFrom: { kind: "scaleOutSearch" } };
+
+      expect(Rule.safeParse({ ...rule, match }).success).toBe(false);
+      expect(Rule.safeParse({ ...rule, fix }).success).toBe(false);
+    });
+  });
+
   it("fixes the severity scale the ranking depends on", () => {
     // Order matters — issues are ranked by it before the collapsed surface
     // decides what its one visible line says.
