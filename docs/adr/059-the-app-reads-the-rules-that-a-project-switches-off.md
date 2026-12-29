@@ -20,8 +20,9 @@ A project can switch a rule off in `kzkt.config.yaml`, under `ignore`. Only the 
 the file. So the build passed, and the board showed the same issue at each open.
 
 ADR-033 refused a list of dismissed issues that stays, because somebody dismisses an issue once and
-never sees a real one again. That is still true of a button on the board. A line in a file of the
-repository is different. A person writes it, a reviewer reads it, and it has a history.
+never sees a real one again. That is still true of a button whose list stays in one browser. A line
+in a file of the repository is different. A reviewer reads it, and it has a history, whether a
+person writes it or a button does.
 
 ## Decision
 
@@ -30,10 +31,11 @@ The app reads `kzkt.config.yaml` at the root of the design's working copy. An is
 of the Issues panel. The status of a node does not change, because it is a figure of the solve.
 
 A design can name its own rules under `ignore`, for the whole design or at one node or one edge
-(FORMAT §5.11). The command line reads it now, and the board takes it up with the buttons that write
-it. The app writes no config file, and the board has no control that switches a rule off yet. This changes
-ADR-033 in one part. A list of issues that a project set aside can stay, where the list is a file
-of the project.
+(FORMAT §5.11). The command line and the board read it, and the board writes it: each issue has one
+control, on its line and at the top of its card, that opens a menu to ignore it for one node or one
+call, or for the whole design. The closed group takes an entry back with one press. The app writes
+no config file. This changes ADR-033 in one part. A list of issues that a project set aside can
+stay, where the list is a file of the project.
 
 ## Consequences
 
@@ -48,6 +50,8 @@ of the project.
 - An entry at a call is about one connection. A call that moves to another node loses it, and Undo
   brings it back.
 - The four issues of the solver that cannot be switched off stay on.
+- A scenario has no button and reads no list of its design, because what it grades is what a learner
+  would else switch off.
 - A file that the app cannot take switches off nothing. The panel gives the reason.
 - A project that runs `kzkt` in a sub-folder has a config that the app does not see.
 

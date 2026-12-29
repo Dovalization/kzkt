@@ -21,6 +21,7 @@ import { capitaliseLabel, formatUtilisation } from "@/shared/lib/format";
 import { findFocusForSelection } from "./find-selection-actions";
 import { FixAction, getFixLabel } from "./fix-action";
 import { MarkTooltip } from "./hover-panel";
+import { IgnoreIssueTrigger } from "./ignore-controls";
 import { toNodeCauseWords } from "./inspector/cause-line";
 import { describeErrorsOverlap, ErrorsRows } from "./inspector/reading-sources";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
@@ -35,6 +36,7 @@ import type { ErrorSources } from "kzkt/simulation/figure-sources";
 import type { Issue, NodeState } from "kzkt/simulation/output";
 
 interface BadgeContext {
+  nodeId: string;
   state: NodeState;
   /** The issue that the status mark stands for too. */
   explanation: Issue | undefined;
@@ -53,6 +55,11 @@ interface BadgeSectionProps {
   badge: StatusBadge;
   tone: Tone;
   context: BadgeContext;
+}
+
+interface NodeIgnoreIssueTriggerProps {
+  issue: Issue;
+  nodeId: string;
 }
 
 interface CauseIssuesProps {
@@ -128,6 +135,7 @@ export function StatusBadgeTooltip({ hostRef }: StatusBadgeTooltipProps) {
     (baseline?.replicaCapacityRps !== undefined || baseline?.concurrency !== undefined);
   const errorSources = findErrorSources(hovered.nodeId, { design, workload }, solution);
   const context: BadgeContext = {
+    nodeId: hovered.nodeId,
     state,
     explanation: findStatusExplanation(issues, hovered.nodeId, state.status),
     pressable: kept ? issue : undefined,
@@ -215,6 +223,11 @@ function BadgeSection({ badge, tone, context }: BadgeSectionProps) {
       <PanelCardHeader tone={tone} icon={icon}>
         <PanelCardTitle>{title}</PanelCardTitle>
         {figure !== undefined && <PanelCardFigure>{figure}</PanelCardFigure>}
+        {pressable && isIssueBadge && (
+          <span className="-my-1 ml-auto flex">
+            <NodeIgnoreIssueTrigger issue={pressable} nodeId={context.nodeId} />
+          </span>
+        )}
       </PanelCardHeader>
       <PanelCardBody>
         {body}
@@ -278,11 +291,27 @@ const describeBadge = (badge: StatusBadge, context: BadgeContext): ReactNode => 
   );
 };
 
+/** The ignore trigger of a kept panel of a node's badge, which closes the panel once the rule is off. */
+function NodeIgnoreIssueTrigger({ issue, nodeId }: NodeIgnoreIssueTriggerProps) {
+  const interaction = useInteractionStore();
+
+  return (
+    <IgnoreIssueTrigger
+      issue={issue}
+      place={{ kind: "node", id: nodeId }}
+      findFocusAfter={findFocusForSelection}
+      onIgnored={() => {
+        interaction.getState().setKept(undefined);
+      }}
+    />
+  );
+}
+
 /** Each issue at the cause, as a press that selects where it is. */
 function CauseIssues({ issues }: CauseIssuesProps) {
   const interaction = useInteractionStore();
   const show = useShowIssue();
-  const { ruleIds: ignoredRuleIds } = useIgnoredIssues();
+  const { issues: ignoredIssues } = useIgnoredIssues();
 
   return issues.map((issue) => {
     const handlePress = () => {
@@ -299,7 +328,7 @@ function CauseIssues({ issues }: CauseIssuesProps) {
         >
           {issue.title}
         </button>
-        {ignoredRuleIds.has(issue.ruleId) && " (ignored)"}
+        {ignoredIssues.includes(issue) && " (ignored)"}
       </p>
     );
   });

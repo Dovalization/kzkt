@@ -59,6 +59,12 @@ const PROPOSAL_NOUN: Record<GitProvider, string> = {
   gitlab: "merge request",
 };
 
+/** What a provider calls a proposed change, where the name of the provider is one of ours. */
+export const getProposalNoun = (gitProvider: string | undefined): string | undefined => {
+  const known = GitProvider.safeParse(gitProvider);
+  return known.success ? PROPOSAL_NOUN[known.data] : undefined;
+};
+
 /** A branch that can be proposed: where to go, and what that provider calls it. */
 export interface Proposal {
   url: string;

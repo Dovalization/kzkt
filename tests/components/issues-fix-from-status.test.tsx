@@ -24,7 +24,9 @@ const scene = {
 /** The issues of a node's status, with the one issue that the starter fires. */
 function StatusIssues() {
   const issues = useIssues().filter((issue) => issue.ruleId === RULE_ID);
-  return <Issues issues={issues} />;
+  const place = issues[0]?.subjects[0];
+  if (place === undefined) return null;
+  return <Issues issues={issues} at={place} />;
 }
 
 const renderIssues = () => {

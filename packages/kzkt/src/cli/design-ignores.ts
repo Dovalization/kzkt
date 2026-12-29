@@ -26,6 +26,9 @@ const WHOLE_DESIGN_ONLY: ReadonlySet<string> = new Set([
   ...FILE_ISSUES.map(({ ruleId }) => ruleId),
 ]);
 
+/** Whether the rule takes an entry for the whole design only. */
+export const takesNoPlace = (ruleId: string): boolean => WHOLE_DESIGN_ONLY.has(ruleId);
+
 export interface DesignIgnores {
   /** The entries that take effect, each under the id that the rule has now. */
   entries: readonly IgnoreEntry[];
