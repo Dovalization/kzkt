@@ -24,7 +24,8 @@ const WITH_RETRY = { kind: "edge", where: { edge: { hasRetry: true } } };
 /** The release of the tests: kzkt 0.4.0, with one rule at `warn` and two exports. */
 const RELEASED: ReleasedSnapshot = {
   version: "0.4.0",
-  rules: { "retry.kept": { severity: "warn", match: WITHOUT_TIMEOUT } },
+  rules: { "retry.kept": { severity: "warn", match: WITHOUT_TIMEOUT, supersededBy: [] } },
+  solverIssues: {},
   exports: ["Issue", "solve"],
 };
 
@@ -47,6 +48,7 @@ const findBroken = (rules: Rule[], changes: Partial<CurrentRegistry> = {}): stri
     renamedRuleIds: {},
     retiredRuleIds: new Set(),
     exportNames: ["Issue", "solve"],
+    solverIssues: {},
     ...changes,
   });
 
@@ -158,6 +160,90 @@ describe("the registry against the last release", () => {
     });
   });
 
+  describe("a rule that yields to an issue no more", () => {
+    type Level = "info" | "warn" | "error";
+    const REASON = "The other rule reports each of these places.";
+
+    /** In this release `retry.kept` yields to the rule `retry.sharper` and to `solve.unsettled`. */
+    const releasedWith = (sharper: Level, unsettled: Level): ReleasedSnapshot => ({
+      ...RELEASED,
+      rules: {
+        "retry.kept": {
+          severity: "warn",
+          match: WITHOUT_TIMEOUT,
+          supersededBy: ["retry.sharper", "solve.unsettled"],
+        },
+        "retry.sharper": { severity: sharper, match: WITH_RETRY, supersededBy: [] },
+      },
+      solverIssues: { "solve.unsettled": unsettled },
+    });
+
+    const findBrokenAfter = (
+      released: ReleasedSnapshot,
+      kept: Record<string, unknown>,
+      changes: Partial<CurrentRegistry> = {},
+    ): string[] => {
+      const sharper = released.rules["retry.sharper"]?.severity;
+      return findBrokenPromises(released, {
+        rules: [rule(kept), rule({ id: "retry.sharper", severity: sharper, match: WITH_RETRY })],
+        renamedRuleIds: {},
+        retiredRuleIds: new Set(),
+        exportNames: ["Issue", "solve"],
+        solverIssues: released.solverIssues,
+        ...changes,
+      });
+    };
+
+    it("holds while each entry stays", () => {
+      const supersededBy = ["solve.unsettled", "retry.sharper"];
+
+      expect(findBrokenAfter(releasedWith("warn", "error"), { supersededBy })).toEqual([]);
+    });
+
+    it.each([
+      ["a rule at the same level", "retry.sharper", releasedWith("warn", "error")],
+      ["a rule at a higher level", "retry.sharper", releasedWith("error", "error")],
+      [
+        "an issue of the solver at a higher level",
+        "solve.unsettled",
+        releasedWith("warn", "error"),
+      ],
+    ])("needs a reason where it yielded to %s", (_name, lostId, released) => {
+      const supersededBy = ["retry.sharper", "solve.unsettled"].filter((id) => id !== lostId);
+
+      const [problem, ...others] = findBrokenAfter(released, { supersededBy });
+
+      expect(problem).toContain(`rule \`retry.kept\`: yields to \`${lostId}\` no more`);
+      expect(problem).toContain("Add `notStricter` with the reason.");
+      expect(others).toEqual([]);
+      expect(findBrokenAfter(released, { supersededBy, notStricter: REASON })).toEqual([]);
+    });
+
+    it.each([
+      ["a rule", "retry.sharper", releasedWith("info", "error")],
+      ["an issue of the solver", "solve.unsettled", releasedWith("warn", "info")],
+    ])("refuses a reason where it yielded to %s below it", (_name, lostId, released) => {
+      const supersededBy = ["retry.sharper", "solve.unsettled"].filter((id) => id !== lostId);
+
+      const [problem, ...others] = findBrokenAfter(released, { supersededBy, notStricter: REASON });
+
+      expect(problem).toContain(`\`${lostId}\` is at info in kzkt 0.4.0, below this rule`);
+      expect(problem).toContain("keep the entry");
+      expect(others).toEqual([]);
+    });
+
+    it("reads an entry under the new id of the other rule as the same entry", () => {
+      const released = releasedWith("warn", "error");
+      const renamedRuleIds = { "retry.sharper": "retry.sharpest" };
+      const rules = [
+        rule({ supersededBy: ["retry.sharpest", "solve.unsettled"] }),
+        rule({ id: "retry.sharpest", match: WITH_RETRY }),
+      ];
+
+      expect(findBrokenAfter(released, {}, { rules, renamedRuleIds })).toEqual([]);
+    });
+  });
+
   it("needs each export name of the release", () => {
     expect(findBroken([rule()], { exportNames: ["solve", "collectIssues"] })).toEqual([
       "the package exports `Issue` no more. Keep the name as an alias for one version.",
@@ -176,7 +262,7 @@ describe("the registry against the last release", () => {
         "a wider matcher that the release has already",
         { stricterIn: { version: "0.5.0", before: WITH_RETRY } },
       ],
-      ["a reason for a matcher that did not change", { notStricter: "No change." }],
+      ["a reason with no change behind it", { notStricter: "No change." }],
       ["a rule of the release that claims to be new after it", { introducedIn: "0.5.0" }],
     ])("fails: %s", (_name, changes) => {
       expect(findBroken([rule(changes)])).toHaveLength(1);
@@ -225,8 +311,10 @@ describe("the registry of today", () => {
     ).toBe(true);
   });
 
-  it("has a snapshot with rules and exports, so the comparison is not empty", () => {
+  it("has a snapshot with rules, levels and exports, so the comparison is not empty", () => {
     expect(Object.keys(released.rules).length).toBeGreaterThan(20);
+    expect(released.rules["retry.storm"]?.supersededBy).toContain("solve.did-not-converge");
+    expect(released.solverIssues["solve.did-not-converge"]).toBe("error");
     expect(released.exports).toContain("solve");
   });
 });

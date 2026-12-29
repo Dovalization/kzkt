@@ -29,7 +29,13 @@
             }
           }
         }
-      }
+      },
+      "supersededBy": [
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
     },
     "cache.is-the-store": {
       "severity": "info",
@@ -46,7 +52,8 @@
             }
           }
         }
-      }
+      },
+      "supersededBy": []
     },
     "cache.on-write-path": {
       "severity": "warn",
@@ -63,7 +70,8 @@
             }
           }
         }
-      }
+      },
+      "supersededBy": []
     },
     "call.many-calls-add-up": {
       "severity": "error",
@@ -82,7 +90,13 @@
             }
           }
         }
-      }
+      },
+      "supersededBy": [
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
     },
     "call.without-timeout": {
       "severity": "warn",
@@ -106,7 +120,10 @@
             }
           }
         }
-      }
+      },
+      "supersededBy": [
+        "retry.without-timeout"
+      ]
     },
     "capacity.at-limit": {
       "severity": "error",
@@ -123,7 +140,20 @@
             "heldByStorm": false
           }
         }
-      }
+      },
+      "supersededBy": [
+        "datastore.writes-fill-every-replica",
+        "scale.fixed-fleet-saturated",
+        "scale.autoscaler-at-max-replicas",
+        "service.thread-pool-full",
+        "datastore.hot-shard",
+        "queue.consumer-cannot-keep-up",
+        "async.silent-loss",
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
     },
     "capacity.no-replicas": {
       "severity": "error",
@@ -135,7 +165,13 @@
             "receivesTraffic": true
           }
         }
-      }
+      },
+      "supersededBy": [
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
     },
     "circuit-breaker.open": {
       "severity": "warn",
@@ -148,7 +184,13 @@
             }
           }
         }
-      }
+      },
+      "supersededBy": [
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
     },
     "circuit-breaker.would-be-tripping": {
       "severity": "warn",
@@ -159,7 +201,13 @@
             "breakerThresholdReached": true
           }
         }
-      }
+      },
+      "supersededBy": [
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
     },
     "datastore.hot-shard": {
       "severity": "error",
@@ -177,7 +225,13 @@
             "heldByStorm": false
           }
         }
-      }
+      },
+      "supersededBy": [
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
     },
     "datastore.too-small-without-its-cache": {
       "severity": "warn",
@@ -189,7 +243,13 @@
             "refusesWithoutCaches": true
           }
         }
-      }
+      },
+      "supersededBy": [
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
     },
     "datastore.writes-fill-every-replica": {
       "severity": "error",
@@ -206,7 +266,14 @@
             "heldByStorm": false
           }
         }
-      }
+      },
+      "supersededBy": [
+        "datastore.hot-shard",
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
     },
     "fan-out.into-loaded-dependency": {
       "severity": "warn",
@@ -226,7 +293,13 @@
             }
           }
         }
-      }
+      },
+      "supersededBy": [
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
     },
     "network.cross-zone-sync-call": {
       "severity": "warn",
@@ -239,7 +312,8 @@
             "crossesGroup": "trust-zone"
           }
         }
-      }
+      },
+      "supersededBy": []
     },
     "network.timeout-inside-the-round-trip": {
       "severity": "error",
@@ -252,7 +326,8 @@
             }
           }
         }
-      }
+      },
+      "supersededBy": []
     },
     "node.fails-by-its-own-error-rate": {
       "severity": "error",
@@ -266,7 +341,13 @@
             "receivesTraffic": true
           }
         }
-      }
+      },
+      "supersededBy": [
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
     },
     "ownership.crosses-into-datastore": {
       "severity": "info",
@@ -282,7 +363,8 @@
             }
           }
         }
-      }
+      },
+      "supersededBy": []
     },
     "queue.consumer-cannot-keep-up": {
       "severity": "error",
@@ -332,7 +414,13 @@
             }
           }
         ]
-      }
+      },
+      "supersededBy": [
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
     },
     "queue.no-consumer": {
       "severity": "warn",
@@ -348,7 +436,8 @@
             "receivesTraffic": true
           }
         }
-      }
+      },
+      "supersededBy": []
     },
     "realtime.held-connection-sync": {
       "severity": "warn",
@@ -364,7 +453,8 @@
             }
           }
         }
-      }
+      },
+      "supersededBy": []
     },
     "retry.into-rate-limit": {
       "severity": "warn",
@@ -380,7 +470,13 @@
             }
           }
         }
-      }
+      },
+      "supersededBy": [
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
     },
     "retry.storm-can-start": {
       "severity": "warn",
@@ -391,7 +487,14 @@
             "retryStorm": "burst"
           }
         }
-      }
+      },
+      "supersededBy": [
+        "retry.storm",
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
     },
     "retry.storm": {
       "severity": "error",
@@ -422,7 +525,13 @@
             }
           }
         ]
-      }
+      },
+      "supersededBy": [
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
     },
     "retry.without-timeout": {
       "severity": "warn",
@@ -434,7 +543,10 @@
             "hasTimeout": false
           }
         }
-      }
+      },
+      "supersededBy": [
+        "retry.storm"
+      ]
     },
     "scale.autoscaler-at-max-replicas": {
       "severity": "error",
@@ -450,7 +562,14 @@
             "heldByStorm": false
           }
         }
-      }
+      },
+      "supersededBy": [
+        "datastore.writes-fill-every-replica",
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
     },
     "scale.fixed-fleet-saturated": {
       "severity": "error",
@@ -470,7 +589,16 @@
             "heldByStorm": false
           }
         }
-      }
+      },
+      "supersededBy": [
+        "datastore.writes-fill-every-replica",
+        "queue.consumer-cannot-keep-up",
+        "async.silent-loss",
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
     },
     "scale.little-capacity-left": {
       "severity": "warn",
@@ -510,7 +638,14 @@
             ]
           }
         ]
-      }
+      },
+      "supersededBy": [
+        "fan-out.into-loaded-dependency",
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
     },
     "service.thread-pool-full": {
       "severity": "error",
@@ -527,7 +662,13 @@
             "heldByStorm": false
           }
         }
-      }
+      },
+      "supersededBy": [
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
     },
     "spof.single-instance-store": {
       "severity": "warn",
@@ -564,7 +705,8 @@
             }
           }
         ]
-      }
+      },
+      "supersededBy": []
     },
     "timeout.close-to-the-response-time": {
       "severity": "warn",
@@ -583,7 +725,14 @@
             }
           }
         }
-      }
+      },
+      "supersededBy": [
+        "network.timeout-inside-the-round-trip",
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
     },
     "timeout.shorter-than-the-response-time": {
       "severity": "error",
@@ -601,7 +750,14 @@
             }
           }
         }
-      }
+      },
+      "supersededBy": [
+        "network.timeout-inside-the-round-trip",
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
     },
     "traffic.same-call-twice": {
       "severity": "info",
@@ -612,7 +768,8 @@
             "repeatsCall": true
           }
         }
-      }
+      },
+      "supersededBy": []
     },
     "traffic.shares-over-100": {
       "severity": "info",
@@ -625,8 +782,18 @@
             }
           }
         }
-      }
+      },
+      "supersededBy": []
     }
+  },
+  "solverIssues": {
+    "solve.did-not-converge": "error",
+    "solve.request-class-source-missing": "error",
+    "solve.unknown-request-class": "warn",
+    "solve.oscillates": "error",
+    "solve.still-converging": "info",
+    "solve.sync-cycle-latency-unbounded": "error",
+    "solve.value-out-of-range": "warn"
   },
   "exports": [
     "COMPONENT_REGISTRY",
