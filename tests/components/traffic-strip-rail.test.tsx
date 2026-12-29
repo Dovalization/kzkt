@@ -46,7 +46,7 @@ const openStrip = async (replicas: number) => {
 /** The three parts of the rail round a break, in the order the rail draws them. */
 const readPastBreak = (container: HTMLElement) => {
   const [holds, past, ahead] = container.querySelectorAll<HTMLElement>(
-    "[style*='--rail-break'] > span",
+    "[style*='--rail-break'] > [aria-hidden] > span > span",
   );
   return { holds, past, ahead };
 };

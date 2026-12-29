@@ -2,7 +2,13 @@
 
 import { FAILING_ERROR_SHARE } from "kzkt/simulation/node-status";
 
-import { BACKGROUND_TONE, STATUS_COLOUR, TEXT_TONE, type Tone } from "@/shared/lib/colours";
+import {
+  BACKGROUND_TONE,
+  COLOUR_TONE,
+  STATUS_COLOUR,
+  TEXT_TONE,
+  type Tone,
+} from "@/shared/lib/colours";
 import { formatFactor } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
@@ -15,6 +21,8 @@ export interface TrafficRail {
   firstBreak: BreakingPoint | undefined;
   /** From the break to the thumb, bright: what the solve at the thumb's traffic says. */
   pastTone: Tone;
+  /** The traffic of that solve. At or past the break, the thumb takes `pastTone` too. */
+  trafficFactor: number;
   /** From past both to the end of the rail, faint: what the solve at the end says. */
   aheadTone: Tone;
 }
@@ -55,7 +63,6 @@ interface PinFlagProps {
 }
 
 interface RailWithBreakProps {
-  breakShare: number;
   pastTone: Tone;
   aheadTone: Tone;
 }
@@ -82,11 +89,20 @@ export function TrafficRange({
   rail,
   children,
 }: TrafficRangeProps) {
-  const valueStyle = { "--rail-value": value / max } as CSSProperties;
+  const breakShare = rail?.firstBreak && rail.firstBreak.atTrafficFactor / max;
+  const railStyle = {
+    "--rail-value": value / max,
+    ...(rail &&
+      breakShare !== undefined && {
+        "--rail-break": breakShare,
+        "--rail-past-colour": COLOUR_TONE[rail.pastTone],
+        "--rail-solved": rail.trafficFactor / max,
+      }),
+  } as CSSProperties;
 
   return (
     <div className="min-w-0 [--thumb:1rem]">
-      <div style={valueStyle} className="relative h-8">
+      <div style={railStyle} className="relative h-8">
         <TrafficRailLine max={max} rail={rail} />
         <input
           type="range"
@@ -100,7 +116,7 @@ export function TrafficRange({
           onChange={(event) => {
             onChange(event.target.valueAsNumber);
           }}
-          className="absolute top-[7px] h-1 w-full cursor-pointer touch-pan-y appearance-none rounded-full bg-transparent disabled:cursor-not-allowed disabled:opacity-50 [&::-moz-range-thumb]:size-(--thumb) [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-primary [&::-moz-range-track]:bg-transparent [&::-webkit-slider-thumb]:size-(--thumb) [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary"
+          className="absolute top-[7px] h-1 w-full cursor-pointer touch-pan-y appearance-none rounded-full bg-transparent disabled:cursor-not-allowed disabled:opacity-50 [&::-moz-range-thumb]:size-(--thumb) [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-track]:bg-transparent [&::-webkit-slider-thumb]:size-(--thumb) [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full traffic-thumb"
         />
         <div className="@container pointer-events-none absolute top-0 right-[calc(var(--thumb)/2)] bottom-3.5 left-[calc(var(--thumb)/2)]">
           {children}
@@ -129,7 +145,7 @@ function TrafficRailLine({ max, rail }: { max: number; rail: TrafficRail | undef
     (breakShare === undefined ? (
       <span style={holdsStyle} className="absolute inset-y-0 left-0 bg-primary" />
     ) : (
-      <RailWithBreak breakShare={breakShare} pastTone={rail.pastTone} aheadTone={rail.aheadTone} />
+      <RailWithBreak pastTone={rail.pastTone} aheadTone={rail.aheadTone} />
     ));
 
   return (
@@ -143,17 +159,17 @@ function TrafficRailLine({ max, rail }: { max: number; rail: TrafficRail | undef
 }
 
 /**
- * The rail round a break, which holds `--rail-break` for all three of its parts: blue up to the
- * thumb or the break, bright from the break to the thumb, faint from past both to the end.
+ * The rail round a break, in three parts: blue up to the thumb or the break, bright from the break
+ * to the thumb, faint from past both to the end. `--rail-break` is the slider's, which the thumb
+ * reads too.
  */
-function RailWithBreak({ breakShare, pastTone, aheadTone }: RailWithBreakProps) {
-  const breakStyle = { "--rail-break": breakShare } as CSSProperties;
+function RailWithBreak({ pastTone, aheadTone }: RailWithBreakProps) {
   const holdsStyle = { width: toRailLength("min(var(--rail-value), var(--rail-break))") };
   const pastStyle = { left: toRailLength("var(--rail-break)"), width: PAST_WIDTH };
   const aheadStyle = { left: toRailLength("max(var(--rail-value), var(--rail-break))") };
 
   return (
-    <span style={breakStyle} className="absolute inset-0">
+    <span className="absolute inset-0">
       <span style={holdsStyle} className="absolute inset-y-0 left-0 bg-primary" />
       <span style={pastStyle} className={cn("absolute inset-y-0", BACKGROUND_TONE[pastTone])} />
       <span

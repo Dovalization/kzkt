@@ -87,11 +87,12 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
     ceilingFactor: TRAFFIC.max,
   });
   const scenario = useScenario();
-  const { workload, design } = useSolveInput();
+  const { workload, design, trafficFactor: solvedTrafficFactor = 1 } = useSolveInput();
   const liveErrorRate = useSolution().system.errorRate;
   const rail: TrafficRail = {
     firstBreak: headroom.points?.[0],
     pastTone: toRailTone(liveErrorRate),
+    trafficFactor: solvedTrafficFactor,
     aheadTone: toRailTone(headroom.ceilingRung?.errorRate ?? liveErrorRate),
   };
   const stripRef = useRef<HTMLElement>(null);

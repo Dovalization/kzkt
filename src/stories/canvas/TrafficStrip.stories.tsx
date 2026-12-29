@@ -295,9 +295,18 @@ export const NothingBreaksHeadroomPast16: Story = {
   },
 };
 
+/** A colour as CSS computes it, `rgb()` or `color(srgb …)`, in bytes. */
+const toBytes = (colour: string): number[] => {
+  const numbers = (colour.match(/[\d.]+/g) ?? []).map(Number);
+  return colour.startsWith("color(")
+    ? numbers.slice(0, 3).map((share) => Math.round(share * 255))
+    : numbers.slice(0, 3);
+};
+
 /**
  * The rail is blue up to the thumb while the traffic holds, and up to the first break past it. The
- * width is CSS over the thumb's share and the break's, so only a browser can measure it.
+ * thumb is blue below the break, and from the break on it has the colour of the rail past it. Both
+ * are CSS over the thumb's share and the break's, so only a browser can measure them.
  */
 export const TheRailIsBlueUpToTheBreak: Story = {
   decorators: [canvasHarness({ scene: designScene() })],
@@ -315,18 +324,35 @@ export const TheRailIsBlueUpToTheBreak: Story = {
       { name: /^4\.25×, where / },
       { timeout: LADDER_TIMEOUT_MS },
     );
-    const getBlueEnd = (): number => {
-      const blue = track.previousElementSibling?.querySelector(".bg-primary");
-      if (!blue) throw new Error("the rail should draw a blue part");
-      return blue.getBoundingClientRect().right;
+    const [blue, past] = [...(track.previousElementSibling?.querySelectorAll("span span") ?? [])];
+    if (!blue || !past)
+      throw new Error("the rail should draw a blue part and a part past the break");
+    const getThumbColour = () =>
+      toBytes(getComputedStyle(track).getPropertyValue("--thumb-colour"));
+    const getColour = (element: Element) => toBytes(getComputedStyle(element).backgroundColor);
+    const moveTo = (factor: number) => {
+      fireEvent.change(track, { target: { value: String(factor) } });
     };
 
-    await expect(Math.abs(getBlueEnd() - getThumbCentre(1))).toBeLessThanOrEqual(1);
+    await expect(
+      Math.abs(blue.getBoundingClientRect().right - getThumbCentre(1)),
+    ).toBeLessThanOrEqual(1);
+    await expect(getThumbColour()).toEqual(getColour(blue));
 
-    fireEvent.change(track, { target: { value: "8" } });
+    moveTo(4.25);
+    await waitFor(() => expect(getThumbColour()).toEqual(getColour(past)));
+    await expect(getThumbColour()).not.toEqual(getColour(blue));
+
+    moveTo(8);
     await waitFor(() =>
-      expect(Math.abs(getBlueEnd() - getThumbCentre(4.25))).toBeLessThanOrEqual(1),
+      expect(
+        Math.abs(blue.getBoundingClientRect().right - getThumbCentre(4.25)),
+      ).toBeLessThanOrEqual(1),
     );
+    await waitFor(() => expect(getThumbColour()).toEqual(getColour(past)));
+
+    moveTo(1);
+    await waitFor(() => expect(getThumbColour()).toEqual(getColour(blue)));
   },
 };
 
