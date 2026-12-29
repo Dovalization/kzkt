@@ -125,7 +125,8 @@ export function TrafficBar() {
   const p50Spoken = toSpokenFigure(p50Text);
   const p99Spoken = toSpokenFigure(p99Text);
   const stormErrors = isMeasurable ? findStormErrors(solution) : undefined;
-  const beforeStormTitle = stormErrors && `${stormErrors.beforeStorm} before the storm starts`;
+  const beforeStormTitle =
+    stormErrors?.beforeStorm && `${stormErrors.beforeStorm} before the storm starts`;
   const errorsTitle = isMeasurable ? (beforeStormTitle ?? ERRORS_TITLE) : noEndValueTitle;
   const words = stormErrors ? STORM_WORDS : CALM_WORDS;
   const hasVisibleErrors = isMeasurable && solution.system.errorRate >= FAILING_ERROR_SHARE;

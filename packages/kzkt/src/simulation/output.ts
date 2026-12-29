@@ -72,7 +72,10 @@ export interface RetryStorm {
   state: RetryStormState;
   /** The retried call whose tries leave the calm state first. Absent when no call can. */
   edgeId?: string;
-  /** The state that the figures do not show. Absent when the design has one state. */
+  /**
+   * The state that the figures do not show. Absent when the design has one state, and when the calm
+   * state of a storm did not settle.
+   */
   otherState?: { errorRate: number };
 }
 

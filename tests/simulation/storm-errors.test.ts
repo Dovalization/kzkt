@@ -21,6 +21,14 @@ describe("the errors of a design in a retry storm", () => {
     expect(findStormErrors(solvedIn("retry-storm", errorRate, calm))).toEqual(errors);
   });
 
+  it("leave out the share before it where the calm state did not settle", () => {
+    const { status, system } = solvedIn("retry-storm", 1, 0);
+
+    expect(findStormErrors({ status, system, retryStorm: { state: "retry-storm" } })).toEqual({
+      inStorm: "≈100%",
+    });
+  });
+
   it("are absent where the figures are not those of a storm", () => {
     const settled = solvedIn("retry-storm", 1, 0.5);
 

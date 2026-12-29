@@ -1,3 +1,5 @@
+import { isConverged } from "kzkt/simulation/output";
+
 import { getRequestClassValue, getTimeoutMs, listDeclaredValues } from "./by-request-class";
 import { exp, pow } from "./correctly-rounded";
 import { MAX_QUEUEING_SERVERS } from "./finite-queue";
@@ -355,7 +357,7 @@ export function solveWithRetryStorm(
     ? markStorm(input.design, storm, calm, {
         state: "retry-storm",
         ...edgeId,
-        otherState: { errorRate: calm.system.errorRate },
+        ...(isConverged(calm) ? { otherState: { errorRate: calm.system.errorRate } } : {}),
       })
     : markStorm(input.design, calm, calm, {
         state: "fails-in-a-burst",

@@ -144,24 +144,95 @@ describe("a solve with what the retries can do", () => {
   });
 });
 
+/** An API with few threads. Half of its requests make four calls at once to a small store. */
+const toUnsettledCalmInput = (): SolveInput => ({
+  design: {
+    title: "A storm with a calm state that does not settle",
+    nodes: [
+      { id: "client", componentId: "client", replicas: 1 },
+      {
+        id: "api",
+        componentId: "app-server",
+        replicas: 3,
+        params: {
+          serviceTimeP50Ms: 30,
+          serviceTimeP99Ms: 112.5,
+          replicaCapacityRps: 450,
+          concurrency: 16,
+          errorRate: 0,
+        },
+      },
+      {
+        id: "store",
+        componentId: "nosql-store",
+        replicas: 1,
+        params: { replicaCapacityRps: 500, concurrency: 11, shards: 1, keySkew: 0, errorRate: 0 },
+      },
+    ],
+    edges: [
+      {
+        id: "client-api",
+        from: { nodeId: "client" },
+        to: { nodeId: "api" },
+        mode: "sync",
+        fanout: 1,
+      },
+      {
+        id: "api-store",
+        from: { nodeId: "api" },
+        to: { nodeId: "store" },
+        mode: "sync",
+        fanout: 4,
+        trafficShare: 0.5,
+        timeoutMs: 54,
+        retry: { attempts: 3 },
+      },
+    ],
+  },
+  workload: {
+    rps: 213,
+    requestClasses: [
+      { id: "read", label: "Read", entryNodeId: "client", kind: "read", traffic: { share: 1 } },
+    ],
+  },
+  registryVersion: "test",
+  trafficFactor: 1,
+});
+
+/** The message of the retry storm issue of a design, as the board shows it. */
+const readStormMessage = (input: SolveInput): string | undefined => {
+  const solution = solveWithRetryStorm(input, components);
+  const context = buildRuleContext(
+    input.design,
+    solution,
+    components.components,
+    input.workload,
+    1,
+  );
+  return collectIssues(buildRuleRegistry(), context).find(({ ruleId }) => ruleId === "retry.storm")
+    ?.message;
+};
+
+const STORM_CAUSE =
+  "Retries pile load onto a node that is full, so it refuses more calls and draws more retries.";
+
+describe("a retry storm with a calm state that does not settle", () => {
+  it("gives no errors before it, which are only where the iteration stopped", () => {
+    const input = toUnsettledCalmInput();
+
+    const shown = solveWithRetryStorm(input, components);
+
+    expect(solve(input, components).status).not.toBe("converged");
+    expect(shown.status).toBe("converged");
+    expect(shown.retryStorm).toEqual({ state: "retry-storm", edgeId: "api-store" });
+    expect(readStormMessage(input)).toBe(STORM_CAUSE);
+  });
+});
+
 describe("the issue of a retry storm", () => {
   it("gives the errors in the storm and before it", () => {
-    const input = toInput(3000, { timeoutMs: 16, attempts: 3 });
-    const solution = solveWithRetryStorm(input, components);
-    const context = buildRuleContext(
-      input.design,
-      solution,
-      components.components,
-      input.workload,
-      1,
-    );
-
-    const issue = collectIssues(buildRuleRegistry(), context).find(
-      ({ ruleId }) => ruleId === "retry.storm",
-    );
-
-    expect(issue?.message).toBe(
-      "Retries pile load onto a node that is full, so it refuses more calls and draws more retries. In the storm, ≈100% of the requests fail. Before it starts, fewer than 1% do.",
+    expect(readStormMessage(toInput(3000, { timeoutMs: 16, attempts: 3 }))).toBe(
+      `${STORM_CAUSE} In the storm, ≈100% of the requests fail. Before it starts, fewer than 1% do.`,
     );
   });
 });

@@ -25,8 +25,9 @@ const SEVERITY_RANK: Record<Severity, number> = { error: 2, warn: 1, info: 0 };
 
 /** The message of a rule, with the errors of both states where the design is in a retry storm. */
 const writeMessage = (rule: Rule, stormErrors: StormErrors | undefined): string => {
-  if (rule.messageInStorm === undefined || stormErrors === undefined) return rule.message;
-  const { inStorm, beforeStorm } = stormErrors;
+  const { inStorm, beforeStorm } = stormErrors ?? {};
+  const hasBothShares = inStorm !== undefined && beforeStorm !== undefined;
+  if (rule.messageInStorm === undefined || !hasBothShares) return rule.message;
   const inBothStates = rule.messageInStorm
     .replace("{inStorm}", inStorm)
     .replace("{beforeStorm}", beforeStorm);

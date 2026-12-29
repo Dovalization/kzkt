@@ -67,9 +67,12 @@ const formatErrorsOf = (marks: PastBreakMarks, errorRate: number): string => {
 /** The errors of the system. In a retry storm, they are those of the storm, and of the calm start. */
 const formatSystemErrors = (solution: SolveResult): string => {
   const stormErrors = findStormErrors(solution);
-  return stormErrors === undefined
-    ? formatErrorsOf(solution.system, solution.system.errorRate)
-    : `${stormErrors.inStorm} in a retry storm, ${stormErrors.beforeStorm} before it`;
+  if (stormErrors === undefined) {
+    return formatErrorsOf(solution.system, solution.system.errorRate);
+  }
+  const { inStorm, beforeStorm } = stormErrors;
+  const before = beforeStorm === undefined ? "" : `, ${beforeStorm} before it`;
+  return `${inStorm} in a retry storm${before}`;
 };
 
 /** A rate of a node, rounded and marked where retries or refusals feed it. */

@@ -5,7 +5,8 @@ import { isConverged, type SolveResult } from "./output";
 /** The share of the requests that fail in the two states of a design that is in a retry storm. */
 export interface StormErrors {
   inStorm: string;
-  beforeStorm: string;
+  /** Absent where the calm state did not settle. */
+  beforeStorm?: string;
 }
 
 /** A storm is an estimate at each share, so all of the requests get the sign too. */
@@ -17,16 +18,18 @@ const formatShareBeforeStorm = (share: number): string =>
 
 /**
  * The errors in the storm and before it, where the figures of the solve are those of a retry storm.
- * Absent where the design has one state, and where the solve did not settle.
+ * Absent where the figures are of another state, and where the solve did not settle.
  */
 export const findStormErrors = (
   solution: Pick<SolveResult, "status" | "system" | "retryStorm">,
 ): StormErrors | undefined => {
   const { retryStorm, system } = solution;
   const isInStorm = retryStorm?.state === "retry-storm" && isConverged(solution);
-  if (!isInStorm || retryStorm.otherState === undefined) return undefined;
-  return {
-    inStorm: formatStormShare(system.errorRate),
-    beforeStorm: formatShareBeforeStorm(retryStorm.otherState.errorRate),
-  };
+  if (!isInStorm) return undefined;
+
+  const inStorm = formatStormShare(system.errorRate);
+  const { otherState } = retryStorm;
+  return otherState === undefined
+    ? { inStorm }
+    : { inStorm, beforeStorm: formatShareBeforeStorm(otherState.errorRate) };
 };
