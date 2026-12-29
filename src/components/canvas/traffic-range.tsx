@@ -1,11 +1,27 @@
 "use client";
 
-import { STATUS_COLOUR, TEXT_TONE } from "@/shared/lib/colours";
+import { FAILING_ERROR_SHARE } from "kzkt/simulation/node-status";
+
+import { BACKGROUND_TONE, STATUS_COLOUR, TEXT_TONE, type Tone } from "@/shared/lib/colours";
 import { formatFactor } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
 import type { BreakingPoint } from "kzkt/simulation/traffic-sweep";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
+
+/** What the rail under the thumb says about the traffic on each side of the first break. */
+export interface TrafficRail {
+  /** Where the first part gives way. None while the points are computed, or where none gives way. */
+  firstBreak: BreakingPoint | undefined;
+  /** From the break to the thumb, bright: what the solve at the thumb's traffic says. */
+  pastTone: Tone;
+  /** From past both to the end of the rail, faint: what the solve at the end says. */
+  aheadTone: Tone;
+}
+
+/** Red where requests fail, by the share at which a node's status says so, and orange where a part only degrades. */
+export const toRailTone = (errorRate: number): Tone =>
+  errorRate >= FAILING_ERROR_SHARE ? STATUS_COLOUR.failing : STATUS_COLOUR.shedding;
 
 interface TrafficRangeProps {
   label: string;
@@ -16,6 +32,8 @@ interface TrafficRangeProps {
   valueText?: string | undefined;
   isDisabled?: boolean | undefined;
   onChange: (trafficFactor: number) => void;
+  /** The colours of the rail. Without them the rail is grey from end to end. */
+  rail?: TrafficRail | undefined;
   /** The marks on the track: the scale and the pins, in the coordinates of the thumb. */
   children?: ReactNode;
 }
@@ -34,6 +52,12 @@ interface PinFlagProps {
   left: string;
   status: BreakingPoint["status"];
   isLanding: boolean;
+}
+
+interface PastBreakProps {
+  breakShare: number;
+  pastTone: Tone;
+  aheadTone: Tone;
 }
 
 export const toTrackPosition = (factor: number, max: number): string =>
@@ -55,11 +79,15 @@ export function TrafficRange({
   valueText,
   isDisabled,
   onChange,
+  rail,
   children,
 }: TrafficRangeProps) {
+  const valueStyle = { "--rail-value": value / max } as CSSProperties;
+
   return (
     <div className="min-w-0 [--thumb:1rem]">
-      <div className="relative h-8">
+      <div style={valueStyle} className="relative h-8">
+        <TrafficRailLine max={max} rail={rail} />
         <input
           type="range"
           aria-label={label}
@@ -72,13 +100,61 @@ export function TrafficRange({
           onChange={(event) => {
             onChange(event.target.valueAsNumber);
           }}
-          className="absolute top-[7px] h-1 w-full cursor-pointer touch-pan-y appearance-none rounded-full bg-border disabled:cursor-not-allowed disabled:opacity-50 [&::-moz-range-thumb]:size-(--thumb) [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-primary [&::-webkit-slider-thumb]:size-(--thumb) [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary"
+          className="absolute top-[7px] h-1 w-full cursor-pointer touch-pan-y appearance-none rounded-full bg-transparent disabled:cursor-not-allowed disabled:opacity-50 [&::-moz-range-thumb]:size-(--thumb) [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-primary [&::-moz-range-track]:bg-transparent [&::-webkit-slider-thumb]:size-(--thumb) [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary"
         />
         <div className="@container pointer-events-none absolute top-0 right-[calc(var(--thumb)/2)] bottom-3.5 left-[calc(var(--thumb)/2)]">
           {children}
         </div>
       </div>
     </div>
+  );
+}
+
+/** A length along the rail to the thumb's centre at a share of the range, as CSS. */
+const toRailLength = (share: string): string =>
+  `calc(var(--thumb) / 2 + (100% - var(--thumb)) * ${share})`;
+
+const PAST_WIDTH = "calc((100% - var(--thumb)) * max(0, var(--rail-value) - var(--rail-break)))";
+
+/**
+ * The rail under the thumb: blue up to the thumb while the traffic holds, bright from the first
+ * break to the thumb, faint from past both to the end, and grey between the thumb and the break.
+ * The thumb's share comes from `--rail-value`, so a move of the thumb draws no React tree again.
+ */
+function TrafficRailLine({ max, rail }: { max: number; rail: TrafficRail | undefined }) {
+  const breakShare = rail?.firstBreak && rail.firstBreak.atTrafficFactor / max;
+  const holdsUpTo =
+    breakShare === undefined ? "var(--rail-value)" : "min(var(--rail-value), var(--rail-break))";
+  const holdsStyle = { width: toRailLength(holdsUpTo) };
+  const pastBreak = rail && breakShare !== undefined && (
+    <PastBreak breakShare={breakShare} pastTone={rail.pastTone} aheadTone={rail.aheadTone} />
+  );
+
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none absolute inset-x-0 top-[7px] h-1 overflow-hidden rounded-full bg-border"
+    >
+      {rail && <span style={holdsStyle} className="absolute inset-y-0 left-0 bg-primary" />}
+      {pastBreak}
+    </div>
+  );
+}
+
+/** The two parts past the break: bright up to the thumb, faint from there to the end. */
+function PastBreak({ breakShare, pastTone, aheadTone }: PastBreakProps) {
+  const breakStyle = { "--rail-break": breakShare } as CSSProperties;
+  const pastStyle = { left: toRailLength("var(--rail-break)"), width: PAST_WIDTH };
+  const aheadStyle = { left: toRailLength("max(var(--rail-value), var(--rail-break))") };
+
+  return (
+    <span style={breakStyle} className="absolute inset-0">
+      <span style={pastStyle} className={cn("absolute inset-y-0", BACKGROUND_TONE[pastTone])} />
+      <span
+        style={aheadStyle}
+        className={cn("absolute inset-y-0 right-0 opacity-25", BACKGROUND_TONE[aheadTone])}
+      />
+    </span>
   );
 }
 

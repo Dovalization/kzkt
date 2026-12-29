@@ -32,8 +32,8 @@ import { ASSUMED_RATE_NOTE, WorkloadPanel } from "./inspector/workload-panel";
 import { useInteraction, useInteractionStore } from "./interaction-provider";
 import { components } from "./registry";
 import { RequestClassLatencies, useAnsweredNote } from "./request-class-latency";
-import { useScenario, useSolveInput } from "./solution-provider";
-import { TrafficRange } from "./traffic-range";
+import { useScenario, useSolution, useSolveInput } from "./solution-provider";
+import { toRailTone, type TrafficRail, TrafficRange } from "./traffic-range";
 import { TrafficReadout } from "./traffic-readout";
 
 /**
@@ -88,6 +88,12 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
   });
   const scenario = useScenario();
   const { workload, design } = useSolveInput();
+  const liveErrorRate = useSolution().system.errorRate;
+  const rail: TrafficRail = {
+    firstBreak: headroom.points?.[0],
+    pastTone: toRailTone(liveErrorRate),
+    aheadTone: toRailTone(headroom.ceilingRung?.errorRate ?? liveErrorRate),
+  };
   const stripRef = useRef<HTMLElement>(null);
   const baseRateId = useId();
   const nodes = design.nodes;
@@ -177,6 +183,7 @@ function OpenTrafficStrip({ onClose }: { onClose: () => void }) {
           onChange={(factor) => {
             interaction.getState().setTrafficFactor(factor);
           }}
+          rail={rail}
         >
           <HeadroomPins
             points={headroom.points ?? []}
