@@ -20,7 +20,16 @@ import type { Severity } from "kzkt/registry/rule";
  * `history` and the SQL store `ledger`.
  */
 
-const registry = vi.hoisted(() => ({ rules: [] as unknown[] }));
+/**
+ * The rule list that the command reads. It starts with the two ids of the tests, because the list
+ * of what an `ignore` entry can name is made when the module loads.
+ */
+const registry = vi.hoisted(() => ({
+  rules: [
+    { id: "test.store", title: "A store" },
+    { id: "test.sql-store", title: "An SQL store" },
+  ] as unknown[],
+}));
 
 vi.mock("kzkt/registry/loader", async () => ({
   ...(await vi.importActual("kzkt/registry/loader")),
@@ -53,24 +62,35 @@ const storeRule = (changes: Record<string, unknown>): Rule =>
     ...changes,
   });
 
-const reportAt = (engine: string, rule: Rule): Report => {
+const CACHE = { kind: "node", where: { node: { component: "cache" } } };
+
+/** The rule that `test.store` says more than: it is about the SQL store `ledger` alone. */
+const sqlStoreRule = (): Rule =>
+  storeRule({
+    id: "test.sql-store",
+    title: "An SQL store",
+    message: "This node is an SQL store.",
+    match: SQL_STORE,
+    supersededBy: ["test.store"],
+  });
+
+const reportAt = (engine: string, ...rules: Rule[]): Report => {
   const outcome = checkDesign(
     { design: { designPath: "kzkt/checkout.design.yaml" }, designText: CHECKOUT },
-    { components: COMPONENT_REGISTRY, rules: [rule] },
+    { components: COMPONENT_REGISTRY, rules, version: engine },
   );
-  return toReport(
-    [outcome],
-    () => undefined,
-    { engine, registry: REGISTRY_VERSION, rules: RULES_VERSION },
-    [rule],
-  );
+  return toReport([outcome], () => undefined, {
+    engine,
+    registry: REGISTRY_VERSION,
+    rules: RULES_VERSION,
+  });
 };
 
-/** For each place of the test rule: the level that it counts at, or "none". */
-const countedLevels = (report: Report): Record<string, Severity | "none"> =>
+/** For each place of a rule: the level that it counts at, or "none". */
+const countedLevels = (report: Report, ruleId = "test.store"): Record<string, Severity | "none"> =>
   Object.fromEntries(
     report.annotations
-      .filter((each) => each.ruleId === "test.store")
+      .filter((each) => each.ruleId === ruleId)
       .map((each) => [each.placeId, getCountedSeverity(each) ?? "none"]),
   );
 
@@ -161,6 +181,48 @@ describe("a rule that finds more in the running version", () => {
   });
 });
 
+describe("an older rule that yields to a rule in its first version", () => {
+  const older = sqlStoreRule();
+
+  it("keeps its place and its level under a new rule, for one version", () => {
+    const report = reportAt("0.5.0", older, storeRule({ introducedIn: "0.5.0" }));
+
+    expect(countedLevels(report, "test.sql-store")).toEqual({ ledger: "error" });
+    expect(countedLevels(report)).toEqual({ history: "none", ledger: "none" });
+  });
+
+  it("yields to the new rule from the next version", () => {
+    const report = reportAt("0.6.0", older, storeRule({ introducedIn: "0.5.0" }));
+
+    expect(countedLevels(report, "test.sql-store")).toEqual({});
+    expect(countedLevels(report)).toEqual({ history: "error", ledger: "error" });
+  });
+
+  it("keeps its place where a wider rule finds the place only now", () => {
+    const wider = storeRule({ stricterIn: { version: "0.5.0", before: CACHE } });
+    const report = reportAt("0.5.0", older, wider);
+
+    expect(countedLevels(report, "test.sql-store")).toEqual({ ledger: "error" });
+    expect(countedLevels(report)).toEqual({ history: "error", ledger: "none" });
+  });
+
+  it("yields where the wider rule found the place before", () => {
+    const wider = storeRule({ stricterIn: { version: "0.5.0", before: SQL_STORE } });
+    const report = reportAt("0.5.0", older, wider);
+
+    expect(countedLevels(report, "test.sql-store")).toEqual({});
+    expect(countedLevels(report)).toEqual({ history: "none", ledger: "error" });
+  });
+
+  it("yields to a raised rule, which held the place before", () => {
+    const raised = storeRule({ raisedIn: { version: "0.5.0", from: "warn" } });
+    const report = reportAt("0.5.0", older, raised);
+
+    expect(countedLevels(report, "test.sql-store")).toEqual({});
+    expect(countedLevels(report)).toEqual({ history: "warn", ledger: "warn" });
+  });
+});
+
 describe("kzkt check, with a rule that the running version made stricter", () => {
   const OK = 0;
   const FOUND = 1;
@@ -223,7 +285,7 @@ describe("kzkt check, with a rule that the running version made stricter", () =>
 
   it("only reports where the new matcher alone finds the place", () => {
     const stricter = storeRule({
-      match: { kind: "node", where: { node: { component: "cache" } } },
+      match: CACHE,
       stricterIn: { version: readRunningVersion(), before: SQL_STORE },
     });
 
@@ -233,5 +295,37 @@ describe("kzkt check, with a rule that the running version made stricter", () =>
 
   it("only reports a rule that is new", () => {
     expect(check("error", [storeRule({ introducedIn: readRunningVersion() })])).toBe(OK);
+  });
+
+  describe("and an older rule that yields to it", () => {
+    const withNewRule = (): Rule[] => [
+      sqlStoreRule(),
+      storeRule({ introducedIn: readRunningVersion() }),
+    ];
+
+    it("fails as it did before the new rule", () => {
+      expect(check("error", [sqlStoreRule()])).toBe(FOUND);
+      expect(check("error", withNewRule())).toBe(FOUND);
+    });
+
+    it("passes where the config file ignores the older rule, as it did before", () => {
+      writeFileSync(join(sandbox.repo, "kzkt.config.yaml"), "ignore:\n  - test.sql-store\n");
+
+      expect(check("error", [sqlStoreRule()])).toBe(OK);
+      expect(check("error", withNewRule())).toBe(OK);
+      expect(output.join("")).toContain("(test.sql-store)");
+    });
+
+    it("passes where the design ignores the older rule at the place, as it did before", () => {
+      const ignore = "ignore:\n  - rule: test.sql-store\n    at: ledger\n";
+      writeFileSync(
+        join(sandbox.repo, "kzkt", "checkout.design.yaml"),
+        CHECKOUT.replace("\nnodes:\n", `\n${ignore}nodes:\n`),
+      );
+
+      expect(check("error", [sqlStoreRule()])).toBe(OK);
+      expect(check("error", withNewRule())).toBe(OK);
+      expect(output.join("")).toContain("(test.sql-store) (ignored in the design)");
+    });
   });
 });

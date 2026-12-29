@@ -378,15 +378,15 @@ const runCheck = (
       rules: RULES,
       gateProfiles: config.gateProfiles,
       ignoredRules: ignored,
+      version: VERSION,
     });
   });
 
-  const report = toReport(
-    outcomes,
-    (path) => positions.get(path),
-    { engine: VERSION, registry: REGISTRY_VERSION, rules: RULES_VERSION },
-    RULES,
-  );
+  const report = toReport(outcomes, (path) => positions.get(path), {
+    engine: VERSION,
+    registry: REGISTRY_VERSION,
+    rules: RULES_VERSION,
+  });
 
   const writeInFormat = format === "human" ? write : writeReport;
   writeInFormat(formatReport(report, format, paint));

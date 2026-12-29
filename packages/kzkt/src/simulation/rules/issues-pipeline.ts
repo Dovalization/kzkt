@@ -78,16 +78,22 @@ const toSubjectKey = ({ kind, id }: IssueSubject): string => `${kind}:${id}`;
 const isOffAt = (issue: Issue, placeId: string, off: readonly IgnoreEntry[]): boolean =>
   off.some(({ rule, at }) => rule === issue.ruleId && (at === undefined || at === placeId));
 
+/** Whether a rule only reports at a subject of its issue, so that it takes the place of no rule. */
+export type OnlyReports = (issue: Issue, subject: IssueSubject) => boolean;
+
 /**
  * The places that an issue speaks for: its subjects, and the node that each of its edges calls. A
- * switched-off place covers only itself, so that nothing else is hidden with it.
+ * switched-off place covers only itself, so that nothing else is hidden with it. A subject where
+ * the rule only reports covers nothing.
  */
 const listCoveredKeys = (
   issue: Issue,
   calledByEdge: ReadonlyMap<string, string>,
   off: readonly IgnoreEntry[],
+  onlyReports: OnlyReports,
 ): string[] =>
   issue.subjects.flatMap((subject) => {
+    if (onlyReports(issue, subject)) return [];
     const isCalling = subject.kind === "edge" && !isOffAt(issue, subject.id, off);
     const called = isCalling ? calledByEdge.get(subject.id) : undefined;
     const key = toSubjectKey(subject);
@@ -103,6 +109,7 @@ const findReportedIssues = (
   rules: readonly Rule[],
   edges: readonly Edge[],
   off: readonly IgnoreEntry[],
+  onlyReports: OnlyReports,
 ): Issue[] => {
   const calledByEdge = new Map(edges.map((edge) => [edge.id, edge.to.nodeId]));
   const yieldsTo = new Map(rules.map((rule) => [rule.id, new Set(rule.supersededBy)]));
@@ -118,7 +125,7 @@ const findReportedIssues = (
     if (isEverywhere) return [];
 
     const covered = new Set(
-      superseders.flatMap((other) => listCoveredKeys(other, calledByEdge, off)),
+      superseders.flatMap((other) => listCoveredKeys(other, calledByEdge, off, onlyReports)),
     );
     const subjects = issue.subjects.filter((subject) => !covered.has(toSubjectKey(subject)));
     if (subjects.length === issue.subjects.length) return [issue];
@@ -187,12 +194,15 @@ export const collectSplitIssues = (
   ignore: readonly IgnoreEntry[],
   /** What is switched off and stays in the issues, as the config file's rules do in a report. */
   offElsewhere: readonly IgnoreEntry[] = [],
+  /** `kzkt check` names the places of a rule in its first version. The board has no version. */
+  onlyReports: OnlyReports = () => false,
 ): SplitIssues => {
   const reported = findReportedIssues(
     [...context.solution.issues, ...evaluateRules(rules, context)],
     rules,
     context.design.edges,
     [...ignore, ...offElsewhere],
+    onlyReports,
   );
   const parts = reported.map((issue) => splitIssue(issue, ignore));
   const counted = parts.flatMap((part) => part.counted ?? []).sort(compareByRank);

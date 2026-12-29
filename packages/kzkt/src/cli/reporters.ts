@@ -2,14 +2,14 @@ import { describeSlip } from "kzkt/design/format/slips";
 import { formatPath } from "kzkt/design/format/text";
 
 import { IGNORE_ENTRY_ISSUE, SLIP_ISSUES, UNREADABLE_FILE } from "./file-issues";
-import { findStricter, formatStricterNote, type Stricter } from "./stricter";
+import { formatStricterNote, type Stricter } from "./stricter";
 import { type Paint, plain, SEVERITY_TONE, SEVERITY_WORD, wrap } from "./terminal";
 import { formatUnreadInCheck, type UnreadDesign } from "./unread-design";
 
 import type { CheckedProfile, CheckResult } from "./check";
 import type { PositionMap } from "kzkt/design/format/positions";
 import type { FileSlip } from "kzkt/design/format/slips";
-import type { Rule, Severity } from "kzkt/registry/rule";
+import type { Severity } from "kzkt/registry/rule";
 import type { Issue, IssueSubject } from "kzkt/simulation/output";
 
 /**
@@ -387,8 +387,6 @@ export const toReport = (
   outcomes: readonly CheckResult[],
   positionsFor: (designPath: string) => PositionMap | undefined,
   versions: ReportVersions,
-  /** The rules of the run. Each says in its file what `versions.engine` made stricter about it. */
-  rules: readonly Rule[] = [],
 ): Report => ({
   annotations: outcomes.flatMap((outcome) => {
     if (outcome.kind !== "checked") return [];
@@ -397,16 +395,10 @@ export const toReport = (
     // file level rather than guessing — FORMAT §8.4.
     const positions = outcome.migrated ? undefined : positionsFor(designPath);
     // The issues arrive errors first, and a note on the text of the file goes after them.
-    const toPlaces = (issue: Issue, { profile, placesBefore }: CheckedProfile): Annotation[] => {
-      const rule = rules.find(({ id }) => id === issue.ruleId);
-      return annotations(issue, designPath, positions, profile, (nodeId) =>
+    const toPlaces = (issue: Issue, { profile, findStricter }: CheckedProfile): Annotation[] =>
+      annotations(issue, designPath, positions, profile, (nodeId) =>
         outcome.getNodeName(nodeId),
-      ).map((place) => {
-        if (rule === undefined) return place;
-        const before = placesBefore.get(rule.id);
-        return { ...place, stricter: findStricter(rule, versions.engine, place.placeId, before) };
-      });
-    };
+      ).map((place) => ({ ...place, stricter: findStricter(place.ruleId, place.placeId) }));
     return [
       ...outcome.profiles.flatMap((each) => each.issues.flatMap((issue) => toPlaces(issue, each))),
       ...outcome.profiles.flatMap((each) =>

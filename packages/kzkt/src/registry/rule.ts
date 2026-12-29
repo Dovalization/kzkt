@@ -439,6 +439,10 @@ export const Rule = SchemaFileBase.extend({
    * The kzkt version that added this rule. `kzkt check` reports a rule in the version that
    * adds it and does not block on it, so a team sees a new rule for one release before it can
    * fail their build. The next version blocks on it with no edit.
+   *
+   * In that version the rule takes the place of no rule that yields to it (`supersededBy`), so
+   * `kzkt check` reports both and the older issue counts as it did. The board has no version: it
+   * shows the new rule alone.
    */
   introducedIn: KzktVersion.optional(),
   /**
@@ -449,6 +453,7 @@ export const Rule = SchemaFileBase.extend({
   /**
    * The kzkt version in which `match` began to find more, and the matcher before it. In that
    * version `kzkt check` reports a place that `before` does not find, and does not block on it.
+   * At such a place the rule takes the place of no other rule, as a new rule does.
    */
   stricterIn: z.strictObject({ version: KzktVersion, before: Matcher }).optional(),
   fix: Fix.optional(),

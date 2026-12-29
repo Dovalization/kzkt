@@ -39,33 +39,15 @@ const isOfRelease = (version: string | undefined, running: Release): version is 
 };
 
 /**
- * For each rule that keeps the matcher of the version before, the places that the old matcher
- * finds.
- */
-export const findPlacesBefore = (
-  rules: readonly Rule[],
-  context: RuleContext,
-): ReadonlyMap<string, ReadonlySet<string>> =>
-  new Map(
-    rules.flatMap((rule) => {
-      if (rule.stricterIn === undefined) return [];
-      const { nodes, edges } = matchSubjects(rule.stricterIn.before, context);
-      return [[rule.id, new Set([...nodes, ...edges])] as const];
-    }),
-  );
-
-/**
  * What the running version made stricter about a rule at one place. `placesBefore` is what the
  * matcher of the version before finds, for a rule that keeps one.
  */
-export const findStricter = (
+const findStricter = (
   rule: Rule,
-  engineVersion: string,
+  running: Release,
   placeId: string | undefined,
   placesBefore: ReadonlySet<string> | undefined,
 ): Stricter | undefined => {
-  const running = readRelease(engineVersion);
-  if (running === undefined) return undefined;
   const blocksFrom = `${running.major}.${running.minor + 1}.0`;
   const isFoundBefore = placeId !== undefined && placesBefore?.has(placeId) === true;
 
@@ -85,6 +67,41 @@ export const findStricter = (
   }
   return undefined;
 };
+
+/** What the running version made stricter about a rule at a place of one solve. */
+export type FindStricter = (ruleId: string, placeId: string | undefined) => Stricter | undefined;
+
+/** Without a version, no rule is in its first version. */
+export const buildStricterFinder = (
+  rules: readonly Rule[],
+  context: RuleContext,
+  engineVersion: string | undefined,
+): FindStricter => {
+  const running = engineVersion === undefined ? undefined : readRelease(engineVersion);
+  if (running === undefined) return () => undefined;
+
+  const rulesById = new Map(rules.map((rule) => [rule.id, rule]));
+  const placesBefore = new Map(
+    rules.flatMap((rule) => {
+      if (!isOfRelease(rule.stricterIn?.version, running)) return [];
+      const { nodes, edges } = matchSubjects(rule.stricterIn.before, context);
+      return [[rule.id, new Set([...nodes, ...edges])] as const];
+    }),
+  );
+
+  return (ruleId, placeId) => {
+    const rule = rulesById.get(ruleId);
+    if (rule === undefined) return undefined;
+    return findStricter(rule, running, placeId, placesBefore.get(ruleId));
+  };
+};
+
+/**
+ * Whether an issue has no effect on the verdict at a place. There it takes the place of no rule
+ * that yields to it (`supersededBy`), so that the older issue counts as it did.
+ */
+export const isOnlyReported = (stricter: Stricter | undefined): boolean =>
+  stricter !== undefined && stricter.change !== "higher-level";
 
 /** The part of an annotation that decides if it counts against `failOn`. */
 interface Counted {

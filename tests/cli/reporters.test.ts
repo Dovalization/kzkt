@@ -40,15 +40,17 @@ const reportFor = (name: string): Report => {
 describe("a rule of the registry that is new in this version", () => {
   // Which rules are new changes with each version, so the test makes one new.
   // `tests/cli/stricter.test.ts` has the other ways that a rule gets stricter.
-  const asNew = (format: "human" | "github" | "sarif"): string => {
-    const rules = RULES.map((rule) =>
-      rule.id === "retry.without-timeout" ? { ...rule, introducedIn: "0.0.0" } : rule,
-    );
-    const source = sourceFor("checkout.fan-out");
-    const outcome = checkDesign(source, { components: COMPONENT_REGISTRY, rules });
-    const report = toReport([outcome], () => undefined, VERSIONS, rules);
+  const formatWith = (rules: typeof RULES): string => {
+    const outcome = checkDesign(sourceFor("checkout.fan-out"), {
+      components: COMPONENT_REGISTRY,
+      rules,
+      version: VERSIONS.engine,
+    });
 
-    return formatReport(report, format);
+    return formatReport(
+      toReport([outcome], () => undefined, VERSIONS),
+      "human",
+    );
   };
 
   /** A wrapped line break and its indent read as one space. */
@@ -56,18 +58,17 @@ describe("a rule of the registry that is new in this version", () => {
 
   it("says so after the message, in the human format", () => {
     // The human format wraps at 80 columns, so a line break may stand for a space.
-    expect(asProse(asNew("human"))).toContain(
+    const rules = RULES.map((rule) =>
+      rule.id === "retry.without-timeout" ? { ...rule, introducedIn: "0.0.0" } : rule,
+    );
+
+    expect(asProse(formatWith(rules))).toContain(
       "takes. — new in kzkt 0.0.0, can block from kzkt 0.1.0",
     );
   });
 
   it("says nothing of the kind for a rule that no version made stricter", () => {
-    const source = sourceFor("checkout.fan-out");
-    const outcome = checkDesign(source, { components: COMPONENT_REGISTRY, rules: RULES });
-    const human = formatReport(
-      toReport([outcome], () => undefined, VERSIONS, RULES),
-      "human",
-    );
+    const human = formatWith(RULES);
 
     expect(human).toContain("(retry.without-timeout)");
     expect(human).not.toContain("can block from");

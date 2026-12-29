@@ -9,7 +9,7 @@ import { solveWithRetryStorm } from "kzkt/simulation/solver";
 
 import { getNodeDisplayName } from "../design/display-name";
 import { resolveDesignIgnores } from "./design-ignores";
-import { findPlacesBefore } from "./stricter";
+import { buildStricterFinder, type FindStricter, isOnlyReported } from "./stricter";
 
 import type { Design, IgnoreEntry } from "kzkt/design/design";
 import type { DiscoveredDesign } from "kzkt/design/format/discover";
@@ -31,6 +31,11 @@ export interface CheckOptions {
   gateProfiles?: readonly string[] | undefined;
   /** The rules that the config file switches off. Each stays reported. */
   ignoredRules?: ReadonlySet<string> | undefined;
+  /**
+   * The version of kzkt that runs. A rule that it made stricter only reports. Absent: no rule is
+   * in its first version.
+   */
+  version?: string | undefined;
 }
 
 /** One design file, as text. */
@@ -45,8 +50,8 @@ export interface CheckedProfile {
   issues: readonly Issue[];
   /** What the design's `ignore` list switches off. Reported, and never blocking. */
   ignored: readonly Issue[];
-  /** For each rule with a `stricterIn`: the places that its matcher of the version before finds. */
-  placesBefore: ReadonlyMap<string, ReadonlySet<string>>;
+  /** What the running version made stricter about a rule at a place. */
+  findStricter: FindStricter;
 }
 
 export type CheckResult =
@@ -183,22 +188,24 @@ const solveAt = (
 const getIssues = (
   design: Design,
   workload: WorkloadInput,
-  { components, rules, ignoredRules = new Set() }: CheckOptions,
-): SplitIssues & Pick<CheckedProfile, "placesBefore"> => {
+  { components, rules, ignoredRules = new Set(), version }: CheckOptions,
+): SplitIssues & Pick<CheckedProfile, "findStricter"> => {
   const context = buildRuleContext(
     design,
     solveAt(design, workload, components),
     components,
     workload,
   );
+  const findStricter = buildStricterFinder(rules, context, version);
   return {
     ...collectSplitIssues(
       rules,
       context,
       resolveDesignIgnores(design.ignore).entries,
       [...ignoredRules].map((rule) => ({ rule })),
+      (issue, subject) => isOnlyReported(findStricter(issue.ruleId, subject.id)),
     ),
-    placesBefore: findPlacesBefore(rules, context),
+    findStricter,
   };
 };
 
