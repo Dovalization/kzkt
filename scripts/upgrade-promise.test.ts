@@ -311,6 +311,26 @@ describe("the registry against the last release", () => {
       expect(findBrokenWith({}, { retiredRuleIds: new Set(["file.kept"]) })).toEqual([]);
     });
 
+    it("stays an issue that a config can switch off, because an `ignore` that worked must work", () => {
+      const fixed = { severity: "warn", isSwitchable: false } as const;
+
+      expect(findBrokenWith({ "file.kept": fixed })).toEqual([
+        "issue `file.kept`: a config could switch it off in kzkt 0.4.0, and it cannot now. A config that ignores it would be refused: keep it as it was.",
+      ]);
+      expect(
+        findBrokenPromises(
+          { ...released, engineIssues: { "file.kept": fixed } },
+          {
+            rules: [rule()],
+            renamedRuleIds: {},
+            retiredRuleIds: new Set(),
+            exportNames: ["Issue", "solve"],
+            engineIssues: { "file.kept": issue("warn") },
+          },
+        ),
+      ).toEqual([]);
+    });
+
     it("is the same issue under a new id, at a level that cannot go up", () => {
       const renamedRuleIds = { "file.kept": "file.renamed" };
 

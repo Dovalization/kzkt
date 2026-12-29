@@ -311,7 +311,7 @@ const findRuleProblems = (
 /**
  * An issue with no rule file has no record that holds it back for one version. So its level cannot
  * go up, and a new one cannot start above info. A config can name its id, so an id that is gone
- * needs its row in the lists of old ids.
+ * needs its row in the lists of old ids, and an issue that a config could switch off stays so.
  */
 const findEngineIssueProblems = (
   released: ReleasedSnapshot,
@@ -334,11 +334,18 @@ const findEngineIssueProblems = (
             `issue \`${issueId}\` is new since kzkt ${last}, at ${today.severity}. ${noRecord}: a new issue starts at info.`,
           ];
     }
-    return Severity.options.indexOf(today.severity) > Severity.options.indexOf(before.severity)
-      ? [
-          `issue \`${issueId}\`: the level went from ${before.severity} to ${today.severity} since kzkt ${last}. ${noRecord}: keep the level.`,
-        ]
-      : [];
+    return [
+      ...(Severity.options.indexOf(today.severity) > Severity.options.indexOf(before.severity)
+        ? [
+            `issue \`${issueId}\`: the level went from ${before.severity} to ${today.severity} since kzkt ${last}. ${noRecord}: keep the level.`,
+          ]
+        : []),
+      ...(before.isSwitchable && !today.isSwitchable
+        ? [
+            `issue \`${issueId}\`: a config could switch it off in kzkt ${last}, and it cannot now. A config that ignores it would be refused: keep it as it was.`,
+          ]
+        : []),
+    ];
   });
   const gone = releasedIds
     .filter(
