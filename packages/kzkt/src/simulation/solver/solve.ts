@@ -19,7 +19,13 @@ import {
 } from "./design-index";
 import { buildEdgeStates } from "./edge";
 import { type Flow, propagate, type SolveStart, withScaleFloors } from "./graph";
-import { toFileOrder, toFilePositions, toIdOrder, toRecordInFileOrder } from "./id-order";
+import {
+  toFileOrder,
+  toFilePositions,
+  toIdOrder,
+  toRecordInFileOrder,
+  toWorkloadInIdOrder,
+} from "./id-order";
 import { type BoundedValue, clampSolveInput } from "./input-bounds";
 import { readLastIterations } from "./last-iterations";
 import { describeFix, describeMovement } from "./last-iterations-words";
@@ -55,7 +61,11 @@ export function solve(
 ): SolveResult {
   const { input: boundedInput, boundedValues } = clampSolveInput(declaredInput, components);
   // Solved by id, so the order of the file changes no figure. Each list goes out in that order again.
-  const input = { ...boundedInput, design: toIdOrder(boundedInput.design) };
+  const input = {
+    ...boundedInput,
+    design: toIdOrder(boundedInput.design),
+    workload: toWorkloadInIdOrder(boundedInput.workload),
+  };
   const nodePositions = toFilePositions(boundedInput.design.nodes);
   const edgePositions = toFilePositions(boundedInput.design.edges);
   const declaredIndex = buildDesignIndex(
