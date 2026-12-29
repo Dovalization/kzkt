@@ -1,0 +1,660 @@
+{
+  "version": "0.4.0",
+  "rules": {
+    "async.silent-loss": {
+      "severity": "error",
+      "match": {
+        "kind": "edge",
+        "where": {
+          "edge": {
+            "awaited": false,
+            "from": {
+              "node": {
+                "archetype": [
+                  "client",
+                  "proxy",
+                  "service",
+                  "datastore",
+                  "cache"
+                ]
+              }
+            },
+            "to": {
+              "node": {
+                "status": [
+                  "shedding",
+                  "saturated"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "cache.is-the-store": {
+      "severity": "info",
+      "match": {
+        "kind": "edge",
+        "where": {
+          "edge": {
+            "carriesKind": "write",
+            "to": {
+              "node": {
+                "archetype": "cache",
+                "hasDownstream": false
+              }
+            }
+          }
+        }
+      }
+    },
+    "cache.on-write-path": {
+      "severity": "warn",
+      "match": {
+        "kind": "edge",
+        "where": {
+          "edge": {
+            "carriesKind": "write",
+            "to": {
+              "node": {
+                "archetype": "cache",
+                "hasDownstream": true
+              }
+            }
+          }
+        }
+      }
+    },
+    "call.many-calls-add-up": {
+      "severity": "error",
+      "match": {
+        "kind": "edge",
+        "where": {
+          "edge": {
+            "awaited": true,
+            "manyCallsFailureShare": {
+              "gte": 0.01
+            },
+            "to": {
+              "node": {
+                "status": "healthy"
+              }
+            }
+          }
+        }
+      }
+    },
+    "call.without-timeout": {
+      "severity": "warn",
+      "match": {
+        "kind": "edge",
+        "where": {
+          "edge": {
+            "awaited": true,
+            "hasTimeout": false,
+            "from": {
+              "node": {
+                "archetype": [
+                  "proxy",
+                  "service",
+                  "datastore",
+                  "cache",
+                  "queue",
+                  "stream"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "capacity.at-limit": {
+      "severity": "error",
+      "match": {
+        "kind": "node",
+        "where": {
+          "node": {
+            "status": [
+              "saturated",
+              "shedding",
+              "queueing",
+              "limited"
+            ],
+            "heldByStorm": false
+          }
+        }
+      }
+    },
+    "capacity.no-replicas": {
+      "severity": "error",
+      "match": {
+        "kind": "node",
+        "where": {
+          "node": {
+            "status": "down",
+            "receivesTraffic": true
+          }
+        }
+      }
+    },
+    "circuit-breaker.open": {
+      "severity": "warn",
+      "match": {
+        "kind": "edge",
+        "where": {
+          "edge": {
+            "breakerOpenShare": {
+              "gte": 0.01
+            }
+          }
+        }
+      }
+    },
+    "circuit-breaker.would-be-tripping": {
+      "severity": "warn",
+      "match": {
+        "kind": "edge",
+        "where": {
+          "edge": {
+            "breakerThresholdReached": true
+          }
+        }
+      }
+    },
+    "datastore.hot-shard": {
+      "severity": "error",
+      "match": {
+        "kind": "node",
+        "where": {
+          "node": {
+            "archetype": "datastore",
+            "utilisation": {
+              "gte": 1
+            },
+            "skewPenalty": {
+              "gte": 1.5
+            },
+            "heldByStorm": false
+          }
+        }
+      }
+    },
+    "datastore.too-small-without-its-cache": {
+      "severity": "warn",
+      "match": {
+        "kind": "node",
+        "where": {
+          "node": {
+            "archetype": "datastore",
+            "refusesWithoutCaches": true
+          }
+        }
+      }
+    },
+    "datastore.writes-fill-every-replica": {
+      "severity": "error",
+      "match": {
+        "kind": "node",
+        "where": {
+          "node": {
+            "status": [
+              "saturated",
+              "shedding",
+              "queueing"
+            ],
+            "sizeCanTakeWrites": false,
+            "heldByStorm": false
+          }
+        }
+      }
+    },
+    "fan-out.into-loaded-dependency": {
+      "severity": "warn",
+      "match": {
+        "kind": "edge",
+        "where": {
+          "edge": {
+            "fanout": {
+              "gt": 1
+            },
+            "to": {
+              "node": {
+                "utilisation": {
+                  "gte": 0.8
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "network.cross-zone-sync-call": {
+      "severity": "warn",
+      "match": {
+        "kind": "edge",
+        "where": {
+          "edge": {
+            "mode": "sync",
+            "hasNetworkTime": false,
+            "crossesGroup": "trust-zone"
+          }
+        }
+      }
+    },
+    "network.timeout-inside-the-round-trip": {
+      "severity": "error",
+      "match": {
+        "kind": "edge",
+        "where": {
+          "edge": {
+            "timeoutHeadroomMs": {
+              "lte": 0
+            }
+          }
+        }
+      }
+    },
+    "node.fails-by-its-own-error-rate": {
+      "severity": "error",
+      "match": {
+        "kind": "node",
+        "where": {
+          "node": {
+            "ownErrorRate": {
+              "gte": 0.01
+            },
+            "receivesTraffic": true
+          }
+        }
+      }
+    },
+    "ownership.crosses-into-datastore": {
+      "severity": "info",
+      "match": {
+        "kind": "edge",
+        "where": {
+          "edge": {
+            "crossesOwnership": true,
+            "to": {
+              "node": {
+                "archetype": "datastore"
+              }
+            }
+          }
+        }
+      }
+    },
+    "queue.consumer-cannot-keep-up": {
+      "severity": "error",
+      "match": {
+        "kind": "any",
+        "of": [
+          {
+            "kind": "edge",
+            "where": {
+              "edge": {
+                "from": {
+                  "node": {
+                    "archetype": [
+                      "queue",
+                      "stream"
+                    ]
+                  }
+                },
+                "to": {
+                  "node": {
+                    "status": "saturated",
+                    "heldByStorm": false
+                  }
+                }
+              }
+            }
+          },
+          {
+            "kind": "edge",
+            "where": {
+              "edge": {
+                "from": {
+                  "node": {
+                    "archetype": [
+                      "queue",
+                      "stream"
+                    ]
+                  }
+                },
+                "to": {
+                  "node": {
+                    "refusesCalls": true,
+                    "heldByStorm": false
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "queue.no-consumer": {
+      "severity": "warn",
+      "match": {
+        "kind": "node",
+        "where": {
+          "node": {
+            "archetype": [
+              "queue",
+              "stream"
+            ],
+            "hasDownstream": false,
+            "receivesTraffic": true
+          }
+        }
+      }
+    },
+    "realtime.held-connection-sync": {
+      "severity": "warn",
+      "match": {
+        "kind": "edge",
+        "where": {
+          "edge": {
+            "awaited": true,
+            "to": {
+              "node": {
+                "component": "realtime-server"
+              }
+            }
+          }
+        }
+      }
+    },
+    "retry.into-rate-limit": {
+      "severity": "warn",
+      "match": {
+        "kind": "edge",
+        "where": {
+          "edge": {
+            "amplification": {
+              "gt": 1
+            },
+            "refusedShare": {
+              "gt": 0
+            }
+          }
+        }
+      }
+    },
+    "retry.storm-can-start": {
+      "severity": "warn",
+      "match": {
+        "kind": "edge",
+        "where": {
+          "edge": {
+            "retryStorm": "burst"
+          }
+        }
+      }
+    },
+    "retry.storm": {
+      "severity": "error",
+      "match": {
+        "kind": "any",
+        "of": [
+          {
+            "kind": "edge",
+            "where": {
+              "edge": {
+                "amplification": {
+                  "gt": 1.5
+                },
+                "to": {
+                  "node": {
+                    "status": "saturated"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "kind": "edge",
+            "where": {
+              "edge": {
+                "retryStorm": "storm"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "retry.without-timeout": {
+      "severity": "warn",
+      "match": {
+        "kind": "edge",
+        "where": {
+          "edge": {
+            "hasRetry": true,
+            "hasTimeout": false
+          }
+        }
+      }
+    },
+    "scale.autoscaler-at-max-replicas": {
+      "severity": "error",
+      "match": {
+        "kind": "node",
+        "where": {
+          "node": {
+            "status": [
+              "saturated",
+              "shedding"
+            ],
+            "atMaxReplicas": true,
+            "heldByStorm": false
+          }
+        }
+      }
+    },
+    "scale.fixed-fleet-saturated": {
+      "severity": "error",
+      "match": {
+        "kind": "node",
+        "where": {
+          "node": {
+            "archetype": [
+              "service",
+              "proxy"
+            ],
+            "status": [
+              "saturated",
+              "shedding"
+            ],
+            "autoscales": false,
+            "heldByStorm": false
+          }
+        }
+      }
+    },
+    "scale.little-capacity-left": {
+      "severity": "warn",
+      "match": {
+        "kind": "all",
+        "of": [
+          {
+            "kind": "node",
+            "where": {
+              "node": {
+                "utilisation": {
+                  "gte": 0.8
+                },
+                "status": "healthy"
+              }
+            }
+          },
+          {
+            "kind": "any",
+            "of": [
+              {
+                "kind": "node",
+                "where": {
+                  "node": {
+                    "autoscales": false
+                  }
+                }
+              },
+              {
+                "kind": "node",
+                "where": {
+                  "node": {
+                    "atMaxReplicas": true
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "service.thread-pool-full": {
+      "severity": "error",
+      "match": {
+        "kind": "node",
+        "where": {
+          "node": {
+            "archetype": [
+              "service",
+              "proxy"
+            ],
+            "status": "queueing",
+            "waitsOnCall": true,
+            "heldByStorm": false
+          }
+        }
+      }
+    },
+    "spof.single-instance-store": {
+      "severity": "warn",
+      "match": {
+        "kind": "all",
+        "of": [
+          {
+            "kind": "node",
+            "where": {
+              "node": {
+                "archetype": [
+                  "datastore",
+                  "queue",
+                  "stream"
+                ],
+                "replicas": {
+                  "eq": 1
+                }
+              }
+            }
+          },
+          {
+            "kind": "none",
+            "of": {
+              "kind": "node",
+              "where": {
+                "node": {
+                  "component": [
+                    "object-store",
+                    "cold-storage"
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "timeout.close-to-the-response-time": {
+      "severity": "warn",
+      "match": {
+        "kind": "edge",
+        "where": {
+          "edge": {
+            "timeoutRate": {
+              "gte": 0.01,
+              "lt": 0.05
+            },
+            "to": {
+              "node": {
+                "status": "healthy"
+              }
+            }
+          }
+        }
+      }
+    },
+    "timeout.shorter-than-the-response-time": {
+      "severity": "error",
+      "match": {
+        "kind": "edge",
+        "where": {
+          "edge": {
+            "timeoutRate": {
+              "gte": 0.05
+            },
+            "to": {
+              "node": {
+                "status": "healthy"
+              }
+            }
+          }
+        }
+      }
+    },
+    "traffic.same-call-twice": {
+      "severity": "info",
+      "match": {
+        "kind": "edge",
+        "where": {
+          "edge": {
+            "repeatsCall": true
+          }
+        }
+      }
+    },
+    "traffic.shares-over-100": {
+      "severity": "info",
+      "match": {
+        "kind": "node",
+        "where": {
+          "node": {
+            "declaredOutboundShare": {
+              "gt": 1.0001
+            }
+          }
+        }
+      }
+    }
+  },
+  "exports": [
+    "COMPONENT_REGISTRY",
+    "ComponentDefinition",
+    "Design",
+    "FormatError",
+    "Issue",
+    "IssueSubject",
+    "REGISTRY_VERSION",
+    "RULES",
+    "RULES_VERSION",
+    "Rule",
+    "SCENARIOS",
+    "Severity",
+    "SolveInput",
+    "SolveResult",
+    "UnsupportedVersionError",
+    "WorkloadInput",
+    "buildRuleContext",
+    "claimsToBeADesign",
+    "collectIssues",
+    "discoverDesigns",
+    "findIntegrityProblems",
+    "fromDesignDocument",
+    "parseDesignText",
+    "solve",
+    "toDesignDocument",
+    "toDesignText",
+    "toWorkload"
+  ]
+}

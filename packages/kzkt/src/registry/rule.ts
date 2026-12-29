@@ -456,6 +456,12 @@ export const Rule = SchemaFileBase.extend({
    * At such a place the rule takes the place of no other rule, as a new rule does.
    */
   stricterIn: z.strictObject({ version: KzktVersion, before: Matcher }).optional(),
+  /**
+   * Why a change of `match` since the last release finds no more than before. It has no effect
+   * on a check. `scripts/upgrade-promise.ts` reads it, because a machine cannot compare what two
+   * matchers find.
+   */
+  notStricter: z.string().min(1).optional(),
   fix: Fix.optional(),
 })
   .strict()

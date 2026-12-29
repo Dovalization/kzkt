@@ -1,0 +1,149 @@
+schema: kzkt/design@1
+meta:
+  writtenBy: kzkt@0.3.0
+  migratedFrom: sdc/design@2
+title: The checkout that retries itself down
+scenarioId: checkout.fan-out
+nodes:
+  client:
+    componentId: client
+    label: Shoppers
+    replicas: 1
+  edge:
+    componentId: load-balancer
+    replicas: 2
+  history:
+    componentId: cache
+    label: History cache
+    replicas: 2
+  ledger:
+    componentId: sql-store
+    label: Order ledger
+    replicas: 2
+  mailer:
+    componentId: worker
+    label: Receipt mailer
+    replicas: 3
+  notify:
+    componentId: queue
+    label: Receipts
+    replicas: 2
+  orders:
+    componentId: app-server
+    label: Checkout API
+    replicas: 4
+  records:
+    componentId: nosql-store
+    label: Order records
+    replicas: 2
+edges:
+  client-edge:
+    from:
+      nodeId: client
+    to:
+      nodeId: edge
+    mode: sync
+    fanout: 1
+  edge-orders:
+    from:
+      nodeId: edge
+    to:
+      nodeId: orders
+    mode: sync
+    fanout: 1
+  history-ledger:
+    from:
+      nodeId: history
+    to:
+      nodeId: ledger
+    mode: sync
+    carries:
+      - browse
+    fanout: 1
+  notify-mailer:
+    from:
+      nodeId: notify
+    to:
+      nodeId: mailer
+    mode: async
+    fanout: 1
+  orders-history:
+    from:
+      nodeId: orders
+    to:
+      nodeId: history
+    mode: sync
+    carries:
+      - browse
+    fanout: 1
+  orders-ledger:
+    from:
+      nodeId: orders
+    to:
+      nodeId: ledger
+    mode: sync
+    carries:
+      - orders
+    fanout: 1
+    timeoutMs: 64
+    retry:
+      attempts: 3
+  orders-notify:
+    from:
+      nodeId: orders
+    to:
+      nodeId: notify
+    mode: async
+    carries:
+      - orders
+    fanout: 1
+  orders-records:
+    from:
+      nodeId: orders
+    to:
+      nodeId: records
+    mode: sync
+    fanout: 3
+    timeoutMs: 36
+    retry:
+      attempts: 3
+workload:
+  rps: 1200
+  requestClasses:
+    browse:
+      label: Order history
+      entryNodeId: client
+      traffic:
+        share: 0.35
+      kind: read
+    orders:
+      label: Orders
+      entryNodeId: client
+      traffic:
+        share: 0.65
+      kind: write
+layout:
+  client:
+    x: -576
+    "y": 0
+  edge:
+    x: -288
+    "y": 0
+  history:
+    x: 288
+    "y": -240
+  ledger:
+    x: 576
+    "y": -240
+  mailer:
+    x: 576
+    "y": 240
+  notify:
+    x: 288
+    "y": 240
+  orders:
+    x: 0
+    "y": 0
+  records:
+    x: 288
+    "y": 0
