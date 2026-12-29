@@ -37,6 +37,7 @@ The commands below are written as `kzkt`. Put `node kzkt.mjs` or `pnpm kzkt` in 
 | `kzkt explain [id]`         | Say what an issue means. With no id, list the issues              |
 | `kzkt fmt [paths…]`         | Write each design in its canonical form. `--check` writes nothing |
 | `kzkt version`              | Print the versions of the engine, the registry and the rules      |
+| `kzkt help [command]`       | Say what a command does. `kzkt <command> --help` does the same    |
 
 `kzkt diff` takes a directory that holds the base version of the tree, not a git ref. It never
 fails a build. `kzkt check` is the command with a verdict.

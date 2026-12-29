@@ -5,6 +5,8 @@ rule fires on says so here, because a build can go red with no change to the des
 
 ## Unreleased
 
+- **Each command has its own help.** `kzkt help check` and `kzkt check --help` say what `check` does
+  and list its flags. Before, `--help` printed the help of every command.
 - **A retry storm gives both error shares.** `kzkt check` says how many requests fail in the storm and
   how many fail before it starts, and `kzkt solve` says the same on its "Errors" line. Before, only
   the share in the storm showed, with no word that it was one of two. The text of the message changes
