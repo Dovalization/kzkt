@@ -81,14 +81,22 @@ The exit codes are the interface:
 
 ```yaml
 failOn: error # error, warn or never
+rules: # error, warn or note for a rule in this repository
+  retry.storm-can-start: error
 ignore: # still reported, and no longer fails the build
   - retry.without-timeout
 gateProfiles: # the workload profiles of each design that CI solves
   - peak
 ```
 
-`ignore` takes an id that `kzkt explain` lists. Some issues cannot be switched off, for example one
-whose figures have no end value. For such an id, `kzkt check` stops and says why.
+`rules` makes a rule an error, a warning or a note in this repository. `kzkt check` counts the issue
+so. Where that changes the issue, it names the config file beside the rule id. A `note` is reported
+and never fails a build. Nothing in `rules` hides an issue. A line in `rules` applies from the first
+version of a rule, so a new rule at `error` can fail a build at once.
+
+`ignore` takes an id that `kzkt explain` lists, and so does `rules`. Name a rule in one of the two.
+Some issues cannot be switched off, for example one whose figures have no end value. For such an id,
+`kzkt check` stops and says why.
 
 `kzkt check --format github` writes annotations for GitHub Actions, and `--format sarif` writes a
 SARIF file for code scanning.

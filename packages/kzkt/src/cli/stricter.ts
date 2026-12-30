@@ -107,19 +107,18 @@ export const isOnlyReported = (stricter: Stricter | undefined): boolean =>
 interface Counted {
   severity: Severity;
   isIgnored?: boolean;
+  isIgnoredByConfig?: boolean;
   stricter?: Stricter | undefined;
 }
 
-/**
- * The level at which an issue counts against `failOn` in this version. Absent: it does not count.
- * The rules that the config file ignores are not known here.
- */
+/** The level at which an issue counts against `failOn` in this version. Absent: it does not count. */
 export const getCountedSeverity = ({
   severity,
   isIgnored,
+  isIgnoredByConfig,
   stricter,
 }: Counted): Severity | undefined => {
-  if (isIgnored) return undefined;
+  if (isIgnored || isIgnoredByConfig) return undefined;
   if (stricter === undefined) return severity;
   return stricter.change === "higher-level" ? stricter.levelBefore : undefined;
 };
