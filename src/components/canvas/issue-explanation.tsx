@@ -1,6 +1,7 @@
-import { PanelCardBody, PanelCardHeader, PanelCardTitle } from "@/components/ui/panel";
+import { PanelCardBody, PanelCardHeader } from "@/components/ui/panel";
 import { SEVERITY_COLOUR } from "@/shared/lib/colours";
 
+import { IssueTitle } from "./issue-title";
 import { StatusIcon } from "./status-icon";
 
 import type { Severity } from "kzkt/registry/rule";
@@ -8,6 +9,8 @@ import type { ReactNode } from "react";
 
 interface IssueExplanationProps {
   severity: Severity;
+  /** The level of the rule, where the config file gives the issue another one. */
+  ruleSeverity?: Severity | undefined;
   title: string;
   message: string;
   /** Where the issue is, as links to its nodes and edges. */
@@ -33,6 +36,7 @@ interface ParagraphsProps {
  */
 export function IssueExplanation({
   severity,
+  ruleSeverity,
   title,
   message,
   place,
@@ -47,7 +51,7 @@ export function IssueExplanation({
   return (
     <>
       <PanelCardHeader tone={tone} icon={icon}>
-        <PanelCardTitle>{title}</PanelCardTitle>
+        <IssueTitle title={title} severity={severity} ruleSeverity={ruleSeverity} />
         {titleAction && <span className="-my-1 ml-auto flex">{titleAction}</span>}
       </PanelCardHeader>
       <PanelCardBody>

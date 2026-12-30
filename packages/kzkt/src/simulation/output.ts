@@ -430,4 +430,6 @@ export interface Issue {
   howToFix: string;
   /** The ids of the nodes that fail because of this error and have no error of their own. */
   alsoFailing?: readonly string[];
+  /** The level of the rule, where a config file gives the issue another one. */
+  ruleSeverity?: Severity;
 }

@@ -1,5 +1,7 @@
 import { expect, within } from "storybook/test";
 
+import { SwitchIcon } from "@/components/canvas/ignore-controls";
+import { IGNORE_ICON } from "@/components/canvas/ignore-icons";
 import { IssueExplanation } from "@/components/canvas/issue-explanation";
 import { FromTo } from "@/components/ui/arrow-to";
 import { Button } from "@/components/ui/button";
@@ -67,5 +69,63 @@ export const WarningWithNoFix: Story = {
     place: <span className="underline decoration-dotted underline-offset-4">Checkout API</span>,
     meaning: "Its utilisation looks low, so it does not look like the node to fix.",
     howToFix: "Read the node it waits on. Give that node room first, then add threads here.",
+  },
+};
+
+/** The config file made the rule an error. The line under the title says what the rule is. */
+export const RaisedInTheConfigFile: Story = {
+  args: {
+    ...WithAFix.args,
+    severity: "error",
+    ruleSeverity: "warn",
+  },
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement);
+
+    await expect(panel.getByText(/^Raised from/)).toHaveTextContent(
+      "Raised from a warning in kzkt.config.yaml",
+    );
+  },
+};
+
+/** The longest line, beside the press of the title bar, on one line at the width of the card. */
+export const LoweredInTheConfigFile: Story = {
+  args: {
+    ...WarningWithNoFix.args,
+    severity: "warn",
+    ruleSeverity: "error",
+    titleAction: <SwitchIcon icon={IGNORE_ICON} label="Ignore" tip="Ignore" onPress={() => {}} />,
+  },
+  play: async ({ canvasElement }) => {
+    const line = within(canvasElement).getByText(/^Lowered from/);
+
+    await expect(line).toHaveTextContent("Lowered from an error in kzkt.config.yaml");
+    const lineHeight = Number.parseFloat(getComputedStyle(line).lineHeight);
+    await expect(line.getBoundingClientRect().height).toBeLessThan(lineHeight * 1.5);
+  },
+};
+
+/** A title that takes two lines keeps the icon and the press in the middle of the bar. */
+export const ChangedWithALongTitle: Story = {
+  args: {
+    ...LoweredInTheConfigFile.args,
+    severity: "info",
+    ruleSeverity: "warn",
+    title: "Data store too small without its cache in front of it",
+  },
+  play: async ({ canvasElement }) => {
+    const panel = within(canvasElement);
+    const press = panel.getByRole("button", { name: "Ignore" });
+    const bar = press.closest("[data-slot='panel-card-header']");
+    if (bar === null) throw new Error("The press is not in a title bar");
+
+    const barBox = bar.getBoundingClientRect();
+    const pressBox = press.getBoundingClientRect();
+    const barMiddle = barBox.top + barBox.height / 2;
+    const pressMiddle = pressBox.top + pressBox.height / 2;
+    await expect(Math.abs(barMiddle - pressMiddle)).toBeLessThan(1);
+    await expect(panel.getByText(/^Lowered from/)).toHaveTextContent(
+      "Lowered from a warning in kzkt.config.yaml",
+    );
   },
 };

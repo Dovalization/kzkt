@@ -1,4 +1,4 @@
-import { readConfigIgnores } from "kzkt/cli/config";
+import { readRuleConfig } from "kzkt/cli/config";
 import { resolveIgnoredRules } from "kzkt/cli/ignored-rules";
 import { RULES } from "kzkt/registry/loader";
 import { RENAMED_RULE_IDS, RETIRED_RULE_IDS } from "kzkt/registry/renamed-rule-ids";
@@ -157,14 +157,46 @@ describe("an ignore list from an earlier version", () => {
   });
 });
 
-describe("readConfigIgnores", () => {
+describe("readRuleConfig", () => {
   it("gives the rules and the notices of a file that it can take", () => {
-    const reading = readConfigIgnores("ignore:\n  - service.blocked-not-busy\n");
+    const reading = readRuleConfig("ignore:\n  - service.blocked-not-busy\n");
 
     expect(reading).toEqual({
       kind: "read",
       ruleIds: new Set(["service.thread-pool-full"]),
+      levels: new Map(),
       notices: [
+        "`service.blocked-not-busy` is now `service.thread-pool-full`. Change the name in the file.",
+      ],
+    });
+  });
+
+  it("gives the level of each rule in `rules`, with `note` as the level of a note", () => {
+    const reading = readRuleConfig(
+      "ignore:\n  - retry.without-timeout\nrules:\n  call.without-timeout: error\n  retry.storm-can-start: note\n",
+    );
+
+    expect(reading).toEqual({
+      kind: "read",
+      ruleIds: new Set(["retry.without-timeout"]),
+      levels: new Map([
+        ["call.without-timeout", "error"],
+        ["retry.storm-can-start", "info"],
+      ]),
+      notices: [],
+    });
+  });
+
+  it("reads an old id in `rules` as its new id, and says so after the notices of `ignore`", () => {
+    const reading = readRuleConfig(
+      "ignore:\n  - datastore.hot-partition\nrules:\n  service.blocked-not-busy: error\n",
+    );
+
+    expect(reading).toMatchObject({
+      kind: "read",
+      levels: new Map([["service.thread-pool-full", "error"]]),
+      notices: [
+        "`datastore.hot-partition` is now `datastore.hot-shard`. Change the name in the file.",
         "`service.blocked-not-busy` is now `service.thread-pool-full`. Change the name in the file.",
       ],
     });
@@ -176,8 +208,19 @@ describe("readConfigIgnores", () => {
     ["a key that nothing reads", "ignored: []\n", "which this build does not read"],
     ["a value of the wrong kind", "ignore: retry.storm\n", "`ignore`: "],
     ["text that is not YAML", "ignore:\n  - a\n b: [\n", "kzkt.config.yaml: "],
+    [
+      "a level that is none",
+      "rules:\n  call.without-timeout: off\n",
+      "is not `error`, `warn` or `note`",
+    ],
+    ["a level for an id that no rule has", "rules:\n  retry.stormy: error\n", "Did you mean"],
+    [
+      "a rule in `ignore` and in `rules`",
+      "ignore:\n  - call.without-timeout\nrules:\n  call.without-timeout: error\n",
+      "Keep one of the two.",
+    ],
   ])("refuses %s, in one line", (_what, text, words) => {
-    const reading = readConfigIgnores(text);
+    const reading = readRuleConfig(text);
 
     expect(reading.kind).toBe("refused");
     if (reading.kind !== "refused") return;

@@ -2,6 +2,7 @@
 
 import { type ReactNode, type Ref, useEffect, useRef, useState } from "react";
 
+import { CONFIG_FILE } from "kzkt/cli/config";
 import {
   ChevronRight,
   CircleX,
@@ -19,6 +20,7 @@ import { plural } from "@/shared/lib/format";
 import { cn } from "@/shared/utils/cn";
 
 import { FileGroup, FileRow } from "./file-group";
+import { FileName } from "./file-name";
 import { findBottomPanelTab } from "./find-bottom-panel-tab";
 import { findFocusForSelection } from "./find-selection-actions";
 import { FixAction, getFixLabel } from "./fix-action";
@@ -50,6 +52,11 @@ interface IssueLineProps {
   isIgnored?: boolean;
   /** What follows the places, in the group "Ignored". */
   after?: ReactNode;
+}
+
+interface ChangedRulesProps {
+  /** How many of the rows have a rule that the config file raised or lowered. */
+  count: number;
 }
 
 interface SeverityOrFixProps {
@@ -135,6 +142,7 @@ export function IssuesPanel() {
   const hasConfigLines =
     ignored.problem !== undefined || ignored.notices.length > 0 || ignored.designNotes.length > 0;
   const hasNothingToCount = issues.length === 0 && !hasFileLines;
+  const changedCount = issues.filter((issue) => issue.ruleSeverity !== undefined).length;
 
   /*
    * Not `null`, unlike the popover this replaces. A tab that vanishes is a tab
@@ -205,6 +213,7 @@ export function IssuesPanel() {
     <div className="flex flex-col py-1">
       {hasNothingToCount && <p className={NO_ISSUES_CLASS}>No issues at the current traffic.</p>}
       {issues.map(toLine)}
+      {changedCount > 0 && <ChangedRules count={changedCount} />}
       {hasFileLines && <FileGroup {...fileLines} />}
       {ignoredCount > 0 && (
         <IgnoredGroup count={ignoredCount} fromConfigCount={fromConfigCount}>
@@ -221,6 +230,15 @@ export function IssuesPanel() {
         designNotes={ignored.designNotes}
       />
     </div>
+  );
+}
+
+/** Under the rows, as the line of the group "Ignored": the app writes no config file. */
+function ChangedRules({ count }: ChangedRulesProps) {
+  return (
+    <p className="px-3 pt-1 pb-1.5 text-xs text-muted-foreground">
+      {plural(count, "rule", "rules")} changed in <FileName name={CONFIG_FILE} />
+    </p>
   );
 }
 
@@ -570,6 +588,7 @@ function RowExplanation({
   return (
     <IssueExplanation
       severity={issue.severity}
+      ruleSeverity={issue.ruleSeverity}
       title={issue.title}
       message={issue.message}
       place={place}

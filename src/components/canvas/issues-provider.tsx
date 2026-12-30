@@ -5,22 +5,23 @@ import { createContext, useContext, useMemo } from "react";
 import { resolveDesignIgnores } from "kzkt/cli/design-ignores";
 import { shouldWithholdIssues } from "kzkt/scenario/issues-gate";
 import { buildRuleContext } from "kzkt/simulation/rules/context";
-import { collectSplitIssues } from "kzkt/simulation/rules/issues-pipeline";
+import { collectSplitIssues, withRuleLevels } from "kzkt/simulation/rules/issues-pipeline";
 
 import { useAttempts } from "./attempt-provider";
 import { useRepositoryBinding } from "./design-provider";
-import { type IgnoreList, NO_IGNORE_LIST, readIgnoreList } from "./read-ignore-list";
+import { type IgnoreList, NO_IGNORE_LIST, readProjectRules } from "./read-project-rules";
 import { components, rules } from "./registry";
 import { useSolution, useSolvedDesign, useSolveInput } from "./solution-provider";
 import { useRefusingWithoutCaches } from "./use-refusing-without-caches";
 
 import type { IgnoreEntry } from "kzkt/design/design";
+import type { Severity } from "kzkt/registry/rule";
 import type { Issue } from "kzkt/simulation/output";
 import type { ReactNode } from "react";
 
 /**
  * Everything the surface has to say, ranked: the solver's issues and the registry's, merged through
- * one comparator.
+ * one comparator, each at the level that the project's config file gives its rule.
  *
  * A provider of its own, because `solve()` reports facts about an iteration, rules make claims about a
  * design, and `SolveResult.issues` stays solver-only. Nested inside the solution provider, because
@@ -96,7 +97,10 @@ export function IssuesProvider({ children }: IssuesProviderProps) {
   const refusingWithoutCaches = useRefusingWithoutCaches(input, !isWithheld);
 
   const configText = useRepositoryBinding()?.snapshot.configText;
-  const ignoreList = useMemo(() => readIgnoreList(configText), [configText]);
+  const { ignoreList, levels: projectLevels } = useMemo(
+    () => readProjectRules(configText),
+    [configText],
+  );
   // A scenario grades what a learner would else switch off, so it reads no list.
   const writtenEntries = design.scenarioId === undefined ? design.ignore : undefined;
   const designIgnores = useMemo(() => resolveDesignIgnores(writtenEntries), [writtenEntries]);
@@ -122,11 +126,13 @@ export function IssuesProvider({ children }: IssuesProviderProps) {
           ),
           entries,
         );
+    // A scenario grades each issue at the level of its rule, as it reads no list of the design.
+    const levels = design.scenarioId === undefined ? projectLevels : new Map<string, Severity>();
     return {
-      issues: split.issues,
+      issues: withRuleLevels(split.issues, levels),
       ignored: {
         ...ignoreList,
-        issues: split.ignored,
+        issues: withRuleLevels(split.ignored, levels),
         wholeRuleIds: new Set(entries.filter(({ at }) => at === undefined).map(({ rule }) => rule)),
         designEntries: designIgnores.entries,
         designNotes: designIgnores.notes.map(({ text }) => text),
@@ -140,6 +146,7 @@ export function IssuesProvider({ children }: IssuesProviderProps) {
     refusingWithoutCaches,
     isWithheld,
     ignoreList,
+    projectLevels,
     designIgnores,
   ]);
 

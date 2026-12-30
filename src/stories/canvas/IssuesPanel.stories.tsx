@@ -274,9 +274,32 @@ export const ConfigWithAnError: Story = {
   loaders: [withConfig("story-issues-config-error", "ignored:\n  - retry.without-timeout\n")],
   play: async ({ canvas }) => {
     await expect(
-      await canvas.findByText(/no rule is switched off on the board/i, {}, AFTER_THE_SOLVE),
+      await canvas.findByText(
+        /no rule is switched off or changed on the board/i,
+        {},
+        AFTER_THE_SOLVE,
+      ),
     ).toBeVisible();
     await expect(canvas.queryByRole("button", { name: /^ignored/i })).toBeNull();
+  },
+};
+
+/**
+ * The project makes a rule an error: its row has the icon of an error and comes first, and one line
+ * under the rows says how many rules the file changed.
+ */
+export const RuleChangedInTheConfigFile: Story = {
+  decorators: [inProject("story-issues-changed")],
+  loaders: [withConfig("story-issues-changed", "rules:\n  retry.without-timeout: error\n")],
+  play: async ({ canvas, userEvent }) => {
+    const line = await canvas.findByText(/changed in/i, {}, AFTER_THE_SOLVE);
+    await expect(line).toHaveTextContent("1 rule changed in kzkt.config.yaml");
+
+    await userEvent.click(canvas.getByRole("button", { name: "Why retries with no timeout" }));
+    const card = await screen.findByRole("dialog", { name: "Retries with no timeout" });
+    await expect(within(card).getByText(/^Raised from/)).toHaveTextContent(
+      "Raised from a warning in kzkt.config.yaml",
+    );
   },
 };
 

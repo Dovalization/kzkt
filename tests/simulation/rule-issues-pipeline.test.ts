@@ -6,6 +6,8 @@ import {
   collectIssues,
   compareIssues,
   evaluateRules,
+  isStricter,
+  withRuleLevels,
 } from "kzkt/simulation/rules/issues-pipeline";
 import { solve } from "kzkt/simulation/solver";
 import { buildDefaultWorkload } from "kzkt/simulation/workload";
@@ -497,5 +499,79 @@ describe("compareIssues", () => {
     const result = compareIssues([issue("same")], [issue("same")]);
     expect(result.cleared).toEqual([]);
     expect(result.appeared).toEqual([]);
+  });
+});
+
+/** A config file states a level for a rule. The issue counts at that level on each surface. */
+describe("withRuleLevels", () => {
+  const issue = (ruleId: string, severity: Rule["severity"]): Issue => ({
+    ruleId,
+    severity,
+    subjects: [{ kind: "edge", id: "a" }],
+    title: ruleId,
+    message: `${ruleId} fired`,
+    meaning: `why ${ruleId} fired`,
+    howToFix: `what to do about ${ruleId}`,
+  });
+  const ranked = [issue("b.error", "error"), issue("a.warn", "warn"), issue("c.warn", "warn")];
+
+  it("gives the issue the level of the file, and keeps the level of its rule beside it", () => {
+    const [raised] = withRuleLevels(
+      [issue("a.warn", "warn")],
+      new Map([["a.warn", "error" as const]]),
+    );
+
+    expect(raised).toMatchObject({ ruleId: "a.warn", severity: "error", ruleSeverity: "warn" });
+  });
+
+  it("puts each issue where its new level belongs", () => {
+    const levels = new Map([
+      ["c.warn", "error" as const],
+      ["b.error", "info" as const],
+    ]);
+
+    const order = withRuleLevels(ranked, levels).map(({ ruleId, severity }) => [ruleId, severity]);
+
+    expect(order).toEqual([
+      ["c.warn", "error"],
+      ["a.warn", "warn"],
+      ["b.error", "info"],
+    ]);
+  });
+
+  it("leaves an issue as it is where the file states the level of its rule", () => {
+    const [same] = withRuleLevels(
+      [issue("a.warn", "warn")],
+      new Map([["a.warn", "warn" as const]]),
+    );
+
+    expect(same).toEqual(issue("a.warn", "warn"));
+    expect(same).not.toHaveProperty("ruleSeverity");
+  });
+
+  it("leaves the issues as they are with no level, and with a level for another rule", () => {
+    expect(withRuleLevels(ranked, new Map())).toEqual(ranked);
+    expect(withRuleLevels(ranked, new Map([["other.rule", "error" as const]]))).toEqual(ranked);
+  });
+
+  it("does not change the list that it reads", () => {
+    const before = structuredClone(ranked);
+
+    withRuleLevels(ranked, new Map([["c.warn", "error" as const]]));
+
+    expect(ranked).toEqual(before);
+  });
+});
+
+describe("isStricter", () => {
+  it.each([
+    ["error", "warn", true],
+    ["error", "info", true],
+    ["warn", "info", true],
+    ["warn", "error", false],
+    ["info", "warn", false],
+    ["warn", "warn", false],
+  ] as const)("%s above %s: %s", (level, than, expected) => {
+    expect(isStricter(level, than)).toBe(expected);
   });
 });
