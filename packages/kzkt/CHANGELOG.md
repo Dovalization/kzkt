@@ -11,7 +11,8 @@ rule fires on says so here, because a build can go red with no change to the des
   In 0.5.0 this is a warning and does not fail a build. From 0.6.0, `kzkt check` can fail for it.
 - **A rule that gets stricter reports first.** A new rule, a rule that finds more places and a rule
   at a higher level only report in their first version, and each issue says from which version it can
-  block. So an upgrade does not turn a build red for them without a warning first.
+  block. So an upgrade does not turn a build red for them without a warning first. `kzkt explain`
+  says the same about the rule.
 - **`rules` in `kzkt.config.yaml` makes a rule an error, a warning or a note.** It applies to each
   design of the repository. `kzkt check` counts the issue as the file says, and each format names
   the config file beside an issue that the file changes. A `note` is reported and never fails a

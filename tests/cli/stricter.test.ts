@@ -1,4 +1,5 @@
 import { checkDesign } from "kzkt/cli/check";
+import { explainText } from "kzkt/cli/explain";
 import { run } from "kzkt/cli/main";
 import { formatReport, toReport } from "kzkt/cli/reporters";
 import { getCountedSeverity } from "kzkt/cli/stricter";
@@ -341,5 +342,80 @@ describe("kzkt check, with a rule that the running version made stricter", () =>
       expect(check("error", withNewRule())).toBe(OK);
       expect(output.join("")).toContain("(test.sql-store) (ignored in the design)");
     });
+  });
+});
+
+describe("kzkt explain, for a rule that a version made stricter", () => {
+  const explain = (version: string, rule: Rule, ...others: Rule[]): string =>
+    asProse(explainText(rule.id, [rule, ...others], [], undefined, version) ?? "");
+
+  it.each(["0.5.0", "0.5.3"])(
+    "says from which version a new rule can block, in kzkt %s",
+    (version) => {
+      expect(explain(version, storeRule({ introducedIn: "0.5.0" }))).toContain(
+        "New in kzkt 0.5.0. It can block from kzkt 0.6.0.",
+      );
+    },
+  );
+
+  it("says that a raised rule counts at its level from the next version", () => {
+    const raised = storeRule({ raisedIn: { version: "0.5.0", from: "warn" } });
+
+    expect(explain("0.5.0", raised)).toContain(
+      "A warning before kzkt 0.5.0. It counts as an error from kzkt 0.6.0.",
+    );
+  });
+
+  it("says that a rule that finds more can block at the new places from the next version", () => {
+    const wider = storeRule({ stricterIn: { version: "0.5.0", before: SQL_STORE } });
+
+    expect(explain("0.5.0", wider)).toContain(
+      "Finds more since kzkt 0.5.0. It can block at the new places from kzkt 0.6.0.",
+    );
+  });
+
+  it("keeps the fact and drops the promise after the first version", () => {
+    const rule = storeRule({
+      introducedIn: "0.4.0",
+      stricterIn: { version: "0.5.0", before: SQL_STORE },
+      raisedIn: { version: "0.5.0", from: "warn" },
+    });
+
+    const text = explain("0.6.0", rule);
+
+    expect(text).toContain("New in kzkt 0.4.0.");
+    expect(text).toContain("Finds more since kzkt 0.5.0.");
+    expect(text).toContain("A warning before kzkt 0.5.0.");
+    expect(text).not.toContain("It can block");
+    expect(text).not.toContain("It counts as");
+  });
+
+  describe("a rule that yields to a new rule", () => {
+    const newRule = storeRule({ introducedIn: "0.5.0" });
+
+    it("is reported until the next version, and the text says so", () => {
+      expect(explain("0.5.0", sqlStoreRule(), newRule)).toContain(
+        "From kzkt 0.6.0, not reported on a node or a call that test.store is about, which says more. An issue on a call",
+      );
+    });
+
+    it("yields from the next version on", () => {
+      const text = explain("0.6.0", sqlStoreRule(), newRule);
+
+      expect(text).toContain("Not reported on a node or a call that test.store is about");
+      expect(text).not.toContain("From kzkt");
+    });
+  });
+
+  it("reads the version that runs", () => {
+    const lines: string[] = [];
+    run(["--version"], (text) => lines.push(text));
+    const running = /^kzkt (\S+)/.exec(lines.join(""))?.[1] ?? "";
+    registry.rules = [storeRule({ introducedIn: running })];
+    const written: string[] = [];
+
+    run(["explain", "test.store"], (text) => written.push(text));
+
+    expect(asProse(written.join(""))).toContain(`New in kzkt ${running}. It can block from kzkt `);
   });
 });

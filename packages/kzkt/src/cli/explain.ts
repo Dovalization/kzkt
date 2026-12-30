@@ -1,4 +1,5 @@
 import { findNearest, findNearestPart } from "./mistakes";
+import { LEVEL_NAME, listStricterChanges } from "./stricter";
 import { type Paint, plain, SEVERITY_TONE, SEVERITY_WORD, wrap } from "./terminal";
 
 import type { Fix, Rule, Severity } from "kzkt/registry/rule";
@@ -45,15 +46,42 @@ const FIX_SENTENCES = {
   ask: (field: string) => `The app takes you to this field: \`${field}\`, on the call.`,
 } satisfies Record<Fix["kind"], (field: string) => string>;
 
-const formatSupersession = ({ supersededBy = [] }: Rule): string[] => {
+const ON_A_CALL = "An issue on a call is also about the node that it calls.";
+
+/**
+ * The rules and the solver issues that the rule yields to. A rule that is new in the running
+ * version takes no place yet, so the text says from which version it does.
+ */
+const formatSupersession = (
+  { supersededBy = [] }: Rule,
+  rules: readonly Rule[],
+  version: string | undefined,
+): string[] => {
+  const readTakesFrom = (ruleId: string): string | undefined => {
+    const other = rules.find((rule) => rule.id === ruleId);
+    return other === undefined
+      ? undefined
+      : listStricterChanges(other, version).find(({ change }) => change === "new-rule")?.blocksFrom;
+  };
   const ruleIds = supersededBy.filter((id) => !id.startsWith("solve."));
   const solverIds = supersededBy.filter((id) => id.startsWith("solve."));
-  const sentences = [
-    ...(ruleIds.length === 0
+  const idsOfNow = ruleIds.filter((id) => readTakesFrom(id) === undefined);
+  const idsOfLater = ruleIds.filter((id) => readTakesFrom(id) !== undefined);
+  const [takesFrom] = idsOfLater.flatMap((id) => readTakesFrom(id) ?? []);
+  const aboutRules = [
+    ...(idsOfNow.length === 0
       ? []
       : [
-          `Not reported on a node or a call that ${ruleIds.join(" or ")} is about, which says more. An issue on a call is also about the node that it calls.`,
+          `Not reported on a node or a call that ${idsOfNow.join(" or ")} is about, which says more.`,
         ]),
+    ...(takesFrom === undefined
+      ? []
+      : [
+          `From kzkt ${takesFrom}, not reported on a node or a call that ${idsOfLater.join(" or ")} is about, which says more.`,
+        ]),
+  ];
+  const sentences = [
+    ...(aboutRules.length === 0 ? [] : [`${aboutRules.join(" ")} ${ON_A_CALL}`]),
     ...(solverIds.length === 0
       ? []
       : [`Not reported in a design where ${solverIds.join(" or ")} also fires, which says more.`]),
@@ -61,7 +89,52 @@ const formatSupersession = ({ supersededBy = [] }: Rule): string[] => {
   return sentences.flatMap((sentence) => ["", wrapParagraph(sentence)]);
 };
 
-const formatRuleText = (rule: Rule, paint: Paint): string =>
+const toSentenceStart = (text: string): string => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+
+/**
+ * What a version made stricter about the rule. While that version runs, the rule only reports the
+ * change, and the text says from which version it can block.
+ */
+const formatStricterChanges = (rule: Rule, version: string | undefined): string[] => {
+  const blocksFrom = new Map(
+    listStricterChanges(rule, version).map((each) => [each.change, each.blocksFrom]),
+  );
+  const newFrom = blocksFrom.get("new-rule");
+  const widerFrom = blocksFrom.get("new-place");
+  const raisedFrom = blocksFrom.get("higher-level");
+  const sentences = [
+    ...(rule.introducedIn === undefined
+      ? []
+      : [
+          `New in kzkt ${rule.introducedIn}.` +
+            (newFrom === undefined ? "" : ` It can block from kzkt ${newFrom}.`),
+        ]),
+    ...(rule.stricterIn === undefined
+      ? []
+      : [
+          `Finds more since kzkt ${rule.stricterIn.version}.` +
+            (widerFrom === undefined
+              ? ""
+              : ` It can block at the new places from kzkt ${widerFrom}.`),
+        ]),
+    ...(rule.raisedIn === undefined
+      ? []
+      : [
+          `${toSentenceStart(LEVEL_NAME[rule.raisedIn.from])} before kzkt ${rule.raisedIn.version}.` +
+            (raisedFrom === undefined
+              ? ""
+              : ` It counts as ${LEVEL_NAME[rule.severity]} from kzkt ${raisedFrom}.`),
+        ]),
+  ];
+  return sentences.flatMap((sentence) => ["", wrapParagraph(sentence)]);
+};
+
+const formatRuleText = (
+  rule: Rule,
+  rules: readonly Rule[],
+  paint: Paint,
+  version: string | undefined,
+): string =>
   [
     ...formatHeading(rule.id, rule.title, rule.severity, paint),
     "",
@@ -69,8 +142,8 @@ const formatRuleText = (rule: Rule, paint: Paint): string =>
     ...(rule.fix === undefined
       ? []
       : ["", wrapParagraph(FIX_SENTENCES[rule.fix.kind](rule.fix.field))]),
-    ...formatSupersession(rule),
-    ...(rule.introducedIn === undefined ? [] : ["", `New in kzkt ${rule.introducedIn}.`]),
+    ...formatSupersession(rule, rules, version),
+    ...formatStricterChanges(rule, version),
   ].join("\n");
 
 const formatIssueText = (issue: IssueText, paint: Paint): string =>
@@ -105,17 +178,21 @@ const formatListing = (
   ].join("\n");
 };
 
-/** The text for one id, the list for none, and `undefined` for an id nothing declares. */
+/**
+ * The text for one id, the list for none, and `undefined` for an id nothing declares. `version` is
+ * the version of kzkt that runs. Absent: no rule is in its first version.
+ */
 export const explainText = (
   id: string | undefined,
   rules: readonly Rule[],
   issues: readonly IssueText[],
   paint: Paint = plain,
+  version?: string,
 ): string | undefined => {
   if (id === undefined) return `${formatListing(rules, issues, paint)}\n`;
 
   const rule = rules.find((each) => each.id === id);
-  if (rule !== undefined) return `${formatRuleText(rule, paint)}\n`;
+  if (rule !== undefined) return `${formatRuleText(rule, rules, paint, version)}\n`;
 
   const issue = issues.find((each) => each.ruleId === id);
   return issue === undefined ? undefined : `${formatIssueText(issue, paint)}\n`;
@@ -159,6 +236,7 @@ export const findExplanation = (
   rules: readonly Rule[],
   issues: readonly IssueText[],
   paint: Paint = plain,
+  version?: string,
 ): ExplainAnswer => {
   const entries: Entry[] = [
     ...rules.map((rule) => ({ ruleId: rule.id, title: rule.title })),
@@ -179,7 +257,7 @@ export const findExplanation = (
 
   const text =
     others.length === 0
-      ? explainText(first.ruleId, rules, issues, paint)
+      ? explainText(first.ruleId, rules, issues, paint, version)
       : `${formatMatches(words, [first, ...others])}\n`;
   return { kind: "text", text: text ?? "" };
 };
