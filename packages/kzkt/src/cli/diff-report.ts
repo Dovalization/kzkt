@@ -7,18 +7,14 @@ import { formatUnreadDesign } from "./unread-design";
 
 import type { BoardChange, ChangedParts, DesignComparison, DiffResult } from "./diff";
 import type { NodeStatus } from "kzkt/primitives";
-import type { NodeImpact, SolveComparison } from "kzkt/simulation/solve-diff";
 
 /**
- * A comparison as text. A terminal gets one sentence for each design. A comment gets a table of
- * the figures for each design that has one, in the words and the formats of the board.
+ * A comparison as text. A design that has figures or names to show gets its rows, in the words and
+ * the formats of the board: a table in a comment, and the same rows as columns in a terminal. Each
+ * other design takes one line.
  */
 
 export type DiffFormat = "human" | "markdown";
-
-/** Signed, so a user never has to work out which way a number went. */
-const formatSigned = (value: number, digits: number, unit: string): string =>
-  `${value > 0 ? "+" : ""}${value.toFixed(digits)}${unit}`;
 
 /** How text of a file goes into a report: a path, a reason or a node id. */
 type Quote = (text: string) => string;
@@ -37,7 +33,7 @@ const toMarkdownText: Quote = (text) =>
 /** A name of a node goes into a comment as written, so it can start no emphasis and no link. */
 const toMarkdownName: Quote = (text) => toMarkdownText(text).replace(/[\\`*_[\]~]/g, "\\$&");
 
-/** It follows "the" in a sentence of a terminal, and "The" under a table. */
+/** It follows "the" in an aside on one line, and "The" under the rows. */
 const WORKLOAD_CAVEAT = "workload changed too, so this is not attributable to the design alone";
 const WORKLOAD_ONLY_CAVEAT = "workload changed, and the design did not";
 const PROFILES_CAVEAT = "workload profiles changed, and diff does not compare them";
@@ -54,51 +50,8 @@ const listCaveats = (changed: ChangedParts): string[] => [
 const formatAsides = (caveats: readonly string[]): string =>
   caveats.map((caveat) => ` (the ${caveat})`).join("");
 
-const formatNodeMovement = (impact: NodeImpact, paint: Paint, quote: Quote): string =>
-  impact.status === undefined
-    ? `${quote(impact.nodeId)} errors ${formatSigned(impact.errorRate * 100, 2, "%")}`
-    : `${quote(impact.nodeId)} ${formatPaintedStatus(impact.status.from, paint)} → ${formatPaintedStatus(impact.status.to, paint)}`;
-
-/** The word the board writes on a card. */
-const formatPaintedStatus = (status: NodeStatus, paint: Paint): string =>
-  paint(STATUS_LABEL[status].toLowerCase(), STATUS_TONE[status]);
-
-/**
- * The deltas worth printing, and only those.
- *
- * A design comparison that moved p99 and nothing else should say one thing. The
- * alternative — four rows, three of them zero — is the shape that trains people
- * to skim past a bot.
- */
-const formatMovementLines = (comparison: SolveComparison, paint: Paint, quote: Quote): string[] => [
-  ...(comparison.p99Ms === 0 ? [] : [`p99 ${formatSigned(comparison.p99Ms, 1, "ms")}`]),
-  ...(comparison.errorRate === 0
-    ? []
-    : [`errors ${formatSigned(comparison.errorRate * 100, 2, "%")}`]),
-  // Availability mostly mirrors the error rate, and saying both is one change twice.
-  ...(comparison.availability === 0 || comparison.errorRate !== 0
-    ? []
-    : [`availability ${formatSigned(comparison.availability * 100, 2, "%")}`]),
-  ...(comparison.totalRps === 0
-    ? []
-    : [`throughput ${formatSigned(comparison.totalRps, 0, " rps")}`]),
-  ...(comparison.appeared.length === 0 ? [] : [`added ${quote(comparison.appeared.join(", "))}`]),
-  ...(comparison.disappeared.length === 0
-    ? []
-    : [`removed ${quote(comparison.disappeared.join(", "))}`]),
-  ...comparison.affected.map((impact) => formatNodeMovement(impact, paint, quote)),
-];
-
-/**
- * One line per design, in the vocabulary the three states earn.
- *
- * `unchanged` is deliberately not silent. A pull request that only re-pins an
- * edge changes a file a reviewer can see, and `routes` sits outside the
- * canonical form on purpose — so the honest report says the document is the
- * same to a solver, rather than leaving the user to wonder whether the tool
- * looked.
- */
-const formatSentence = (entry: DesignComparison, paint: Paint, quote: Quote): string => {
+/** What one line says of a design that has no rows. */
+const formatOutcome = (entry: DesignComparison, quote: Quote): string => {
   const path = quote(entry.path);
   switch (entry.kind) {
     case "added":
@@ -109,15 +62,80 @@ const formatSentence = (entry: DesignComparison, paint: Paint, quote: Quote): st
       return `${path} — unchanged`;
     case "profiles-only":
       return `${path} — only its workload profiles changed, and diff does not compare them`;
-    case "quiet":
-      return `${path} — changed, and it moves nothing a solver can see${formatAsides(listProfileCaveats(entry.changed))}`;
     case "unreadable":
       return `${path} — cannot be compared: ${quote(entry.reason)}`;
-    case "moved": {
-      const moved = formatMovementLines(entry.comparison, paint, quote).join(", ");
-      return `${path} — ${moved}${formatAsides(listCaveats(entry.changed))}`;
-    }
+    // Not "unchanged": a change of the file that moves no solver figure is still a change.
+    case "quiet":
+      return `${path} — changed, and it moves nothing a solver can see${formatAsides(listProfileCaveats(entry.changed))}`;
+    case "moved":
+      return `${path} — changed, and no figure of the whole design moves, nor any status${formatAsides(listCaveats(entry.changed))}`;
   }
+};
+
+const formatNames = (lead: string, names: readonly string[], quote: Quote): string[] =>
+  names.length === 0 ? [] : [`${lead}: ${names.map(quote).join(", ")}.`];
+
+/** What a design with rows shows, for a comment and for a terminal. */
+interface Detail {
+  figures: BoardChange["figures"];
+  statuses: BoardChange["statuses"];
+  /** The sentences under the rows that say what the rows cannot. */
+  notes: readonly string[];
+  ignores: readonly string[];
+  caveats: readonly string[];
+}
+
+/** Nothing for a design with no figure, status or name to show. */
+const readDetail = (entry: DesignComparison, quoteName: Quote): Detail | undefined => {
+  if (entry.kind !== "moved" && entry.kind !== "quiet") return undefined;
+
+  const { figures, statuses, unsettled, added, removed } = entry.board;
+  const notes = [
+    ...(unsettled === undefined
+      ? []
+      : [`The solver does not settle ${unsettled} the change, so there are no figures.`]),
+    ...formatNames("Added", added, quoteName),
+    ...formatNames("Removed", removed, quoteName),
+  ];
+  if (figures.length + statuses.length + notes.length === 0) return undefined;
+
+  const caveats =
+    entry.kind === "moved" ? listCaveats(entry.changed) : listProfileCaveats(entry.changed);
+  return {
+    figures,
+    statuses,
+    notes,
+    ignores: entry.ignores,
+    caveats: caveats.map((caveat) => `The ${caveat}.`),
+  };
+};
+
+/** The rows with the first column padded to its widest, so that the values stand in a column. */
+const formatColumns = (rows: readonly (readonly [string, string])[], gap: number): string[] => {
+  const width = Math.max(0, ...rows.map(([label]) => label.length)) + gap;
+  return rows.map(([label, values]) => `  ${label.padEnd(width)}${values}`);
+};
+
+const formatStatus = (status: NodeStatus, paint: Paint): string =>
+  paint(STATUS_LABEL[status], STATUS_TONE[status]);
+
+/** The rows of a comment, with no pipes. */
+const formatBlock = (path: string, detail: Detail, paint: Paint): string => {
+  const figures = detail.figures.map(
+    ({ label, before, after, tone }) =>
+      [label, `${before} → ${tone === "worse" ? paint(after, "bold") : after}`] as const,
+  );
+  const statuses = detail.statuses.map(
+    ({ name, from, to }) =>
+      [name, `${formatStatus(from, paint)} → ${formatStatus(to, paint)}`] as const,
+  );
+  const sentences = [...detail.notes, ...detail.ignores, ...detail.caveats];
+  return [
+    path,
+    ...formatColumns(figures, 4),
+    ...formatColumns(statuses, 2),
+    ...sentences.map((sentence) => wrap(sentence, "  ")),
+  ].join("\n");
 };
 
 const listSlipSentences = (result: DiffResult, quote: Quote): string[] =>
@@ -130,7 +148,7 @@ const listSlipSentences = (result: DiffResult, quote: Quote): string[] =>
 
 const formatBold = (text: string): string => `**${text}**`;
 
-const formatTable = ({ figures, statuses }: BoardChange): string[] => {
+const formatTable = ({ figures, statuses }: Detail): string[] => {
   const rows = [
     ...figures.map(({ label, before, after, tone }) => [
       label,
@@ -149,42 +167,24 @@ const formatTable = ({ figures, statuses }: BoardChange): string[] => {
   return [lines.map((cells) => `| ${cells.join(" | ")} |`).join("\n")];
 };
 
-const formatNames = (lead: string, names: readonly string[]): string[] =>
-  names.length === 0 ? [] : [`${lead}: ${names.map(toMarkdownName).join(", ")}.`];
-
 /** The table of a design and what goes under it, or nothing where there is neither. */
 const formatSection = (entry: DesignComparison): string | undefined => {
-  if (entry.kind !== "moved" && entry.kind !== "quiet") return undefined;
+  const detail = readDetail(entry, toMarkdownName);
+  if (detail === undefined) return undefined;
 
-  const { board } = entry;
-  const blocks = [
-    ...formatTable(board),
-    ...(board.unsettled === undefined
-      ? []
-      : [`The solver does not settle ${board.unsettled} the change, so there are no figures.`]),
-    ...formatNames("Added", board.added),
-    ...formatNames("Removed", board.removed),
-  ];
-  if (blocks.length === 0) return undefined;
-
-  const caveats =
-    entry.kind === "moved" ? listCaveats(entry.changed) : listProfileCaveats(entry.changed);
-  const sentences = caveats.map((caveat) => `The ${caveat}.`);
-  const ignores = entry.ignores.map((line) => `- ${toMarkdownText(line)}`).join("\n");
+  const ignores = detail.ignores.map((line) => `- ${toMarkdownText(line)}`).join("\n");
   return [
     `#### ${toMarkdownText(entry.path)}`,
-    ...blocks,
+    ...formatTable(detail),
+    ...detail.notes,
     ...(ignores === "" ? [] : [ignores]),
-    ...sentences,
+    ...detail.caveats,
   ].join("\n\n");
 };
 
 /** A design with no table takes one line. */
 const formatListLine = (entry: DesignComparison): string => {
-  const line =
-    entry.kind === "moved"
-      ? `- ${toMarkdownText(entry.path)} — changed, and no figure or status moves${formatAsides(listCaveats(entry.changed))}`
-      : `- ${formatSentence(entry, plain, toMarkdownText)}`;
+  const line = `- ${formatOutcome(entry, toMarkdownText)}`;
   return [line, ...listIgnoreLines(entry).map((each) => `  - ${toMarkdownText(each)}`)].join("\n");
 };
 
@@ -209,11 +209,36 @@ const formatFileNotes = (sentences: readonly string[]): string =>
 const formatEmptyBase = (result: DiffResult, format: DiffFormat): string => {
   const sentence = "Nothing to compare against — the base has no designs.";
   if (format === "human") {
-    const notes = listUnreadSentences(result, keepText).map((note) => wrap(note, "  ", "    "));
+    const notes = listUnreadSentences(result, keepText).map((note) => wrap(note, "", "  "));
     return `${[sentence, ...notes].join("\n")}\n`;
   }
   const notes = formatFileNotes(listUnreadSentences(result, toMarkdownText));
   return `${["### KZKT", sentence, notes].filter((part) => part !== "").join("\n\n")}\n`;
+};
+
+/** A design with rows stands apart, and the one-line ones stand together. */
+const formatTerminal = (result: DiffResult, paint: Paint): string => {
+  const designs = result.designs.map((entry) => {
+    const detail = readDetail(entry, keepText);
+    if (detail !== undefined) {
+      return { text: formatBlock(entry.path, detail, paint), isBlock: true };
+    }
+    const ignores = listIgnoreLines(entry).map((line) => wrap(line, "  ", "    "));
+    const lines = [wrap(formatOutcome(entry, keepText), "", "  "), ...ignores];
+    return { text: lines.join("\n"), isBlock: false };
+  });
+  const files = [
+    ...listUnreadSentences(result, keepText),
+    ...listSlipSentences(result, keepText),
+  ].map((sentence) => ({ text: wrap(sentence, "", "  "), isBlock: false }));
+
+  const items = [...designs, ...files];
+  const spaced = items.map((item, index) => {
+    const isAfterBlock = items[index - 1]?.isBlock === true;
+    const hasBlankLine = index > 0 && (item.isBlock || isAfterBlock);
+    return hasBlankLine ? `\n${item.text}` : item.text;
+  });
+  return `${spaced.join("\n")}\n`;
 };
 
 /** Only the terminal text is painted and wrapped: Markdown is a comment body. */
@@ -224,18 +249,7 @@ export const formatDiff = (
 ): string => {
   if (result.emptyBase) return formatEmptyBase(result, format);
 
-  if (format === "human") {
-    const lines = [
-      ...result.designs.flatMap((entry) => [
-        wrap(formatSentence(entry, paint, keepText), "  ", "    "),
-        ...listIgnoreLines(entry).map((line) => wrap(line, "    ", "      ")),
-      ]),
-      ...[...listUnreadSentences(result, keepText), ...listSlipSentences(result, keepText)].map(
-        (sentence) => wrap(sentence, "  ", "    "),
-      ),
-    ];
-    return `${lines.join("\n")}\n`;
-  }
+  if (format === "human") return formatTerminal(result, paint);
 
   // The tables come first, so that a line of the list does not read as part of a design above it.
   const entries = result.designs.map((entry) => ({ entry, section: formatSection(entry) }));

@@ -137,7 +137,7 @@ describe("kzkt diff", () => {
     diff("--format=human");
 
     expect(written()).toContain("kzkt/checkout.design.yaml");
-    expect(written()).toMatch(/p99 [+-]\d/);
+    expect(written()).toMatch(/^ {2}p99 +\S+ ?\S* → /m);
   });
 
   /*
@@ -155,7 +155,7 @@ describe("kzkt diff", () => {
 
     diff("--format=human");
 
-    expect(written()).toContain("kzkt/checkout.design.yaml — mailer healthy → saturated");
+    expect(written()).toMatch(/^ {2}Receipt mailer +Healthy → Saturated$/m);
   });
 
   /*
@@ -269,13 +269,13 @@ describe("a comparison that must not read as quiet", () => {
     plant("head", withSpareNode);
 
     diff("--format=human");
-    expect(written()).toContain("added spare");
+    expect(written()).toMatch(/^ {2}Added: .+\.$/m);
 
     output.length = 0;
     plant("base", withSpareNode);
     plant("head");
     diff("--format=human");
-    expect(written()).toContain("removed spare");
+    expect(written()).toMatch(/^ {2}Removed: .+\.$/m);
   });
 
   it("closes with the sentence of no change only where each design is unchanged", () => {
@@ -307,8 +307,8 @@ describe("a comparison that must not read as quiet", () => {
     output.length = 0;
     diff("--format=human");
     const sentence = written().replaceAll(/\n */g, " ");
-    expect(sentence).toContain("(the workload changed too");
-    expect(sentence).toMatch(/throughput \+\d+ rps/);
+    expect(sentence).toContain("The workload changed too");
+    expect(sentence).toMatch(/Served +\S+ rps → \S+ rps/);
   });
 
   it("refuses a base that is a file, and a format that it does not have", () => {
@@ -371,7 +371,7 @@ describe("the table of a comment", () => {
     expect(written()).not.toContain("**");
   });
 
-  it("shows a cost where nothing else moves, which the sentence of a terminal cannot", () => {
+  it("shows a cost where nothing else moves, in the comment and in the terminal", () => {
     plant("base", withSpareCaches(1));
     plant("head", withSpareCaches(4));
 
@@ -386,7 +386,8 @@ describe("the table of a comment", () => {
 
     output.length = 0;
     diff("--format=human");
-    expect(written()).toContain("moves nothing a solver can see");
+    expect(written()).toContain("  Cost ");
+    expect(written()).not.toContain("moves nothing");
   });
 
   it("names each node that was added or removed, and tells two of one name apart", () => {
@@ -422,7 +423,7 @@ describe("the table of a comment", () => {
     diff("--format=markdown");
 
     expect(written()).toContain(
-      "- kzkt/checkout.design.yaml — changed, and no figure or status moves",
+      "- kzkt/checkout.design.yaml — changed, and no figure of the whole design moves, nor any status",
     );
   });
 
@@ -475,7 +476,8 @@ describe("a change of the workload with no change to the design", () => {
   ])("is not unchanged: %s", (_what, edit) => {
     const sentence = compare(edit, "human");
     expect(sentence).not.toContain("unchanged");
-    expect(sentence).toContain("(the workload changed, and the design did not)");
+    // In brackets on a line with no rows, and a sentence of its own under rows.
+    expect(sentence).toContain("workload changed, and the design did not");
 
     const comment = compare(edit, "markdown");
     expect(comment).toContain("workload changed, and the design did not");
@@ -501,8 +503,8 @@ describe("a change of the workload with no change to the design", () => {
 
   it("names the profiles beside a change that it compares", () => {
     const sentence = compare((text) => withPeak(5000)(busier(text)), "human");
-    expect(sentence).toContain("(the workload changed, and the design did not)");
-    expect(sentence).toContain("(the workload profiles changed, and diff does not compare them)");
+    expect(sentence).toContain("The workload changed, and the design did not.");
+    expect(sentence).toContain("The workload profiles changed, and diff does not compare them.");
   });
 
   it("stays unchanged where only a card moved", () => {
@@ -517,5 +519,87 @@ describe("a change of the workload with no change to the design", () => {
     diff("--format=human");
 
     expect(written()).toContain("unchanged");
+  });
+});
+
+describe("the cost in the terminal", () => {
+  const TEMPLATE = join(import.meta.dirname, "..", "..", "designs-template", "shop.design.yaml");
+  const oneShopServer = (text: string) =>
+    text.replace("label: Shop API\n    replicas: 3", "label: Shop API\n    replicas: 1");
+  const sentence = () => written().replaceAll(/\n */g, " ");
+
+  it("is said where it is all that changes", () => {
+    plant("base", undefined, TEMPLATE);
+    plant("head", oneShopServer, TEMPLATE);
+
+    expect(diff("--format=human")).toBe(OK);
+    expect(written()).toMatch(
+      /^kzkt\/checkout\.design\.yaml\n {2}Cost +[\d.]+ units → [\d.]+ units\n$/,
+    );
+  });
+
+  it("stands with the figures, above the nodes, where other figures move too", () => {
+    plant("base", undefined, TEMPLATE);
+    plant("head", (text) => oneShopServer(text).replace("rps: 400", "rps: 9000"), TEMPLATE);
+
+    diff("--format=human");
+
+    const lines = written().split("\n");
+    const findLine = (start: string) => lines.findIndex((line) => line.startsWith(`  ${start} `));
+    expect(findLine("Served")).toBeGreaterThan(0);
+    expect(findLine("Cost")).toBe(findLine("Served") + 1);
+    expect(findLine("Shop API")).toBeGreaterThan(findLine("Cost"));
+  });
+
+  it("says that nothing moves only where the cost does not move either", () => {
+    plant("base", undefined, TEMPLATE);
+    plant("head", (text) => text.replace("title: A small shop", "title: A shop"), TEMPLATE);
+
+    diff("--format=human");
+
+    expect(sentence()).toContain("changed, and it moves nothing a solver can see");
+    expect(sentence()).not.toContain("Cost");
+  });
+});
+
+describe("the rows of a design in the terminal", () => {
+  /** A line with its columns closed up to one space. */
+  const listLines = () =>
+    written()
+      .split("\n")
+      .map((line) => line.replaceAll(/ +/g, " ").trim());
+
+  it("shows each row of the comment, with no pipes", () => {
+    plant("base");
+    plant("head", slowerLedger);
+    diff("--format=markdown");
+    const rows = written()
+      .split("\n")
+      .filter((line) => /^\| (?!Whole design|---)/.test(line))
+      .map((line) => line.replaceAll("**", "").split("|").slice(1, -1));
+
+    output.length = 0;
+    diff("--format=human");
+
+    expect(rows.length).toBeGreaterThan(3);
+    rows.forEach(([label = "", before = "", after = ""]) => {
+      expect(listLines()).toContain(`${label.trim()} ${before.trim()} → ${after.trim()}`);
+    });
+    expect(written()).not.toContain("|");
+  });
+
+  it("sets a design with rows apart, and keeps the one-line ones together", () => {
+    (["base", "head"] as const).forEach((side) => {
+      plantAt(side, "a");
+      plantAt(side, "b");
+    });
+    plantAt("base", "c");
+    plantAt("head", "c", slowerLedger(readFileSync(STARTER, "utf8")));
+
+    diff("--format=human");
+
+    expect(written()).toMatch(
+      /^kzkt\/a\.design\.yaml — unchanged\nkzkt\/b\.design\.yaml — unchanged\n\nkzkt\/c\.design\.yaml\n {2}p99 /,
+    );
   });
 });
