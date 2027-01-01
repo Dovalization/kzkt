@@ -16,7 +16,7 @@ rule fires on says so here, because a build can go red with no change to the des
   reason that decided it. The count of issues is by level. A script that reads the old line, such as
   "2 issues" or "Nothing to report.", must change.
 - **`kzkt solve` says at what traffic a node first breaks.** For example "Order ledger breaks at
-  ≈4.25× the traffic", with the number that the board shows. To find it, `solve` solves each design at
+  4.25× the traffic", with the number that the board shows. To find it, `solve` solves each design at
   more traffic levels, so it takes longer: a fraction of a second for most designs, and seconds for a
   design with hundreds of nodes.
 - **`kzkt diff` in the terminal shows the table of the pull request comment.** Each design that
@@ -34,6 +34,14 @@ rule fires on says so here, because a build can go red with no change to the des
   how many fail before it starts, and `kzkt solve` says the same on its "Errors" line. Before, only
   the share in the storm showed, with no word that it was one of two. The text of the message changes
   in each format, so also in SARIF. No figure, rule id or exit code changes.
+- **The order of the request classes changes nothing.** A saved file lists them by id. So a design
+  could name another node after "Waits on" when it was opened again. The solve now reads the classes by
+  id in every case. One figure can differ from before: the p50 of a node where two classes have the
+  same p99. It shows the p50 of the class whose id comes first. No rule fires differently.
+- **"Waits on" names the slower call where two request classes tie.** Two classes can wait on one call
+  for the same time, while one of them waits longer on another call. A full thread pool then names that
+  other call, and no longer the shared one. In a checkout with a full pool, it says "Order ledger",
+  which sheds, where it said "Order records", which is healthy.
 
 ## 0.4.0 (2026-12-28)
 
