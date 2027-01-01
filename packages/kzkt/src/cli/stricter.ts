@@ -38,6 +38,35 @@ const isOfRelease = (version: string | undefined, running: Release): version is 
   return release?.major === running.major && release.minor === running.minor;
 };
 
+/** What a version made stricter about a rule, in the order in which a place reads it. */
+const listStricter = (rule: Rule, running: Release): Stricter[] => {
+  const blocksFrom = `${running.major}.${running.minor + 1}.0`;
+  return [
+    ...(isOfRelease(rule.introducedIn, running)
+      ? [{ change: "new-rule" as const, since: rule.introducedIn, blocksFrom }]
+      : []),
+    ...(isOfRelease(rule.stricterIn?.version, running)
+      ? [{ change: "new-place" as const, since: rule.stricterIn.version, blocksFrom }]
+      : []),
+    ...(isOfRelease(rule.raisedIn?.version, running)
+      ? [
+          {
+            change: "higher-level" as const,
+            since: rule.raisedIn.version,
+            blocksFrom,
+            levelBefore: rule.raisedIn.from,
+          },
+        ]
+      : []),
+  ];
+};
+
+/** What the running version made stricter about a rule, for a text about the rule and no place. */
+export const listStricterChanges = (rule: Rule, engineVersion: string | undefined): Stricter[] => {
+  const running = engineVersion === undefined ? undefined : readRelease(engineVersion);
+  return running === undefined ? [] : listStricter(rule, running);
+};
+
 /**
  * What the running version made stricter about a rule at one place. `placesBefore` is what the
  * matcher of the version before finds, for a rule that keeps one.
@@ -48,24 +77,8 @@ const findStricter = (
   placeId: string | undefined,
   placesBefore: ReadonlySet<string> | undefined,
 ): Stricter | undefined => {
-  const blocksFrom = `${running.major}.${running.minor + 1}.0`;
   const isFoundBefore = placeId !== undefined && placesBefore?.has(placeId) === true;
-
-  if (isOfRelease(rule.introducedIn, running)) {
-    return { change: "new-rule", since: rule.introducedIn, blocksFrom };
-  }
-  if (!isFoundBefore && isOfRelease(rule.stricterIn?.version, running)) {
-    return { change: "new-place", since: rule.stricterIn.version, blocksFrom };
-  }
-  if (isOfRelease(rule.raisedIn?.version, running)) {
-    return {
-      change: "higher-level",
-      since: rule.raisedIn.version,
-      blocksFrom,
-      levelBefore: rule.raisedIn.from,
-    };
-  }
-  return undefined;
+  return listStricter(rule, running).find((each) => each.change !== "new-place" || !isFoundBefore);
 };
 
 /** What the running version made stricter about a rule at a place of one solve. */
@@ -123,7 +136,7 @@ export const getCountedSeverity = ({
   return stricter.change === "higher-level" ? stricter.levelBefore : undefined;
 };
 
-const LEVEL_NAME: Record<Severity, string> = {
+export const LEVEL_NAME: Record<Severity, string> = {
   error: "an error",
   warn: "a warning",
   info: "a note",

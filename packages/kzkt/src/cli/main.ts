@@ -641,7 +641,7 @@ const runFmt = (
 };
 
 const readExplanationFor = (words: string, issues: readonly IssueText[], paint: Paint): string => {
-  const answer = findExplanation(words, RULES, issues, paint);
+  const answer = findExplanation(words, RULES, issues, paint, VERSION);
   if (answer.kind === "text") return answer.text;
 
   const { nearestId } = answer;
@@ -716,7 +716,7 @@ export function run(
       }
       const id = renamedTo ?? askedId;
       const issues = [...SOLVE_ISSUE_CATALOGUE, ...FILE_ISSUES];
-      const text = explainText(id, RULES, issues, paint);
+      const text = explainText(id, RULES, issues, paint, VERSION);
       if (text !== undefined) {
         write(text);
         return OK;
