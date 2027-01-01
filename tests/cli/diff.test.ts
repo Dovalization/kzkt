@@ -325,7 +325,7 @@ describe("a comparison that must not read as quiet", () => {
       TOOL_ERROR,
     );
     expect(errors.join("")).toContain("is not a directory");
-    expect(errors.join("")).toContain("unknown --format `xml`");
+    expect(errors.join("")).toContain("--format does not take `xml`.");
   });
 });
 

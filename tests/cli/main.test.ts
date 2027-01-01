@@ -164,9 +164,9 @@ describe("kzkt check", () => {
     ).toBe(FOUND);
   });
 
-  it("says that it found no designs, and exits as a tool error, when there are none", () => {
+  it("says that it found no design, and exits as a tool error, when there is none", () => {
     expect(run(["check", "--format=human"], write, { writeError })).toBe(TOOL_ERROR);
-    expect(writtenErrors()).toBe("kzkt: No designs found.\n");
+    expect(writtenErrors()).toMatch(/^kzkt: no design found in /);
   });
 
   it("writes byte-identical output on two runs of the same commit", () => {
@@ -546,7 +546,7 @@ describe("the command line itself", () => {
 
   it("exits 2 on a format it does not have", () => {
     expect(run(["check", "--format=xml"], write, { writeError })).toBe(TOOL_ERROR);
-    expect(writtenErrors()).toContain("unknown --format");
+    expect(writtenErrors()).toContain("--format does not take `xml`.");
   });
 });
 
@@ -625,7 +625,7 @@ describe("the help of each command", () => {
 
   it("exits 2 on a command that it has no help for", () => {
     expect(run(["help", "deploy"], write, { writeError })).toBe(TOOL_ERROR);
-    expect(writtenErrors()).toContain("unknown command `deploy`");
+    expect(writtenErrors()).toContain("there is no command `deploy`.");
     expect(written()).toBe("");
   });
 });
@@ -642,14 +642,8 @@ describe("a flag that a command does not declare", () => {
     plant("collab.live-room", "infra/room/kzkt");
 
     expect(run([command, flag, "infra"], write, { writeError })).toBe(TOOL_ERROR);
-    expect(writtenErrors()).toContain(`unknown flag \`${flag.split("=")[0]}\``);
-    expect(writtenErrors()).toContain(`\`kzkt ${command}\``);
-  });
-
-  it("names the flags that the command does take", () => {
-    run(["check", "--bogus", "kzkt"], write, { writeError });
-
-    expect(writtenErrors()).toContain("takes --format, --fail-on");
+    expect(writtenErrors()).toContain(`\`kzkt ${command}\` has no flag \`${flag.split("=")[0]}\`.`);
+    expect(writtenErrors()).toContain(`kzkt help ${command} `);
   });
 
   it("still reads each flag that its command declares", () => {
@@ -661,7 +655,101 @@ describe("a flag that a command does not declare", () => {
     expect(run(["check", "--format", "sarif", "--fail-on", "never"], write)).toBe(OK);
     expect(run(["diff", base, "--format=human"], write)).toBe(OK);
     expect(run(["fmt", "--check"], write)).toBe(OK);
-    expect(writtenErrors()).not.toContain("unknown flag");
+    expect(writtenErrors()).not.toContain("has no flag");
+  });
+});
+
+describe("a mistake", () => {
+  /** What the command says on stderr, and its exit code. */
+  const refuse = (line: string) => {
+    const code = run(line.split(" "), write, { writeError });
+    return { code, said: writtenErrors() };
+  };
+
+  it.each([
+    [
+      "chek",
+      "there is no command `chek`.\nDid you mean `kzkt check`?\nkzkt help lists the commands.",
+    ],
+    ["deploy", "there is no command `deploy`.\nkzkt help lists the commands."],
+    [
+      "help chek",
+      "there is no command `chek`.\nDid you mean `kzkt check`?\nkzkt help lists the commands.",
+    ],
+    [
+      "check --fail-of",
+      "`kzkt check` has no flag `--fail-of`.\nDid you mean `--fail-on`?\nkzkt help check lists its flags.",
+    ],
+    ["check --bogus", "`kzkt check` has no flag `--bogus`.\nkzkt help check lists its flags."],
+    [
+      "solve --format=human",
+      "`kzkt solve` has no flag `--format`.\nkzkt help solve says what it does.",
+    ],
+    [
+      "check --format sarf",
+      "--format does not take `sarf`.\nDid you mean `sarif`?\nkzkt help check lists its values.",
+    ],
+    [
+      "check --fail-on=eror",
+      "--fail-on does not take `eror`.\nDid you mean `error`?\nkzkt help check lists its values.",
+    ],
+    ["check --format", "--format needs a value.\nkzkt help check lists its values."],
+    [
+      "diff . --format=markdwn",
+      "--format does not take `markdwn`.\nDid you mean `markdown`?\nkzkt help diff lists its values.",
+    ],
+  ])("of `kzkt %s` exits 2 and says what to type", (line, said) => {
+    expect(refuse(line)).toEqual({ code: TOOL_ERROR, said: `kzkt: ${said}\n` });
+    expect(written()).toBe("");
+  });
+
+  const skipped = "It does not look in node_modules, .git, .next, dist or build.";
+
+  it("of `check` where there is no design says where it looked, on stderr, and exits 2", () => {
+    expect(refuse("check")).toEqual({
+      code: TOOL_ERROR,
+      said: `kzkt: no design found in ${process.cwd()}.\nkzkt reads the files that end in\n.design.yaml, in this folder and below.\n${skipped}\nGive a path: kzkt check designs\n`,
+    });
+    expect(written()).toBe("");
+  });
+
+  it("of `solve` where there is no design says the same on stdout, and exits 0", () => {
+    expect(run(["solve"], write, { writeError })).toBe(OK);
+
+    expect(written()).toBe(
+      `No design found in ${process.cwd()}.\nkzkt reads the files that end in\n.design.yaml, in this folder and below.\n${skipped}\nGive a path: kzkt solve designs\n`,
+    );
+    expect(writtenErrors()).toBe("");
+  });
+
+  it("of `diff` where neither tree has a design says where it looked, and exits 0", () => {
+    mkdirSync(join(sandbox.repo, "base"));
+    const folders = [process.cwd(), join(process.cwd(), "base")];
+
+    expect(run(["diff", "base", "--format=human"], write, { writeError })).toBe(OK);
+
+    expect(written()).toBe(
+      `No design found in ${folders.join(" or ")}.\nkzkt reads the files that end in\n.design.yaml, in those folders and below.\n${skipped}\nGive a path: kzkt diff base designs\n`,
+    );
+    expect(writtenErrors()).toBe("");
+  });
+
+  it("names the paths that were given, and asks for no other", () => {
+    mkdirSync(join(sandbox.repo, "infra"));
+
+    expect(refuse("check infra").said).toBe(
+      `kzkt: no design found in infra.\nkzkt reads the files that end in\n.design.yaml.\n${skipped}\n`,
+    );
+  });
+
+  it("keeps a comment on a pull request free of the folders of a runner", () => {
+    mkdirSync(join(sandbox.repo, "base"));
+
+    run(["diff", "base", "--format=markdown"], write);
+
+    expect(written()).toBe(
+      "### KZKT\n\nNo design found. kzkt reads the files that end in `.design.yaml`.\n",
+    );
   });
 });
 
@@ -750,7 +838,7 @@ describe("a run that cannot be trusted", () => {
     plant("checkout.fan-out", "kzkt");
 
     expect(run(["check", "--fail-on=eror"], write, { writeError })).toBe(TOOL_ERROR);
-    expect(writtenErrors()).toContain("unknown --fail-on `eror`");
+    expect(writtenErrors()).toContain("--fail-on does not take `eror`.");
     expect(written()).toBe("");
   });
 

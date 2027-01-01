@@ -206,10 +206,6 @@ export const formatDiff = (
       : "Nothing to compare against — the base has no designs.\n";
   }
 
-  if (result.designs.length === 0) {
-    return format === "markdown" ? "### KZKT\n\nNo designs found.\n" : "No designs found.\n";
-  }
-
   if (format === "human") {
     const lines = [
       ...result.designs.flatMap((entry) => [
