@@ -484,6 +484,7 @@ export const formatSolvedDesign = (
   solved: SolvedDesign,
   components: ReadonlyMap<string, ComponentDefinition>,
   paint: Paint = plain,
+  breakLine?: string,
 ): string => {
   const { design, workload, solution } = solved;
   const isConverged = solution.status === "converged";
@@ -531,6 +532,7 @@ export const formatSolvedDesign = (
     // A busiest node in an iteration of a solve that did not converge is not an answer either.
     ...(isConverged && busiest !== undefined ? [formatFigure("Busiest", busiest)] : []),
     "",
+    ...(breakLine === undefined ? [] : [wrap(breakLine, "  "), ""]),
     formatTable(rows, paint),
     ...(isConverged
       ? []

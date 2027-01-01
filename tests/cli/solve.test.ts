@@ -184,8 +184,10 @@ describe("kzkt solve", () => {
 
   it("prints a design that no node strains without a ≈ or its note", () => {
     const { output } = solveCommand([CHECKOUT]);
+    // The line about more traffic says "about" with the same sign, and it is no figure of this solve.
+    const figures = output.split("\n").filter((line) => !line.endsWith(" the traffic"));
 
-    expect(output).not.toContain("≈");
+    expect(figures.join("\n")).not.toContain("≈");
   });
 
   it("says a solve did not settle before it prints any figure", () => {

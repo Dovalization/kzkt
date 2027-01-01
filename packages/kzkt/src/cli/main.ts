@@ -21,6 +21,7 @@ import {
 } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
+import { readBreakLine } from "./break-line";
 import { checkDesign, ConfiguredProfileMissing, solveSource } from "./check";
 import {
   type CliConfig,
@@ -507,7 +508,12 @@ const runSolve = (
   outcomes.forEach(({ path, solved }) => {
     write(
       solved.kind === "solved"
-        ? `${formatSolvedDesign({ path, ...solved }, COMPONENT_REGISTRY, paint)}\n`
+        ? `${formatSolvedDesign(
+            { path, ...solved },
+            COMPONENT_REGISTRY,
+            paint,
+            readBreakLine({ path, ...solved }, COMPONENT_REGISTRY, REGISTRY_VERSION),
+          )}\n`
         : `${path} — not solved: ${solved.reason}\n\n`,
     );
   });
