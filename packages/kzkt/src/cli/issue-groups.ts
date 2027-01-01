@@ -26,7 +26,8 @@ export const SEVERITY_NOUN: Record<Severity, string> = {
   warn: "warning",
   info: "note",
 };
-const SEVERITIES: readonly Severity[] = ["error", "warn", "info"];
+/** The worst level first, which is the order of a report. */
+export const SEVERITIES: readonly Severity[] = ["error", "warn", "info"];
 
 export const formatCount = (count: number, noun: string): string =>
   `${count.toString()} ${noun}${count === 1 ? "" : "s"}`;

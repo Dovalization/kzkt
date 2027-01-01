@@ -41,7 +41,6 @@ const reportOf = (
 interface Case {
   failOn?: FailOn;
   failOnSource?: FailOnSource;
-  ignoredByConfig?: string[];
   unreadCount?: number;
   unsupportedCount?: number;
 }
@@ -51,7 +50,6 @@ const read = (report: Report, changes: Case = {}) =>
     report,
     failOn: changes.failOn ?? "error",
     failOnSource: changes.failOnSource ?? "default",
-    ignoredByConfig: new Set(changes.ignoredByConfig),
     unreadCount: changes.unreadCount ?? 0,
     unsupportedCount: changes.unsupportedCount ?? 0,
   });
@@ -82,6 +80,30 @@ describe("a check that fails", () => {
       isFailing: true,
       line: `The check fails on 2 errors: ${reason}`,
     });
+  });
+
+  it("names the config file where it states the level of each issue that blocks", () => {
+    const fromConfig = annotation("error", "a.warning", { ruleSeverity: "warn" });
+
+    expect(read(reportOf([fromConfig])).line).toBe(
+      "The check fails on 1 error, set in kzkt.config.yaml.",
+    );
+    expect(read(reportOf([fromConfig, warning])).line).toBe(
+      "The check fails on 1 error, set in kzkt.config.yaml.",
+    );
+    expect(
+      read(reportOf([fromConfig, annotation("warn", "b.note", { ruleSeverity: "info" })]), {
+        failOn: "warn",
+      }).line,
+    ).toBe("The check fails on 1 error and 1 warning, set in kzkt.config.yaml.");
+  });
+
+  it("is about failOn where the config file states the level of one error of two", () => {
+    const fromConfig = annotation("error", "a.warning", { ruleSeverity: "warn" });
+
+    expect(read(reportOf([fromConfig, error])).line).toBe(
+      "The check fails on 2 errors: failOn is error (the default). Set it in kzkt.config.yaml.",
+    );
   });
 
   it("names both levels where failOn is warn", () => {
@@ -147,12 +169,10 @@ describe("a check that passes", () => {
   });
 
   it.each([
-    [{ ignoredByConfig: ["a.error"] }, error, " in kzkt.config.yaml"],
-    [{}, annotation("error", "a.error", { isIgnored: true }), " in the design"],
-  ])("says where an error is ignored", (changes, ignored, where) => {
-    expect(read(reportOf([ignored]), changes).line).toBe(
-      `The check passes: 1 error is ignored${where}.`,
-    );
+    [annotation("error", "a.error", { isIgnoredByConfig: true }), " in kzkt.config.yaml"],
+    [annotation("error", "a.error", { isIgnored: true }), " in the design"],
+  ])("says where an error is ignored", (ignored, where) => {
+    expect(read(reportOf([ignored])).line).toBe(`The check passes: 1 error is ignored${where}.`);
   });
 
   it.each([
@@ -165,6 +185,49 @@ describe("a check that passes", () => {
     });
 
     expect(verdict.line).toBe(`The check passes: ${reason}`);
+  });
+
+  it.each([
+    [[annotation("info", "a.error", { ruleSeverity: "error" })], "1 error is a note"],
+    [
+      [
+        annotation("warn", "a.error", { ruleSeverity: "error" }),
+        annotation("warn", "b.error", { ruleSeverity: "error" }),
+      ],
+      "2 errors are warnings",
+    ],
+  ])("says that the config file holds an error below the level that fails", (lowered, what) => {
+    expect(read(reportOf(lowered)).line).toBe(`The check passes: ${what} in kzkt.config.yaml.`);
+  });
+
+  it("says a warning too where failOn is warn", () => {
+    const report = reportOf([
+      annotation("info", "a.error", { ruleSeverity: "error" }),
+      annotation("info", "a.warning", { ruleSeverity: "warn" }),
+    ]);
+
+    expect(read(report, { failOn: "warn" }).line).toBe(
+      "The check passes: 1 error and 1 warning are notes in kzkt.config.yaml.",
+    );
+  });
+
+  it("is about failOn where the config file holds two errors at two levels", () => {
+    const report = reportOf([
+      annotation("info", "a.error", { ruleSeverity: "error" }),
+      annotation("warn", "b.error", { ruleSeverity: "error" }),
+    ]);
+
+    expect(read(report).line).toBe(
+      "The check passes: failOn is error (the default). Set it in kzkt.config.yaml.",
+    );
+  });
+
+  it("says nothing of the config file for a level that it raised and that does not fail", () => {
+    const raised = annotation("warn", "a.note", { ruleSeverity: "info" });
+
+    expect(read(reportOf([raised])).line).toBe(
+      "The check passes: failOn is error (the default). Set it in kzkt.config.yaml.",
+    );
   });
 
   it("says that there is nothing to report", () => {

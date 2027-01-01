@@ -1,8 +1,9 @@
 import { describeSlip } from "kzkt/design/format/slips";
 import { formatPath } from "kzkt/design/format/text";
 
+import { CONFIG_FILE } from "./config";
 import { IGNORE_ENTRY_ISSUE, SLIP_ISSUES, UNREADABLE_FILE } from "./file-issues";
-import { buildIssueGroups, formatIssueCount } from "./issue-groups";
+import { buildIssueGroups, formatIssueCount, SEVERITIES, SEVERITY_NOUN } from "./issue-groups";
 import { formatStricterNote, type Stricter } from "./stricter";
 import { type Paint, plain, SEVERITY_TONE, SEVERITY_WORD, wrap } from "./terminal";
 import { formatUnreadInCheck, isUnreadFailing, type UnreadDesign } from "./unread-design";
@@ -47,6 +48,22 @@ export interface Annotation {
    * own level until the next version. `getCountedSeverity` gives the level that counts.
    */
   stricter?: Stricter | undefined;
+  /**
+   * The level that the rule declares, where a line of `rules` in the config file decides how the
+   * issue counts. `severity` is then the level of the config file, and `stricter` is absent.
+   */
+  ruleSeverity?: Severity | undefined;
+  /**
+   * `ignore` of the config file names the rule. It is reported at its level, it never blocks, and
+   * `stricter` is absent.
+   */
+  isIgnoredByConfig?: boolean;
+}
+
+/** What the config file says about rules: a level for some, and the rules that it ignores. */
+export interface RuleConfig {
+  levels: ReadonlyMap<string, Severity>;
+  ignoredRules: ReadonlySet<string>;
 }
 
 export interface Report {
@@ -136,6 +153,18 @@ const buildIgnoreNote = (
 
 const IGNORED_MARK = "(ignored in the design)";
 
+/** Where the config file decides how an issue counts, or ignores its rule. Empty for the rest. */
+const formatConfigMark = ({ severity, ruleSeverity, isIgnoredByConfig }: Annotation): string => {
+  if (ruleSeverity !== undefined) return `(${SEVERITY_NOUN[severity]} in ${CONFIG_FILE})`;
+  return isIgnoredByConfig ? `(ignored in ${CONFIG_FILE})` : "";
+};
+
+/** What follows the rule id of an issue. */
+const listMarks = (annotation: Annotation): string[] =>
+  [formatConfigMark(annotation), annotation.isIgnored ? IGNORED_MARK : ""].filter(
+    (mark) => mark !== "",
+  );
+
 /** The places that designs switch off, each counted once, also where two profiles find it. */
 const countIgnoredPlaces = (annotations: readonly Annotation[]): number =>
   new Set(
@@ -170,8 +199,10 @@ const formatHumanIssue = (places: readonly Annotation[], paint: Paint): string =
   if (annotation === undefined) return "";
   const severity = SEVERITY_WORD[annotation.severity].padEnd(5);
   const indent = " ".repeat(2 + severity.length + 2);
-  const mark = annotation.isIgnored ? ` ${paint(IGNORED_MARK, "dim")}` : "";
-  const heading = `${paint(annotation.title, "bold")} ${paint(`(${annotation.ruleId})`, "dim")}${mark}`;
+  const marks = listMarks(annotation)
+    .map((mark) => ` ${paint(mark, "dim")}`)
+    .join("");
+  const heading = `${paint(annotation.title, "bold")} ${paint(`(${annotation.ruleId})`, "dim")}${marks}`;
   const claim =
     annotation.message +
     formatStricterNote(annotation.stricter, annotation.severity) +
@@ -263,7 +294,9 @@ export const formatGithubReport = (report: Report, verdictLine?: string): string
       ].join(",");
       const body =
         `${each.message}${formatAlsoFailing(each)} (${each.ruleId})` +
-        (each.isIgnored ? ` ${IGNORED_MARK}` : "") +
+        listMarks(each)
+          .map((mark) => ` ${mark}`)
+          .join("") +
         formatStricterNote(each.stricter, each.severity) +
         (each.profile === undefined ? "" : ` [profile: ${each.profile}]`);
       // A notice, so that a pull request shows it and does not mark it as a problem.
@@ -324,29 +357,33 @@ export const formatSarifReport = (report: Report): string => {
             message: { text: each.reason },
             locations: [{ physicalLocation: { artifactLocation: { uri: each.file } } }],
           })),
-          ...report.annotations.map((each) => ({
-            ruleId: each.ruleId,
-            // GitHub's page on SARIF does not name `suppressions` among what it reads, so an
-            // ignored result is a note, which opens no alert of an error.
-            level: each.isIgnored ? SARIF_LEVEL.info : SARIF_LEVEL[each.severity],
-            message: {
-              text:
-                each.message +
-                formatAlsoFailing(each) +
-                formatStricterNote(each.stricter, each.severity) +
-                (each.profile === undefined ? "" : ` [profile: ${each.profile}]`),
-            },
-            locations: [
-              {
-                physicalLocation: {
-                  artifactLocation: { uri: each.file },
-                  ...(each.line === undefined ? {} : { region: { startLine: each.line } }),
-                },
+          ...report.annotations.map((each) => {
+            const configMark = formatConfigMark(each);
+            return {
+              ruleId: each.ruleId,
+              // GitHub's page on SARIF does not name `suppressions` among what it reads, so an
+              // ignored result is a note, which opens no alert of an error.
+              level: each.isIgnored ? SARIF_LEVEL.info : SARIF_LEVEL[each.severity],
+              message: {
+                text:
+                  each.message +
+                  formatAlsoFailing(each) +
+                  (configMark === "" ? "" : ` ${configMark}`) +
+                  formatStricterNote(each.stricter, each.severity) +
+                  (each.profile === undefined ? "" : ` [profile: ${each.profile}]`),
               },
-            ],
-            // For the readers of SARIF that do read it.
-            ...(each.isIgnored ? { suppressions: [{ kind: "inSource" }] } : {}),
-          })),
+              locations: [
+                {
+                  physicalLocation: {
+                    artifactLocation: { uri: each.file },
+                    ...(each.line === undefined ? {} : { region: { startLine: each.line } }),
+                  },
+                },
+              ],
+              // For the readers of SARIF that do read it.
+              ...(each.isIgnored ? { suppressions: [{ kind: "inSource" }] } : {}),
+            };
+          }),
         ],
       },
     ],
@@ -369,11 +406,37 @@ export const formatReport = (
   return formatHumanReport(report, paint, verdictLine);
 };
 
+const NO_RULE_CONFIG: RuleConfig = { levels: new Map(), ignoredRules: new Set() };
+
+/**
+ * A level in `rules` is the level of the issue. The config file decides for a rule that it names,
+ * in `rules` or in `ignore`, so the note of the first version would be false there. A line that
+ * states the level of the rule decides nothing, unless the rule only reports in this version. The
+ * two never name one rule: the config file is refused before.
+ */
+const withRuleConfig = (place: Annotation, { levels, ignoredRules }: RuleConfig): Annotation => {
+  const level = levels.get(place.ruleId);
+  if (level !== undefined) {
+    const isAsWithNoLine = level === place.severity && place.stricter === undefined;
+    return isAsWithNoLine
+      ? place
+      : { ...place, severity: level, ruleSeverity: place.severity, stricter: undefined };
+  }
+  return ignoredRules.has(place.ruleId)
+    ? { ...place, isIgnoredByConfig: true, stricter: undefined }
+    : place;
+};
+
+/** The issues arrive errors first, and a level of the config file can move one. */
+const listWorstFirst = (places: readonly Annotation[]): Annotation[] =>
+  SEVERITIES.flatMap((level) => places.filter((place) => place.severity === level));
+
 /** What the outcome of a whole run is, before a threshold is applied. */
 export const toReport = (
   outcomes: readonly CheckResult[],
   positionsFor: (designPath: string) => PositionMap | undefined,
   versions: ReportVersions,
+  ruleConfig: RuleConfig = NO_RULE_CONFIG,
 ): Report => ({
   annotations: outcomes.flatMap((outcome) => {
     if (outcome.kind !== "checked") return [];
@@ -385,20 +448,33 @@ export const toReport = (
     const toPlaces = (issue: Issue, { profile, findStricter }: CheckedProfile): Annotation[] =>
       annotations(issue, designPath, positions, profile, (nodeId) =>
         outcome.getNodeName(nodeId),
-      ).map((place) => ({ ...place, stricter: findStricter(place.ruleId, place.placeId) }));
+      ).map((place) =>
+        withRuleConfig(
+          { ...place, stricter: findStricter(place.ruleId, place.placeId) },
+          ruleConfig,
+        ),
+      );
     return [
-      ...outcome.profiles.flatMap((each) => each.issues.flatMap((issue) => toPlaces(issue, each))),
       ...outcome.profiles.flatMap((each) =>
-        each.ignored
-          .flatMap((issue) => toPlaces(issue, each))
-          .map((place) => ({ ...place, isIgnored: true })),
+        listWorstFirst(each.issues.flatMap((issue) => toPlaces(issue, each))),
+      ),
+      ...outcome.profiles.flatMap((each) =>
+        // An ignored place never blocks, so the note of the first version would be false there.
+        listWorstFirst(each.ignored.flatMap((issue) => toPlaces(issue, each))).map((place) => ({
+          ...place,
+          isIgnored: true,
+          stricter: undefined,
+        })),
       ),
       ...outcome.slips
         .map((slip) => buildSlipAnnotation(slip, designPath, positions))
         .map((note) =>
           outcome.wholeIgnores.has(note.ruleId) ? { ...note, isIgnored: true } : note,
-        ),
-      ...outcome.ignoreNotes.map((note) => buildIgnoreNote(note, designPath, positions)),
+        )
+        .map((note) => withRuleConfig(note, ruleConfig)),
+      ...outcome.ignoreNotes.map((note) =>
+        withRuleConfig(buildIgnoreNote(note, designPath, positions), ruleConfig),
+      ),
     ];
   }),
   rejected: outcomes.flatMap((outcome) =>

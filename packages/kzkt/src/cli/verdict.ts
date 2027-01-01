@@ -24,8 +24,6 @@ export interface VerdictInput {
   report: Report;
   failOn: FailOn;
   failOnSource: FailOnSource;
-  /** The rules that the config file ignores. */
-  ignoredByConfig: ReadonlySet<string>;
   /** Files that look like designs and were not read. */
   unreadCount: number;
   /** Files of a version that this build cannot read, which the report has among the rejected. */
@@ -80,37 +78,61 @@ const formatNotBlockingYet = (held: readonly Annotation[]): string => {
   return `${count} ${doesNotBlock}: kzkt ${since} made their rules stricter.`;
 };
 
-const formatIgnored = (
-  held: readonly Annotation[],
-  ignoredByConfig: ReadonlySet<string>,
-): string => {
-  const isByConfig = held.every((issue) => !issue.isIgnored && ignoredByConfig.has(issue.ruleId));
+const formatIgnored = (held: readonly Annotation[]): string => {
+  const isByConfig = held.every((issue) => !issue.isIgnored && issue.isIgnoredByConfig);
   const isByDesign = held.every((issue) => issue.isIgnored);
   const where = isByConfig ? ` in ${CONFIG_FILE}` : isByDesign ? " in the design" : "";
   return `${listByLevel(held, " and ")} ${held.length === 1 ? "is" : "are"} ignored${where}.`;
 };
 
+/**
+ * The issues that the config file holds below the level that fails, where each is at one level
+ * there. Nothing where the levels differ: the sentence then is about `failOn`.
+ */
+const formatLowered = (lowered: readonly Annotation[]): string | undefined => {
+  const [first] = lowered;
+  const levels = new Set(lowered.map((issue) => issue.severity));
+  if (first === undefined || levels.size > 1) return undefined;
+  const byRuleLevel = lowered.map((issue) => ({
+    ...issue,
+    severity: issue.ruleSeverity ?? issue.severity,
+  }));
+  const noun = SEVERITY_NOUN[first.severity];
+  const isNow = lowered.length === 1 ? `is a ${noun}` : `are ${noun}s`;
+  return `${listByLevel(byRuleLevel, " and ")} ${isNow} in ${CONFIG_FILE}.`;
+};
+
 const readPassReason = (input: VerdictInput, issues: readonly Annotation[]): string => {
-  const { failOn, failOnSource, ignoredByConfig } = input;
+  const { failOn, failOnSource } = input;
   if (failOn === "never") {
     return `failOn is never${failOnSource === "flag" ? " (--fail-on)" : ""}.`;
   }
 
   const atFailingLevel = issues.filter((issue) => BLOCKS_AT[failOn].has(issue.severity));
   const isIgnored = (issue: Annotation) =>
-    issue.isIgnored === true || ignoredByConfig.has(issue.ruleId);
+    issue.isIgnored === true || issue.isIgnoredByConfig === true;
   const stricter = atFailingLevel.filter((issue) => !isIgnored(issue) && issue.stricter);
   if (stricter.length > 0) return formatNotBlockingYet(stricter);
 
   const ignored = atFailingLevel.filter(isIgnored);
-  if (ignored.length > 0) return formatIgnored(ignored, ignoredByConfig);
+  if (ignored.length > 0) return formatIgnored(ignored);
+
+  const lowered = issues.filter(
+    (issue) =>
+      !issue.isIgnored &&
+      issue.ruleSeverity !== undefined &&
+      BLOCKS_AT[failOn].has(issue.ruleSeverity) &&
+      !BLOCKS_AT[failOn].has(issue.severity),
+  );
+  const loweredReason = formatLowered(lowered);
+  if (loweredReason !== undefined) return loweredReason;
 
   if (issues.every((issue) => issue.isIgnored)) return "nothing to report.";
   return `${formatFailOn(failOn, failOnSource)}.`;
 };
 
 export const readVerdict = (input: VerdictInput): Verdict => {
-  const { report, failOn, failOnSource, ignoredByConfig, unreadCount, unsupportedCount } = input;
+  const { report, failOn, failOnSource, unreadCount, unsupportedCount } = input;
   if (unsupportedCount > 0) {
     const files =
       unsupportedCount === 1 ? "this file needs" : `${unsupportedCount.toString()} files need`;
@@ -120,9 +142,7 @@ export const readVerdict = (input: VerdictInput): Verdict => {
   const issues = listIssues(report);
   const blocking = issues.filter((issue) => {
     const counted = getCountedSeverity(issue);
-    return (
-      counted !== undefined && BLOCKS_AT[failOn].has(counted) && !ignoredByConfig.has(issue.ruleId)
-    );
+    return counted !== undefined && BLOCKS_AT[failOn].has(counted);
   });
   const notChecked = report.rejected.length;
   const failingUnread = isUnreadFailing(report.versions.engine) ? unreadCount : 0;
@@ -137,8 +157,12 @@ export const readVerdict = (input: VerdictInput): Verdict => {
   const files = formatFileCounts(notChecked, failingUnread);
   if (files === "") {
     const what = listByLevel(blocking, " and ");
-    const reason = formatFailOn(failOn, failOnSource);
-    return { isFailing, line: `The check fails on ${what}: ${reason}.${notReadAfter}` };
+    // Only where the config file states the level of each: a sentence that claims one more is false.
+    const isByConfig = blocking.every((issue) => issue.ruleSeverity !== undefined);
+    const reason = isByConfig
+      ? `, set in ${CONFIG_FILE}`
+      : `: ${formatFailOn(failOn, failOnSource)}`;
+    return { isFailing, line: `The check fails on ${what}${reason}.${notReadAfter}` };
   }
   const issuesBlock =
     blocking.length === 0

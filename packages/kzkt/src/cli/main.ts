@@ -30,6 +30,7 @@ import {
   type FailOn,
   parseConfig,
   readIgnoredRules,
+  readRuleLevels,
 } from "./config";
 import { diffDesigns } from "./diff";
 import { type DiffFormat, formatDiff } from "./diff-report";
@@ -354,8 +355,11 @@ const runCheck = (
   const failOn: FailOn = askedFailOn ?? config.failOn ?? "error";
 
   const { ruleIds: ignored, notices } = readIgnoredRules(config);
+  const ruleLevels = readRuleLevels(config);
   // On stderr, so stdout stays a report that a program can parse in every format.
-  for (const notice of notices) writeError(`kzkt: ${CONFIG_FILE}: ${notice}\n`);
+  for (const notice of [...notices, ...ruleLevels.notices]) {
+    writeError(`kzkt: ${CONFIG_FILE}: ${notice}\n`);
+  }
 
   const { sources, unread } = readDesignFiles(root, args.paths);
   writeUnreadNotes(unread, writeError, (file) => formatUnreadInCheck(file, VERSION));
@@ -381,17 +385,17 @@ const runCheck = (
     });
   });
 
-  const report = toReport(outcomes, (path) => positions.get(path), {
-    engine: VERSION,
-    registry: REGISTRY_VERSION,
-    rules: RULES_VERSION,
-  });
+  const report = toReport(
+    outcomes,
+    (path) => positions.get(path),
+    { engine: VERSION, registry: REGISTRY_VERSION, rules: RULES_VERSION },
+    { levels: ruleLevels.levels, ignoredRules: ignored },
+  );
 
   const verdict = readVerdict({
     report,
     failOn,
     failOnSource: readFailOnSource(askedFailOn, config),
-    ignoredByConfig: ignored,
     unreadCount: unread.length,
     unsupportedCount: outcomes.filter((outcome) => outcome.kind === "unsupported").length,
   });

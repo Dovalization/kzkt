@@ -297,6 +297,20 @@ describe("kzkt check, with a rule that the running version made stricter", () =>
     expect(check("error", [storeRule({ introducedIn: readRunningVersion() })])).toBe(OK);
   });
 
+  it("has no note of the first version at a place that the design ignores", () => {
+    const ignore = "ignore:\n  - rule: test.store\n    at: ledger\n";
+    writeFileSync(
+      join(sandbox.repo, "kzkt", "checkout.design.yaml"),
+      CHECKOUT.replace("\nnodes:\n", `\n${ignore}nodes:\n`),
+    );
+    const newRule = storeRule({ match: SQL_STORE, introducedIn: readRunningVersion() });
+
+    expect(check("error", [newRule])).toBe(OK);
+
+    expect(output.join("")).toContain("(test.store) (ignored in the design)");
+    expect(output.join("")).not.toContain("new in kzkt");
+  });
+
   describe("and an older rule that yields to it", () => {
     const withNewRule = (): Rule[] => [
       sqlStoreRule(),

@@ -115,6 +115,7 @@ The exit code is the result:
 A `kzkt.config.yaml` file at the root of the repository sets what fails a build:
 
 - `failOn`: the threshold.
+- `rules`: makes a rule an error, a warning or a note in this repository.
 - `ignore`: the rules that do not fail a build.
 - `gateProfiles`: the workload profiles that CI solves.
 
