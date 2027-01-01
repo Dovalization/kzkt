@@ -1,4 +1,5 @@
 import type { Design } from "kzkt/design/design";
+import type { WorkloadInput } from "kzkt/simulation/workload";
 
 /** By code unit, because `solve()` must not read a locale. */
 const compareIds = (left: { id: string }, right: { id: string }): number => {
@@ -15,6 +16,15 @@ export const toIdOrder = (design: Design): Design => ({
   ...design,
   nodes: [...design.nodes].sort(compareIds),
   edges: [...design.edges].sort(compareIds),
+});
+
+/**
+ * The workload with its request classes by id. Where two classes tie, the solve reads the first, so the
+ * order of the list would decide which one a mark or a median shows. A saved file is in this order.
+ */
+export const toWorkloadInIdOrder = (workload: WorkloadInput): WorkloadInput => ({
+  ...workload,
+  requestClasses: [...workload.requestClasses].sort(compareIds),
 });
 
 /** Where each id stands in the file, for a result that lists things the way its reader wrote them. */
