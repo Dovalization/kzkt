@@ -27,7 +27,7 @@ interface Release {
 }
 
 /** A patch version continues the version that it repairs, so the first two numbers decide. */
-const readRelease = (version: string): Release | undefined => {
+export const readRelease = (version: string): Release | undefined => {
   const [, major, minor] = /^(\d+)\.(\d+)\./.exec(version) ?? [];
   if (major === undefined || minor === undefined) return undefined;
   return { major: Number(major), minor: Number(minor) };

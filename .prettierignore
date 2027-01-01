@@ -6,6 +6,8 @@ pnpm-lock.yaml
 
 # Generated — the codegen and prettier would fight over the formatting forever.
 packages/kzkt/src/registry/generated.ts
+scripts/upgrade-promise.released.json
+scripts/upgrade-promise.released-types.ts
 packages/*/dist
 
 # Built Storybook, written here so the app can serve it at `/storybook`. It is

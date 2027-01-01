@@ -1,0 +1,95 @@
+schema: kzkt/design@1
+title: A small shop
+nodes:
+  api:
+    componentId: app-server
+    label: Shop API
+    replicas: 3
+  catalogue:
+    componentId: cache
+    label: Catalogue cache
+    replicas: 2
+  client:
+    componentId: client
+    label: Shoppers
+    replicas: 1
+  edge:
+    componentId: load-balancer
+    replicas: 2
+  orders:
+    componentId: sql-store
+    label: Orders
+    replicas: 2
+edges:
+  api-catalogue:
+    from:
+      nodeId: api
+    to:
+      nodeId: catalogue
+    mode: sync
+    carries:
+      - browse
+    fanout: 1
+  api-orders:
+    from:
+      nodeId: api
+    to:
+      nodeId: orders
+    mode: sync
+    carries:
+      - buy
+    fanout: 1
+  catalogue-orders:
+    from:
+      nodeId: catalogue
+    to:
+      nodeId: orders
+    mode: sync
+    carries:
+      - browse
+    fanout: 1
+  client-edge:
+    from:
+      nodeId: client
+    to:
+      nodeId: edge
+    mode: sync
+    fanout: 1
+  edge-api:
+    from:
+      nodeId: edge
+    to:
+      nodeId: api
+    mode: sync
+    fanout: 1
+workload:
+  rps: 400
+  requestClasses:
+    browse:
+      label: Browse
+      entryNodeId: client
+      traffic:
+        share: 0.8
+      kind: read
+    buy:
+      label: Buy
+      entryNodeId: client
+      traffic:
+        share: 0.2
+      kind: write
+layout:
+  api:
+    x: 0
+    "y": 0
+  catalogue:
+    x: 288
+    "y": -240
+  client:
+    x: -576
+    "y": 0
+  edge:
+    x: -288
+    "y": 0
+  orders:
+    x: 576
+    "y": 0

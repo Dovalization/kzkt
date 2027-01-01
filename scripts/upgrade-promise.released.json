@@ -1,0 +1,963 @@
+{
+  "version": "0.4.0",
+  "rules": {
+    "async.silent-loss": {
+      "severity": "error",
+      "match": {
+        "kind": "edge",
+        "where": {
+          "edge": {
+            "awaited": false,
+            "from": {
+              "node": {
+                "archetype": [
+                  "client",
+                  "proxy",
+                  "service",
+                  "datastore",
+                  "cache"
+                ]
+              }
+            },
+            "to": {
+              "node": {
+                "status": [
+                  "shedding",
+                  "saturated"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "supersededBy": [
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
+    },
+    "cache.is-the-store": {
+      "severity": "info",
+      "match": {
+        "kind": "edge",
+        "where": {
+          "edge": {
+            "carriesKind": "write",
+            "to": {
+              "node": {
+                "archetype": "cache",
+                "hasDownstream": false
+              }
+            }
+          }
+        }
+      },
+      "supersededBy": []
+    },
+    "cache.on-write-path": {
+      "severity": "warn",
+      "match": {
+        "kind": "edge",
+        "where": {
+          "edge": {
+            "carriesKind": "write",
+            "to": {
+              "node": {
+                "archetype": "cache",
+                "hasDownstream": true
+              }
+            }
+          }
+        }
+      },
+      "supersededBy": []
+    },
+    "call.many-calls-add-up": {
+      "severity": "error",
+      "match": {
+        "kind": "edge",
+        "where": {
+          "edge": {
+            "awaited": true,
+            "manyCallsFailureShare": {
+              "gte": 0.01
+            },
+            "to": {
+              "node": {
+                "status": "healthy"
+              }
+            }
+          }
+        }
+      },
+      "supersededBy": [
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
+    },
+    "call.without-timeout": {
+      "severity": "warn",
+      "match": {
+        "kind": "edge",
+        "where": {
+          "edge": {
+            "awaited": true,
+            "hasTimeout": false,
+            "from": {
+              "node": {
+                "archetype": [
+                  "proxy",
+                  "service",
+                  "datastore",
+                  "cache",
+                  "queue",
+                  "stream"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "supersededBy": [
+        "retry.without-timeout"
+      ]
+    },
+    "capacity.at-limit": {
+      "severity": "error",
+      "match": {
+        "kind": "node",
+        "where": {
+          "node": {
+            "status": [
+              "saturated",
+              "shedding",
+              "queueing",
+              "limited"
+            ],
+            "heldByStorm": false
+          }
+        }
+      },
+      "supersededBy": [
+        "datastore.writes-fill-every-replica",
+        "scale.fixed-fleet-saturated",
+        "scale.autoscaler-at-max-replicas",
+        "service.thread-pool-full",
+        "datastore.hot-shard",
+        "queue.consumer-cannot-keep-up",
+        "async.silent-loss",
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
+    },
+    "capacity.no-replicas": {
+      "severity": "error",
+      "match": {
+        "kind": "node",
+        "where": {
+          "node": {
+            "status": "down",
+            "receivesTraffic": true
+          }
+        }
+      },
+      "supersededBy": [
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
+    },
+    "circuit-breaker.open": {
+      "severity": "warn",
+      "match": {
+        "kind": "edge",
+        "where": {
+          "edge": {
+            "breakerOpenShare": {
+              "gte": 0.01
+            }
+          }
+        }
+      },
+      "supersededBy": [
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
+    },
+    "circuit-breaker.would-be-tripping": {
+      "severity": "warn",
+      "match": {
+        "kind": "edge",
+        "where": {
+          "edge": {
+            "breakerThresholdReached": true
+          }
+        }
+      },
+      "supersededBy": [
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
+    },
+    "datastore.hot-shard": {
+      "severity": "error",
+      "match": {
+        "kind": "node",
+        "where": {
+          "node": {
+            "archetype": "datastore",
+            "utilisation": {
+              "gte": 1
+            },
+            "skewPenalty": {
+              "gte": 1.5
+            },
+            "heldByStorm": false
+          }
+        }
+      },
+      "supersededBy": [
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
+    },
+    "datastore.too-small-without-its-cache": {
+      "severity": "warn",
+      "match": {
+        "kind": "node",
+        "where": {
+          "node": {
+            "archetype": "datastore",
+            "refusesWithoutCaches": true
+          }
+        }
+      },
+      "supersededBy": [
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
+    },
+    "datastore.writes-fill-every-replica": {
+      "severity": "error",
+      "match": {
+        "kind": "node",
+        "where": {
+          "node": {
+            "status": [
+              "saturated",
+              "shedding",
+              "queueing"
+            ],
+            "sizeCanTakeWrites": false,
+            "heldByStorm": false
+          }
+        }
+      },
+      "supersededBy": [
+        "datastore.hot-shard",
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
+    },
+    "fan-out.into-loaded-dependency": {
+      "severity": "warn",
+      "match": {
+        "kind": "edge",
+        "where": {
+          "edge": {
+            "fanout": {
+              "gt": 1
+            },
+            "to": {
+              "node": {
+                "utilisation": {
+                  "gte": 0.8
+                }
+              }
+            }
+          }
+        }
+      },
+      "supersededBy": [
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
+    },
+    "network.cross-zone-sync-call": {
+      "severity": "warn",
+      "match": {
+        "kind": "edge",
+        "where": {
+          "edge": {
+            "mode": "sync",
+            "hasNetworkTime": false,
+            "crossesGroup": "trust-zone"
+          }
+        }
+      },
+      "supersededBy": []
+    },
+    "network.timeout-inside-the-round-trip": {
+      "severity": "error",
+      "match": {
+        "kind": "edge",
+        "where": {
+          "edge": {
+            "timeoutHeadroomMs": {
+              "lte": 0
+            }
+          }
+        }
+      },
+      "supersededBy": []
+    },
+    "node.fails-by-its-own-error-rate": {
+      "severity": "error",
+      "match": {
+        "kind": "node",
+        "where": {
+          "node": {
+            "ownErrorRate": {
+              "gte": 0.01
+            },
+            "receivesTraffic": true
+          }
+        }
+      },
+      "supersededBy": [
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
+    },
+    "ownership.crosses-into-datastore": {
+      "severity": "info",
+      "match": {
+        "kind": "edge",
+        "where": {
+          "edge": {
+            "crossesOwnership": true,
+            "to": {
+              "node": {
+                "archetype": "datastore"
+              }
+            }
+          }
+        }
+      },
+      "supersededBy": []
+    },
+    "queue.consumer-cannot-keep-up": {
+      "severity": "error",
+      "match": {
+        "kind": "any",
+        "of": [
+          {
+            "kind": "edge",
+            "where": {
+              "edge": {
+                "from": {
+                  "node": {
+                    "archetype": [
+                      "queue",
+                      "stream"
+                    ]
+                  }
+                },
+                "to": {
+                  "node": {
+                    "status": "saturated",
+                    "heldByStorm": false
+                  }
+                }
+              }
+            }
+          },
+          {
+            "kind": "edge",
+            "where": {
+              "edge": {
+                "from": {
+                  "node": {
+                    "archetype": [
+                      "queue",
+                      "stream"
+                    ]
+                  }
+                },
+                "to": {
+                  "node": {
+                    "refusesCalls": true,
+                    "heldByStorm": false
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "supersededBy": [
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
+    },
+    "queue.no-consumer": {
+      "severity": "warn",
+      "match": {
+        "kind": "node",
+        "where": {
+          "node": {
+            "archetype": [
+              "queue",
+              "stream"
+            ],
+            "hasDownstream": false,
+            "receivesTraffic": true
+          }
+        }
+      },
+      "supersededBy": []
+    },
+    "realtime.held-connection-sync": {
+      "severity": "warn",
+      "match": {
+        "kind": "edge",
+        "where": {
+          "edge": {
+            "awaited": true,
+            "to": {
+              "node": {
+                "component": "realtime-server"
+              }
+            }
+          }
+        }
+      },
+      "supersededBy": []
+    },
+    "retry.into-rate-limit": {
+      "severity": "warn",
+      "match": {
+        "kind": "edge",
+        "where": {
+          "edge": {
+            "amplification": {
+              "gt": 1
+            },
+            "refusedShare": {
+              "gt": 0
+            }
+          }
+        }
+      },
+      "supersededBy": [
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
+    },
+    "retry.storm-can-start": {
+      "severity": "warn",
+      "match": {
+        "kind": "edge",
+        "where": {
+          "edge": {
+            "retryStorm": "burst"
+          }
+        }
+      },
+      "supersededBy": [
+        "retry.storm",
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
+    },
+    "retry.storm": {
+      "severity": "error",
+      "match": {
+        "kind": "any",
+        "of": [
+          {
+            "kind": "edge",
+            "where": {
+              "edge": {
+                "amplification": {
+                  "gt": 1.5
+                },
+                "to": {
+                  "node": {
+                    "status": "saturated"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "kind": "edge",
+            "where": {
+              "edge": {
+                "retryStorm": "storm"
+              }
+            }
+          }
+        ]
+      },
+      "supersededBy": [
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
+    },
+    "retry.without-timeout": {
+      "severity": "warn",
+      "match": {
+        "kind": "edge",
+        "where": {
+          "edge": {
+            "hasRetry": true,
+            "hasTimeout": false
+          }
+        }
+      },
+      "supersededBy": [
+        "retry.storm"
+      ]
+    },
+    "scale.autoscaler-at-max-replicas": {
+      "severity": "error",
+      "match": {
+        "kind": "node",
+        "where": {
+          "node": {
+            "status": [
+              "saturated",
+              "shedding"
+            ],
+            "atMaxReplicas": true,
+            "heldByStorm": false
+          }
+        }
+      },
+      "supersededBy": [
+        "datastore.writes-fill-every-replica",
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
+    },
+    "scale.fixed-fleet-saturated": {
+      "severity": "error",
+      "match": {
+        "kind": "node",
+        "where": {
+          "node": {
+            "archetype": [
+              "service",
+              "proxy"
+            ],
+            "status": [
+              "saturated",
+              "shedding"
+            ],
+            "autoscales": false,
+            "heldByStorm": false
+          }
+        }
+      },
+      "supersededBy": [
+        "datastore.writes-fill-every-replica",
+        "queue.consumer-cannot-keep-up",
+        "async.silent-loss",
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
+    },
+    "scale.little-capacity-left": {
+      "severity": "warn",
+      "match": {
+        "kind": "all",
+        "of": [
+          {
+            "kind": "node",
+            "where": {
+              "node": {
+                "utilisation": {
+                  "gte": 0.8
+                },
+                "status": "healthy"
+              }
+            }
+          },
+          {
+            "kind": "any",
+            "of": [
+              {
+                "kind": "node",
+                "where": {
+                  "node": {
+                    "autoscales": false
+                  }
+                }
+              },
+              {
+                "kind": "node",
+                "where": {
+                  "node": {
+                    "atMaxReplicas": true
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "supersededBy": [
+        "fan-out.into-loaded-dependency",
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
+    },
+    "service.thread-pool-full": {
+      "severity": "error",
+      "match": {
+        "kind": "node",
+        "where": {
+          "node": {
+            "archetype": [
+              "service",
+              "proxy"
+            ],
+            "status": "queueing",
+            "waitsOnCall": true,
+            "heldByStorm": false
+          }
+        }
+      },
+      "supersededBy": [
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
+    },
+    "spof.single-instance-store": {
+      "severity": "warn",
+      "match": {
+        "kind": "all",
+        "of": [
+          {
+            "kind": "node",
+            "where": {
+              "node": {
+                "archetype": [
+                  "datastore",
+                  "queue",
+                  "stream"
+                ],
+                "replicas": {
+                  "eq": 1
+                }
+              }
+            }
+          },
+          {
+            "kind": "none",
+            "of": {
+              "kind": "node",
+              "where": {
+                "node": {
+                  "component": [
+                    "object-store",
+                    "cold-storage"
+                  ]
+                }
+              }
+            }
+          }
+        ]
+      },
+      "supersededBy": []
+    },
+    "timeout.close-to-the-response-time": {
+      "severity": "warn",
+      "match": {
+        "kind": "edge",
+        "where": {
+          "edge": {
+            "timeoutRate": {
+              "gte": 0.01,
+              "lt": 0.05
+            },
+            "to": {
+              "node": {
+                "status": "healthy"
+              }
+            }
+          }
+        }
+      },
+      "supersededBy": [
+        "network.timeout-inside-the-round-trip",
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
+    },
+    "timeout.shorter-than-the-response-time": {
+      "severity": "error",
+      "match": {
+        "kind": "edge",
+        "where": {
+          "edge": {
+            "timeoutRate": {
+              "gte": 0.05
+            },
+            "to": {
+              "node": {
+                "status": "healthy"
+              }
+            }
+          }
+        }
+      },
+      "supersededBy": [
+        "network.timeout-inside-the-round-trip",
+        "solve.did-not-converge",
+        "solve.oscillates",
+        "solve.still-converging",
+        "solve.sync-cycle-latency-unbounded"
+      ]
+    },
+    "traffic.same-call-twice": {
+      "severity": "info",
+      "match": {
+        "kind": "edge",
+        "where": {
+          "edge": {
+            "repeatsCall": true
+          }
+        }
+      },
+      "supersededBy": []
+    },
+    "traffic.shares-over-100": {
+      "severity": "info",
+      "match": {
+        "kind": "node",
+        "where": {
+          "node": {
+            "declaredOutboundShare": {
+              "gt": 1.0001
+            }
+          }
+        }
+      },
+      "supersededBy": []
+    }
+  },
+  "engineIssues": {
+    "solve.did-not-converge": {
+      "severity": "error",
+      "isSwitchable": false
+    },
+    "solve.request-class-source-missing": {
+      "severity": "error",
+      "isSwitchable": false
+    },
+    "solve.unknown-request-class": {
+      "severity": "warn",
+      "isSwitchable": true
+    },
+    "solve.oscillates": {
+      "severity": "error",
+      "isSwitchable": false
+    },
+    "solve.still-converging": {
+      "severity": "info",
+      "isSwitchable": true
+    },
+    "solve.sync-cycle-latency-unbounded": {
+      "severity": "error",
+      "isSwitchable": false
+    },
+    "solve.value-out-of-range": {
+      "severity": "warn",
+      "isSwitchable": true
+    },
+    "kzkt.unreadable": {
+      "severity": "error",
+      "isSwitchable": false
+    },
+    "file.unread-key": {
+      "severity": "info",
+      "isSwitchable": true
+    },
+    "file.unknown-entry": {
+      "severity": "info",
+      "isSwitchable": true
+    },
+    "file.refused-entry": {
+      "severity": "info",
+      "isSwitchable": true
+    },
+    "file.unknown-place": {
+      "severity": "info",
+      "isSwitchable": true
+    },
+    "file.ignore-entry": {
+      "severity": "info",
+      "isSwitchable": true
+    }
+  },
+  "exports": [
+    "COMPONENT_REGISTRY",
+    "ComponentDefinition",
+    "Design",
+    "FormatError",
+    "Issue",
+    "IssueSubject",
+    "REGISTRY_VERSION",
+    "RULES",
+    "RULES_VERSION",
+    "Rule",
+    "SCENARIOS",
+    "Severity",
+    "SolveInput",
+    "SolveResult",
+    "UnsupportedVersionError",
+    "WorkloadInput",
+    "buildRuleContext",
+    "claimsToBeADesign",
+    "collectIssues",
+    "discoverDesigns",
+    "findIntegrityProblems",
+    "fromDesignDocument",
+    "parseDesignText",
+    "solve",
+    "toDesignDocument",
+    "toDesignText",
+    "toWorkload"
+  ],
+  "types": {
+    "ComponentDefinition": [
+      "archetype",
+      "baseline",
+      "canStateRateLimit",
+      "category",
+      "caveats",
+      "fixedReplicas",
+      "icon",
+      "id",
+      "inboundEdgeMode",
+      "params",
+      "ports",
+      "products",
+      "schema",
+      "searchTerms",
+      "summary",
+      "title"
+    ],
+    "Design": [
+      "edges",
+      "groups",
+      "ignore",
+      "layout",
+      "meta",
+      "nodes",
+      "routes",
+      "scenarioId",
+      "title"
+    ],
+    "FormatError": [
+      "path",
+      "reason"
+    ],
+    "Issue": [
+      "alsoFailing",
+      "howToFix",
+      "meaning",
+      "message",
+      "ruleId",
+      "severity",
+      "subjects",
+      "title"
+    ],
+    "IssueSubject": [
+      "id",
+      "kind"
+    ],
+    "Rule": [
+      "explainsFailures",
+      "fix",
+      "howToFix",
+      "id",
+      "introducedIn",
+      "match",
+      "meaning",
+      "message",
+      "schema",
+      "severity",
+      "supersededBy",
+      "title"
+    ],
+    "SolveInput": [
+      "design",
+      "registryVersion",
+      "trafficFactor",
+      "workload"
+    ],
+    "SolveResult": [
+      "divergence",
+      "edges",
+      "issues",
+      "iterations",
+      "nodes",
+      "retryStorm",
+      "status",
+      "system"
+    ],
+    "UnsupportedVersionError": [
+      "declared",
+      "path",
+      "reason",
+      "supported"
+    ],
+    "WorkloadInput": [
+      "profiles",
+      "provenance",
+      "requestClasses",
+      "rps"
+    ]
+  }
+}
