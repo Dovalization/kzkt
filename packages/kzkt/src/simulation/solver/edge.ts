@@ -598,6 +598,27 @@ const findCriticalEdgeIds = (
   return marked;
 };
 
+/**
+ * Whether this call is the slowest one for each request class that waits longest on it. Two classes can
+ * wait on one call for the same time, while one of them waits longer on another call. Then the other
+ * call holds its threads, and this one does not name why the pool is full.
+ */
+const isSlowestForEachTiedClass = (
+  edge: Edge,
+  loads: readonly EdgeRequestClassLoad[],
+  critical: ReadonlySet<string>,
+  track: Track,
+): boolean => {
+  const longestWaitMs = Math.max(0, ...loads.map((load) => load.waitMs[track]));
+  const tied = loads.filter(
+    (load) => load.waitMs[track] === longestWaitMs && load.reach > 1 - TRACKS[track],
+  );
+  return (
+    tied.length > 0 &&
+    tied.every((load) => critical.has(buildCriticalKey(edge.id, load.requestClassId, track)))
+  );
+};
+
 const toEdgeState = (
   edge: Edge,
   loads: readonly EdgeRequestClassLoad[],
@@ -678,7 +699,11 @@ const toEdgeState = (
     }),
     ...wait,
     holdsCallerPool:
-      isCallerPoolBound && (wait.setsCallerWait?.p50 === true || wait.setsCallerWait?.p99 === true),
+      isCallerPoolBound &&
+      isAwaited(edge) &&
+      (Object.keys(TRACKS) as Track[]).some((track) =>
+        isSlowestForEachTiedClass(edge, loads, critical, track),
+      ),
   };
 };
 
