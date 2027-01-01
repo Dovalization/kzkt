@@ -29,6 +29,7 @@ import { diffDesigns } from "./diff";
 import { type DiffFormat, formatDiff } from "./diff-report";
 import { explainText } from "./explain";
 import { FILE_ISSUES } from "./file-issues";
+import { COMMAND_HELP } from "./help";
 import { formatRenameNotice, formatRetiredNotice } from "./ignored-rules";
 import {
   withoutWorkflowCommands,
@@ -72,6 +73,7 @@ const USAGE = `kzkt ${VERSION}
   kzkt explain [id]        Say what an issue means; with no id, list them
   kzkt fmt [paths…]        Rewrite designs in canonical form
   kzkt version             Print the engine, registry and rules versions
+  kzkt help [command]      Say what a command does
 
 Options
   --format human|sarif|github   check: github under GITHUB_ACTIONS, human otherwise
@@ -127,13 +129,14 @@ const parseArgs = (argv: readonly string[]): Args => {
 };
 
 /** The flags each command reads. A command refuses every other flag. */
-const DECLARED_FLAGS = new Map<string, readonly string[]>([
+export const DECLARED_FLAGS = new Map<string, readonly string[]>([
   ["check", ["format", "fail-on"]],
   ["diff", ["format"]],
   ["solve", []],
   ["explain", []],
   ["fmt", ["check"]],
   ["version", []],
+  ["help", []],
 ]);
 
 const assertFlagsAreDeclared = (args: Args): void => {
@@ -538,6 +541,11 @@ const runFmt = (root: string, args: Args, write: (text: string) => void): number
   return isCheckOnly && changed.length > 0 ? FOUND : OK;
 };
 
+const writeUnknownCommand = (command: string, writeError: (text: string) => void): number => {
+  writeError(`kzkt: unknown command \`${command}\`\n\n${USAGE}`);
+  return TOOL_ERROR;
+};
+
 /** What the caller knows about where the text goes. Plain unless it says otherwise. */
 export interface RunOptions {
   /** A terminal that takes colour: `entry.ts` decides, so every test sees plain text. */
@@ -551,9 +559,10 @@ export function run(
   write: (text: string) => void,
   { isColour = false, writeError = () => undefined }: RunOptions = {},
 ): number {
-  const isAskingForHelp = argv.includes("--help") || argv.includes("-h");
-  if (isAskingForHelp) {
-    write(USAGE);
+  if (argv.includes("--help") || argv.includes("-h")) {
+    const [first, second] = argv.filter((token) => !token.startsWith("-"));
+    const askedAbout = first === "help" ? (second ?? first) : first;
+    write(COMMAND_HELP.get(askedAbout ?? "") ?? USAGE);
     return OK;
   }
 
@@ -599,12 +608,18 @@ export function run(
       write(`kzkt ${VERSION}\nregistry ${REGISTRY_VERSION}\nrules ${RULES_VERSION}\n`);
       return OK;
     }
+    if (args.command === "help") {
+      const [askedAbout] = args.paths;
+      const help = askedAbout === undefined ? USAGE : COMMAND_HELP.get(askedAbout);
+      if (help === undefined) return writeUnknownCommand(String(askedAbout), writeSafeError);
+      write(help);
+      return OK;
+    }
     if (args.command === undefined) {
       write(USAGE);
       return OK;
     }
-    writeSafeError(`kzkt: unknown command \`${args.command}\`\n\n${USAGE}`);
-    return TOOL_ERROR;
+    return writeUnknownCommand(args.command, writeSafeError);
   } catch (error) {
     const isRefusal = error instanceof UsageError || error instanceof ConfigError;
     if (isRefusal || error instanceof ConfiguredProfileMissing) {

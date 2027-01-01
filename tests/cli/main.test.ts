@@ -1,5 +1,6 @@
 import { FILE_ISSUES } from "kzkt/cli/file-issues";
-import { run } from "kzkt/cli/main";
+import { COMMAND_HELP } from "kzkt/cli/help";
+import { DECLARED_FLAGS, run } from "kzkt/cli/main";
 import { RULES } from "kzkt/registry/loader";
 import { SOLVE_ISSUE_CATALOGUE } from "kzkt/simulation/solver";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -550,11 +551,12 @@ describe("the command line itself", () => {
 });
 
 describe("the first run of the command line", () => {
-  it.each([["check", "--help"], ["diff", "-h"], ["fmt", "--help"], ["-h"], ["--help"]])(
-    "answers `kzkt %s %s` with the usage and exit 0",
-    (...argv) => {
-      expect(run(argv, write, { writeError })).toBe(OK);
+  it.each(["-h", "--help", "help", "deploy --help"])(
+    "answers `kzkt %s` with the list of commands and exit 0",
+    (line) => {
+      expect(run(line.split(" "), write, { writeError })).toBe(OK);
       expect(written()).toContain("kzkt diff <base>");
+      expect(written()).toContain("kzkt help [command]");
       expect(writtenErrors()).toBe("");
     },
   );
@@ -582,6 +584,49 @@ describe("the first run of the command line", () => {
     run(["check", "--format=human"], write);
 
     expect(written()).toContain("2 designs read.");
+  });
+});
+
+describe("the help of each command", () => {
+  const commands = [...DECLARED_FLAGS.keys()];
+
+  it("is there for each command, and for no other word", () => {
+    expect([...COMMAND_HELP.keys()]).toEqual(commands);
+  });
+
+  it.each(commands)("`kzkt %s` names exactly the flags that the command takes", (command) => {
+    run(["help", command], write, { writeError });
+    const namedFlags = [...written().matchAll(/^ {2}--([a-z-]+)/gm)].map(([, name]) => name);
+
+    expect(namedFlags).toEqual(DECLARED_FLAGS.get(command));
+  });
+
+  it.each(commands)("answers `help %s`, `--help` and `-h` with one text", (command) => {
+    const asked = [
+      ["help", command],
+      [command, "--help"],
+      [command, "-h"],
+    ];
+    const answers = asked.map((argv) => {
+      output.length = 0;
+      expect(run(argv, write, { writeError })).toBe(OK);
+      return written();
+    });
+
+    expect(new Set(answers)).toEqual(new Set([COMMAND_HELP.get(command)]));
+    expect(writtenErrors()).toBe("");
+  });
+
+  it("reads `--help` after a path as help for the command", () => {
+    run(["check", "designs", "--help"], write);
+
+    expect(written()).toBe(COMMAND_HELP.get("check"));
+  });
+
+  it("exits 2 on a command that it has no help for", () => {
+    expect(run(["help", "deploy"], write, { writeError })).toBe(TOOL_ERROR);
+    expect(writtenErrors()).toContain("unknown command `deploy`");
+    expect(written()).toBe("");
   });
 });
 
