@@ -1,4 +1,4 @@
-import { findNearest } from "kzkt/cli/mistakes";
+import { findNearest, findNearestPart } from "kzkt/cli/mistakes";
 import { describe, expect, it } from "vitest";
 
 const COMMANDS = ["check", "diff", "solve", "explain", "fmt", "version", "help"];
@@ -21,6 +21,13 @@ describe("the word that was meant", () => {
 
   it("takes the nearer of two words", () => {
     expect(findNearest("sarif", ["serial", "sarif"])).toBe("sarif");
+  });
+
+  it("finds a name by a part of it that was typed wrong", () => {
+    expect(findNearestPart("at its limits", ["retry storm", "node at its limit"])).toBe(
+      "node at its limit",
+    );
+    expect(findNearestPart("stor", ["retry storm"])).toBeUndefined();
   });
 
   it("offers nothing for a word that is far from each one", () => {

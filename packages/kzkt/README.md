@@ -39,6 +39,9 @@ The commands below are written as `kzkt`. Put `node kzkt.mjs` or `pnpm kzkt` in 
 | `kzkt version`              | Print the versions of the engine, the registry and the rules      |
 | `kzkt help [command]`       | Say what a command does. `kzkt <command> --help` does the same    |
 
+`kzkt explain` also takes a title, or a part of an id or of a title. Where more than one issue
+matches, it lists them.
+
 `kzkt diff` takes a directory that holds the base version of the tree, not a git ref. It never
 fails a build. `kzkt check` is the command with a verdict.
 

@@ -48,7 +48,8 @@ kzkt check --format sarif.
     `kzkt explain [id]
 
 Says what an issue means. With no id, it
-lists them.
+lists them. A title, or a part of an id or
+of a title, works too.
 `,
   ],
   [

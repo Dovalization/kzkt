@@ -1,3 +1,4 @@
+import { findNearest, findNearestPart } from "./mistakes";
 import { type Paint, plain, SEVERITY_TONE, SEVERITY_WORD, wrap } from "./terminal";
 
 import type { Fix, Rule, Severity } from "kzkt/registry/rule";
@@ -118,4 +119,67 @@ export const explainText = (
 
   const issue = issues.find((each) => each.ruleId === id);
   return issue === undefined ? undefined : `${formatIssueText(issue, paint)}\n`;
+};
+
+type Entry = Pick<IssueText, "ruleId" | "title">;
+
+/**
+ * The entries that the words name. An id or a title in full names one, whatever its case, and a
+ * part of an id or of a title names each one that holds it.
+ */
+const listNamedEntries = (words: string, entries: readonly Entry[]): readonly Entry[] => {
+  const wanted = words.toLowerCase();
+  const readNames = ({ ruleId, title }: Entry) => [ruleId.toLowerCase(), title.toLowerCase()];
+  const inFull = entries.filter((entry) => readNames(entry).includes(wanted));
+  if (inFull.length > 0) return inFull;
+
+  return entries.filter((entry) => readNames(entry).some((name) => name.includes(wanted)));
+};
+
+const formatMatches = (words: string, matches: readonly Entry[]): string => {
+  const idWidth = Math.max(...matches.map((entry) => entry.ruleId.length));
+  const titleColumn = " ".repeat(2 + idWidth + 2);
+  return [
+    `${matches.length.toString()} issues match "${words}":`,
+    ...[...matches]
+      .sort((one, other) => one.ruleId.localeCompare(other.ruleId))
+      .map((entry) => wrap(`  ${entry.ruleId.padEnd(idWidth)}  ${entry.title}`, "", titleColumn)),
+    "kzkt explain <id> explains one.",
+  ].join("\n");
+};
+
+export type ExplainAnswer =
+  | { kind: "text"; text: string }
+  /** Nothing is named by the words. `nearestId` is the one that was probably meant. */
+  | { kind: "no-match"; nearestId: string | undefined };
+
+/** The answer to words that are no id: one explanation, a list to pick from, or no match. */
+export const findExplanation = (
+  words: string,
+  rules: readonly Rule[],
+  issues: readonly IssueText[],
+  paint: Paint = plain,
+): ExplainAnswer => {
+  const entries: Entry[] = [
+    ...rules.map((rule) => ({ ruleId: rule.id, title: rule.title })),
+    ...issues,
+  ];
+  const [first, ...others] = listNamedEntries(words, entries);
+  if (first === undefined) {
+    const names = entries.flatMap(({ ruleId, title }) => [
+      { name: ruleId.toLowerCase(), ruleId },
+      { name: title.toLowerCase(), ruleId },
+    ]);
+    const wanted = words.toLowerCase();
+    const known = names.map(({ name }) => name);
+    // A part of a title can be typed wrong too, so the whole name is not the only thing compared.
+    const nearest = findNearest(wanted, known) ?? findNearestPart(wanted, known);
+    return { kind: "no-match", nearestId: names.find(({ name }) => name === nearest)?.ruleId };
+  }
+
+  const text =
+    others.length === 0
+      ? explainText(first.ruleId, rules, issues, paint)
+      : `${formatMatches(words, [first, ...others])}\n`;
+  return { kind: "text", text: text ?? "" };
 };

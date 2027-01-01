@@ -5,9 +5,12 @@ import { DESIGN_EXTENSION } from "kzkt/design/format/discover";
 /** The most changes of one character that still make a known word the one that was meant. */
 const FARTHEST = 2;
 
-/** The number of characters to add, take out or change to turn one word into the other. */
-const countEdits = (from: string, to: string): number =>
-  [...from].reduce<number[]>(
+/**
+ * The last row of the edit table of one word against the other. The first row says what a match
+ * costs that starts at each character of the other word.
+ */
+const buildEditRow = (from: string, to: string, firstRow: readonly number[]): readonly number[] =>
+  [...from].reduce<readonly number[]>(
     (previousRow, fromCharacter, fromIndex) =>
       [...to].reduce<number[]>(
         (row, toCharacter, toIndex) => [
@@ -20,17 +23,44 @@ const countEdits = (from: string, to: string): number =>
         ],
         [fromIndex + 1],
       ),
-    Array.from({ length: to.length + 1 }, (_, index) => index),
-  )[to.length] ?? 0;
+    firstRow,
+  );
 
-/** The known word nearest to what was typed, or nothing where each one is far from it. */
-export const findNearest = (typed: string, known: readonly string[]): string | undefined => {
-  const [nearest] = known
-    .map((word) => ({ word, edits: countEdits(typed, word) }))
+/** The number of characters to add, take out or change to turn one word into the other. */
+const countEdits = (from: string, to: string): number => {
+  const skippedCharacters = Array.from({ length: to.length + 1 }, (_, index) => index);
+  return buildEditRow(from, to, skippedCharacters)[to.length] ?? 0;
+};
+
+/** The same, to the part of the other word that is nearest. */
+const countEditsToPart = (from: string, to: string): number => {
+  const freeStart = Array.from({ length: to.length + 1 }, () => 0);
+  return Math.min(...buildEditRow(from, to, freeStart));
+};
+
+const findClosest = (
+  known: readonly string[],
+  count: (word: string) => number,
+): string | undefined => {
+  const [closest] = known
+    .map((word) => ({ word, edits: count(word) }))
     .filter(({ edits }) => edits <= FARTHEST)
     .sort((one, other) => one.edits - other.edits);
-  return nearest?.word;
+  return closest?.word;
 };
+
+/** The known word nearest to what was typed, or nothing where each one is far from it. */
+export const findNearest = (typed: string, known: readonly string[]): string | undefined =>
+  findClosest(known, (word) => countEdits(typed, word));
+
+/** Too few characters are near a part of almost any name. */
+const SHORTEST_PART = 6;
+
+/** The known name that holds the part nearest to what was typed. */
+export const findNearestPart = (typed: string, known: readonly string[]): string | undefined =>
+  typed.length < SHORTEST_PART
+    ? undefined
+    : findClosest(known, (word) => countEditsToPart(typed, word));
 
 export interface Mistake {
   problem: string;
