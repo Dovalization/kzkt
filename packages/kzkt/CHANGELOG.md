@@ -13,6 +13,12 @@ rule fires on says so here, because a build can go red with no change to the des
   at a higher level only report in their first version, and each issue says from which version it can
   block. So an upgrade does not turn a build red for them without a warning first. `kzkt explain`
   says the same about the rule.
+- **Six rules that were new in 0.4.0 count from this version.** In 0.4.0 they only reported. Now
+  they count as warnings: `call.without-timeout`, `circuit-breaker.open`,
+  `datastore.too-small-without-its-cache`, `retry.storm-can-start`, `scale.little-capacity-left` and
+  `timeout.close-to-the-response-time`. A build can fail on them only with `failOn: warn`. With the
+  default, `failOn: error`, nothing changes. The seventh, `traffic.same-call-twice`, is a note and
+  never fails a build.
 - **`rules` in `kzkt.config.yaml` makes a rule an error, a warning or a note.** It applies to each
   design of the repository. `kzkt check` counts the issue as the file says, and each format names
   the config file beside an issue that the file changes. A `note` is reported and never fails a
