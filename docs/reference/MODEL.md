@@ -43,8 +43,9 @@ registry lookup of its own (invariant 1). In order:
    `tests/simulation/out-of-range-values.test.ts` sets each numeric value to NaN, Infinity, −1, 0 and 1e18,
    alone and on the nodes of a starter, and every value at once. Each solve gives finite figures
    or an issue that names the value.
-1. **Index the design** — `design-index.ts`. Read the nodes and the edges in the order of their
-   ids (`id-order.ts`, _2026-12-25_), so the order in the file changes no figure. Resolve every
+1. **Index the design** — `design-index.ts`. Read the nodes, the edges and the request classes in the
+   order of their ids (`id-order.ts`, _2026-12-25_, the classes _2026-12-29_), so the order in the
+   file changes no figure. Resolve every
    node's capacity against the registry and its own sparse params; index edges by source; mark which edges a caller waits
    on (`sync`, or `async` with `awaited`); collect the write request classes.
 2. **Entry rates** — where each workload request class enters and at what rate, scaled by the
