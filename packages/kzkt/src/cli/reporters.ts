@@ -3,6 +3,7 @@ import { formatPath } from "kzkt/design/format/text";
 
 import { IGNORE_ENTRY_ISSUE, SLIP_ISSUES, UNREADABLE_FILE } from "./file-issues";
 import { type Paint, plain, SEVERITY_TONE, SEVERITY_WORD, wrap } from "./terminal";
+import { formatUnreadInCheck, type UnreadDesign } from "./unread-design";
 
 import type { CheckResult } from "./check";
 import type { PositionMap } from "kzkt/design/format/positions";
@@ -257,6 +258,18 @@ const toCommandData = (text: string): string =>
 
 const toCommandProperty = (text: string): string =>
   toCommandData(text).replaceAll(":", "%3A").replaceAll(",", "%2C");
+
+/** A warning on the pull request for each file that looks like a design and is not read. */
+export const formatGithubUnread = (unread: readonly UnreadDesign[]): string =>
+  unread
+    .map((file) => {
+      const where = [
+        `file=${toCommandProperty(file.path)}`,
+        ...(file.line === undefined ? [] : [`line=${file.line.toString()}`]),
+      ].join(",");
+      return `::warning ${where}::${toCommandData(formatUnreadInCheck(file))}\n`;
+    })
+    .join("");
 
 /** `::error file=…,line=…::message` — what Actions turns into an annotation. */
 export const formatGithubReport = (report: Report): string =>

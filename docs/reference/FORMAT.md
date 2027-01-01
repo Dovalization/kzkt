@@ -101,7 +101,9 @@ the `schema` line is the only thing that can answer whether a file is ours. A re
 NOT treat a file as a design on the strength of its path.
 
 A reader MUST NOT fail the whole discovery because one candidate did not parse. A reader
-skips a file that is not ours, and it does not report it. A reader reports by path, and
+skips a file that is not ours, and it does not report it, with one exception. A reader MAY
+report a skipped file that has a top-level `nodes` key, or a `schema` line with `kzkt` or
+`sdc`. A checker MAY fail for such a file. A reader reports by path, and
 skips, a file whose `schema` is a kzkt design line and that does not parse. A reader also
 reports by path a file whose `schema` is an older design line and that does not read. It
 MUST NOT skip that file in silence.
