@@ -2,10 +2,11 @@ import { describeSlip } from "kzkt/design/format/slips";
 import { formatPath } from "kzkt/design/format/text";
 
 import { IGNORE_ENTRY_ISSUE, SLIP_ISSUES, UNREADABLE_FILE } from "./file-issues";
+import { formatStricterNote, type Stricter } from "./stricter";
 import { type Paint, plain, SEVERITY_TONE, SEVERITY_WORD, wrap } from "./terminal";
 import { formatUnreadInCheck, type UnreadDesign } from "./unread-design";
 
-import type { CheckResult } from "./check";
+import type { CheckedProfile, CheckResult } from "./check";
 import type { PositionMap } from "kzkt/design/format/positions";
 import type { FileSlip } from "kzkt/design/format/slips";
 import type { Severity } from "kzkt/registry/rule";
@@ -40,6 +41,11 @@ export interface Annotation {
   isIgnored?: boolean;
   /** The node or edge of the annotation, where it has one. */
   placeId?: string | undefined;
+  /**
+   * The running version made the rule stricter at this place, so the issue does not count at its
+   * own level until the next version. `getCountedSeverity` gives the level that counts.
+   */
+  stricter?: Stricter | undefined;
 }
 
 export interface Report {
@@ -49,11 +55,6 @@ export interface Report {
   /** How many designs the run read, the ones that it rejected included. */
   designCount: number;
   versions: ReportVersions;
-  /**
-   * Rules that are new in this version of the engine: reported, and not counted against
-   * `failOn` until the next version. Absent means none. `Rule.introducedIn`.
-   */
-  reportOnly?: readonly string[];
 }
 
 /**
@@ -149,15 +150,6 @@ const formatIgnoredCount = (annotations: readonly Annotation[]): string[] => {
   return [`${count} place${count === 1 ? "" : "s"} ignored in the designs.`];
 };
 
-/**
- * What an issue from a rule new in this version says after its message, in every format — so a
- * green build that reports a warning explains itself.
- */
-const formatReportOnlyNote = (report: Report, ruleId: string): string =>
-  (report.reportOnly ?? []).includes(ruleId)
-    ? ` — new in kzkt ${report.versions.engine}, reported and not blocking`
-    : "";
-
 /** The nodes that fail because of an issue, as a sentence after its message. */
 const formatAlsoFailing = (annotation: Annotation): string =>
   annotation.alsoFailing === undefined ? "" : ` Also failing: ${annotation.alsoFailing}.`;
@@ -180,6 +172,7 @@ const buildIssueGroups = (annotations: readonly Annotation[]): Annotation[][] =>
       each.message,
       each.profile,
       each.isIgnored,
+      each.stricter?.change,
     ]);
     const places = issues.get(key);
     if (places) places.push(each);
@@ -189,7 +182,7 @@ const buildIssueGroups = (annotations: readonly Annotation[]): Annotation[][] =>
 };
 
 /** The severity, the title and the rule id on the first line, then each place, then the claim. */
-const formatHumanIssue = (report: Report, places: readonly Annotation[], paint: Paint): string => {
+const formatHumanIssue = (places: readonly Annotation[], paint: Paint): string => {
   const [annotation] = places;
   if (annotation === undefined) return "";
   const severity = SEVERITY_WORD[annotation.severity].padEnd(5);
@@ -198,7 +191,7 @@ const formatHumanIssue = (report: Report, places: readonly Annotation[], paint: 
   const heading = `${paint(annotation.title, "bold")} ${paint(`(${annotation.ruleId})`, "dim")}${mark}`;
   const claim =
     annotation.message +
-    formatReportOnlyNote(report, annotation.ruleId) +
+    formatStricterNote(annotation.stricter, annotation.severity) +
     (annotation.profile === undefined ? "" : ` [${annotation.profile}]`);
   return [
     wrap(heading, `  ${paint(severity, SEVERITY_TONE[annotation.severity])}  `, indent),
@@ -216,7 +209,7 @@ export const formatHumanReport = (report: Report, paint: Paint = plain): string 
     ...report.rejected.map((each) =>
       wrap(`${paint(each.file, "red")}: ${each.reason}`, "  ", "    "),
     ),
-    ...issues.map((places) => formatHumanIssue(report, places, paint)),
+    ...issues.map((places) => formatHumanIssue(places, paint)),
   ];
 
   const designsRead = `${report.designCount} design${report.designCount === 1 ? "" : "s"} read.`;
@@ -286,7 +279,7 @@ export const formatGithubReport = (report: Report): string =>
       const body =
         `${each.message}${formatAlsoFailing(each)} (${each.ruleId})` +
         (each.isIgnored ? ` ${IGNORED_MARK}` : "") +
-        formatReportOnlyNote(report, each.ruleId) +
+        formatStricterNote(each.stricter, each.severity) +
         (each.profile === undefined ? "" : ` [profile: ${each.profile}]`);
       // A notice, so that a pull request shows it and does not mark it as a problem.
       const level = each.isIgnored ? GITHUB_LEVEL.info : GITHUB_LEVEL[each.severity];
@@ -354,7 +347,7 @@ export const formatSarifReport = (report: Report): string => {
               text:
                 each.message +
                 formatAlsoFailing(each) +
-                formatReportOnlyNote(report, each.ruleId) +
+                formatStricterNote(each.stricter, each.severity) +
                 (each.profile === undefined ? "" : ` [profile: ${each.profile}]`),
             },
             locations: [
@@ -394,7 +387,6 @@ export const toReport = (
   outcomes: readonly CheckResult[],
   positionsFor: (designPath: string) => PositionMap | undefined,
   versions: ReportVersions,
-  reportOnly: readonly string[] = [],
 ): Report => ({
   annotations: outcomes.flatMap((outcome) => {
     if (outcome.kind !== "checked") return [];
@@ -403,15 +395,15 @@ export const toReport = (
     // file level rather than guessing — FORMAT §8.4.
     const positions = outcome.migrated ? undefined : positionsFor(designPath);
     // The issues arrive errors first, and a note on the text of the file goes after them.
-    const toPlaces = (issue: Issue, profile: string | undefined) =>
-      annotations(issue, designPath, positions, profile, (nodeId) => outcome.getNodeName(nodeId));
+    const toPlaces = (issue: Issue, { profile, findStricter }: CheckedProfile): Annotation[] =>
+      annotations(issue, designPath, positions, profile, (nodeId) =>
+        outcome.getNodeName(nodeId),
+      ).map((place) => ({ ...place, stricter: findStricter(place.ruleId, place.placeId) }));
     return [
-      ...outcome.profiles.flatMap((each) =>
-        each.issues.flatMap((issue) => toPlaces(issue, each.profile)),
-      ),
+      ...outcome.profiles.flatMap((each) => each.issues.flatMap((issue) => toPlaces(issue, each))),
       ...outcome.profiles.flatMap((each) =>
         each.ignored
-          .flatMap((issue) => toPlaces(issue, each.profile))
+          .flatMap((issue) => toPlaces(issue, each))
           .map((place) => ({ ...place, isIgnored: true })),
       ),
       ...outcome.slips
@@ -427,5 +419,4 @@ export const toReport = (
   ),
   designCount: outcomes.length,
   versions,
-  reportOnly,
 });

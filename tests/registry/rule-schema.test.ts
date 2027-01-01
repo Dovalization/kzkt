@@ -142,6 +142,109 @@ describe("Rule", () => {
     expect(parsed.error?.issues[0]?.message).toContain("`solve.`");
   });
 
+  describe("what a version made stricter", () => {
+    const rule = {
+      schema: "kzkt/rule@1",
+      id: "retry.without-timeout",
+      severity: "error",
+      title: "Retry with no timeout",
+      message: "This edge retries a call that can wait forever.",
+      meaning: "Attempts multiply the load without bounding the wait.",
+      howToFix: "Set a timeout.",
+      match: { kind: "edge", where: { edge: { hasRetry: true } } },
+    };
+    const before = { kind: "edge", where: { edge: { hasRetry: true, hasTimeout: false } } };
+
+    it("takes the level before a raise, and the matcher before a wider one", () => {
+      const parsed = Rule.parse({
+        ...rule,
+        raisedIn: { version: "0.5.0", from: "warn" },
+        stricterIn: { version: "0.5.0", before },
+      });
+
+      expect(parsed.raisedIn?.from).toBe("warn");
+      expect(parsed.stricterIn?.before.kind).toBe("edge");
+    });
+
+    it("refuses a `stricterIn` that keeps no matcher", () => {
+      // Without the matcher of the version before, each place would block at once.
+      expect(Rule.safeParse({ ...rule, stricterIn: { version: "0.5.0" } }).success).toBe(false);
+      expect(Rule.safeParse({ ...rule, stricterIn: "0.5.0" }).success).toBe(false);
+    });
+
+    it("refuses a `raisedIn` from a level that is not below the rule's", () => {
+      const parsed = Rule.safeParse({ ...rule, raisedIn: { version: "0.5.0", from: "error" } });
+
+      expect(parsed.success).toBe(false);
+      expect(parsed.error?.issues[0]?.message).toContain("the level before the raise");
+    });
+
+    it("refuses a key that it does not know beside `version`", () => {
+      const parsed = Rule.safeParse({
+        ...rule,
+        raisedIn: { version: "0.5.0", from: "warn", before },
+      });
+
+      expect(parsed.success).toBe(false);
+    });
+
+    it.each(["introducedIn", "raisedIn", "stricterIn"])(
+      "refuses a version of `%s` that is not three numbers",
+      (key) => {
+        const version = "0.5";
+        const value = {
+          introducedIn: version,
+          raisedIn: { version, from: "warn" },
+          stricterIn: { version, before },
+        }[key];
+
+        const parsed = Rule.safeParse({ ...rule, [key]: value });
+
+        expect(parsed.success).toBe(false);
+        expect(JSON.stringify(parsed.error?.issues)).toContain("three numbers");
+      },
+    );
+  });
+
+  describe("a key that the schema does not have", () => {
+    const rule = {
+      schema: "kzkt/rule@1",
+      id: "retry.without-timeout",
+      severity: "error",
+      title: "Retry with no timeout",
+      message: "This edge retries a call that can wait forever.",
+      meaning: "Attempts multiply the load without bounding the wait.",
+      howToFix: "Set a timeout.",
+      match: { kind: "edge", where: { edge: { hasRetry: true } } },
+    };
+
+    it("is refused beside the keys of the rule, and named", () => {
+      // A misspelt `raisedIn` that the schema dropped would let the rule block at once.
+      const parsed = Rule.safeParse({ ...rule, raisedin: { version: "0.5.0", from: "warn" } });
+
+      expect(parsed.success).toBe(false);
+      expect(JSON.stringify(parsed.error?.issues)).toContain("raisedin");
+    });
+
+    it("is refused for a `before` that is not inside `stricterIn`", () => {
+      expect(Rule.safeParse({ ...rule, before: rule.match }).success).toBe(false);
+    });
+
+    it("is refused in a clause of the matcher, where it would match each edge", () => {
+      const match = { kind: "edge", where: { edge: { hasRetri: true } } };
+
+      expect(Rule.safeParse({ ...rule, match }).success).toBe(false);
+    });
+
+    it("is refused in a comparison and in a fix", () => {
+      const match = { kind: "node", where: { node: { replicas: { gte: 2, atLeast: 2 } } } };
+      const fix = { kind: "ask", field: "timeoutMs", valueFrom: { kind: "scaleOutSearch" } };
+
+      expect(Rule.safeParse({ ...rule, match }).success).toBe(false);
+      expect(Rule.safeParse({ ...rule, fix }).success).toBe(false);
+    });
+  });
+
   it("fixes the severity scale the ranking depends on", () => {
     // Order matters — issues are ranked by it before the collapsed surface
     // decides what its one visible line says.

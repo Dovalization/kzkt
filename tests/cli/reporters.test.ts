@@ -37,39 +37,41 @@ const reportFor = (name: string): Report => {
   return toReport([outcome], () => positions, VERSIONS);
 };
 
-describe("a rule that is new in this version", () => {
-  // The command line makes this list from `Rule.introducedIn`. Which rules are new changes with
-  // each version, so the note keeps its test here.
-  const reportOnly = (format: "human" | "github" | "sarif"): string => {
-    const source = sourceFor("checkout.fan-out");
-    const outcome = checkDesign(source, { components: COMPONENT_REGISTRY, rules: RULES });
-    const report = toReport([outcome], () => undefined, VERSIONS, ["retry.without-timeout"]);
+describe("a rule of the registry that is new in this version", () => {
+  // Which rules are new changes with each version, so the test makes one new.
+  // `tests/cli/stricter.test.ts` has the other ways that a rule gets stricter.
+  const formatWith = (rules: typeof RULES): string => {
+    const outcome = checkDesign(sourceFor("checkout.fan-out"), {
+      components: COMPONENT_REGISTRY,
+      rules,
+      version: VERSIONS.engine,
+    });
 
-    return formatReport(report, format);
+    return formatReport(
+      toReport([outcome], () => undefined, VERSIONS),
+      "human",
+    );
   };
 
   /** A wrapped line break and its indent read as one space. */
   const asProse = (text: string): string => text.replaceAll(/\n */g, " ");
 
-  // SARIF carries the rule id in a field of its own, so its message has the note alone.
-  it.each(["human", "github", "sarif"] as const)(
-    "says so after the message, in the %s format",
-    (format) => {
-      // The human format wraps at 80 columns, so a line break may stand for a space.
-      expect(asProse(reportOnly(format))).toContain(
-        " — new in kzkt 0.0.0-test, reported and not blocking",
-      );
-    },
-  );
+  it("says so after the message, in the human format", () => {
+    // The human format wraps at 80 columns, so a line break may stand for a space.
+    const rules = RULES.map((rule) =>
+      rule.id === "retry.without-timeout" ? { ...rule, introducedIn: "0.0.0" } : rule,
+    );
 
-  it("puts the note after the message, in the human format", () => {
-    expect(asProse(reportOnly("human"))).toContain(
-      "takes. — new in kzkt 0.0.0-test, reported and not blocking",
+    expect(asProse(formatWith(rules))).toContain(
+      "takes. — new in kzkt 0.0.0, can block from kzkt 0.1.0",
     );
   });
 
-  it("says nothing of the kind for a rule that is not in the list", () => {
-    expect(formatReport(reportFor("checkout.fan-out"), "human")).not.toContain("not blocking");
+  it("says nothing of the kind for a rule that no version made stricter", () => {
+    const human = formatWith(RULES);
+
+    expect(human).toContain("(retry.without-timeout)");
+    expect(human).not.toContain("can block from");
   });
 });
 

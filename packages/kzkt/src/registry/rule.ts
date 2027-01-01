@@ -11,7 +11,7 @@ import { Archetype } from "./component";
  * A bare number means equality; the object form conjoins every key present, so
  * `{ gte: 0.8, lt: 1 }` is a band.
  */
-const comparison = z.object({
+const comparison = z.strictObject({
   gt: z.number().optional(),
   gte: z.number().optional(),
   lt: z.number().optional(),
@@ -31,8 +31,8 @@ export const NumericPredicate = z.union([z.number(), comparison]).superRefine((p
 });
 export type NumericPredicate = z.infer<typeof NumericPredicate>;
 
-export const NodePredicate = z.object({
-  node: z.object({
+export const NodePredicate = z.strictObject({
+  node: z.strictObject({
     archetype: z.union([Archetype, z.array(Archetype)]).optional(),
     component: z.union([z.string(), z.array(z.string())]).optional(),
     replicas: NumericPredicate.optional(),
@@ -91,7 +91,7 @@ export const NodePredicate = z.object({
     refusesWithoutCaches: z.boolean().optional(),
 
     /** Matches if the node belongs to a group carrying this tag. */
-    inGroup: z.object({ tag: z.string() }).optional(),
+    inGroup: z.strictObject({ tag: z.string() }).optional(),
 
     /**
      * Whether anything sits behind this node — does it have an outgoing edge.
@@ -166,8 +166,8 @@ export type NodePredicate = z.infer<typeof NodePredicate>;
  * type must meet all of them. `rules/reach.ts` has the walk, and `matchesType` in
  * `rules/predicates.ts` the reading.
  */
-export const EdgePredicate = z.object({
-  edge: z.object({
+export const EdgePredicate = z.strictObject({
+  edge: z.strictObject({
     mode: Edge.shape.mode.optional(),
     /** Matches if one of these request classes reaches the edge. */
     carries: z.union([z.string(), z.array(z.string())]).optional(),
@@ -314,14 +314,14 @@ export type Matcher =
 
 export const Matcher: z.ZodType<Matcher> = z.lazy(() =>
   z.discriminatedUnion("kind", [
-    z.object({ kind: z.literal("node"), where: NodePredicate }),
-    z.object({ kind: z.literal("edge"), where: EdgePredicate }),
+    z.strictObject({ kind: z.literal("node"), where: NodePredicate }),
+    z.strictObject({ kind: z.literal("edge"), where: EdgePredicate }),
     // `.min(1)` for the same reason an empty `NumericPredicate` is rejected: an
     // empty `all` conjoins over nothing and matches everything, an empty `any`
     // disjoins over nothing and matches nothing, and both look deliberate.
-    z.object({ kind: z.literal("all"), of: z.array(Matcher).min(1) }),
-    z.object({ kind: z.literal("any"), of: z.array(Matcher).min(1) }),
-    z.object({ kind: z.literal("none"), of: Matcher }),
+    z.strictObject({ kind: z.literal("all"), of: z.array(Matcher).min(1) }),
+    z.strictObject({ kind: z.literal("any"), of: z.array(Matcher).min(1) }),
+    z.strictObject({ kind: z.literal("none"), of: Matcher }),
   ]),
 );
 
@@ -341,12 +341,12 @@ export type Severity = z.infer<typeof Severity>;
  * A change that the engine works out, the board previews and the user applies. It is expressed
  * against the same `match` the rule already declared rather than as a second, independent claim.
  */
-export const ChangeFix = z.object({
+export const ChangeFix = z.strictObject({
   kind: z.literal("change"),
   field: z.string(),
   valueFrom: z
     .discriminatedUnion("kind", [
-      z.object({
+      z.strictObject({
         kind: z.literal("callerWait"),
         /** The traffic factor the design is solved at to read the wait. */
         trafficFactor: z.number().positive(),
@@ -365,12 +365,12 @@ export const ChangeFix = z.object({
        * one cache empty at a time. The last one reads only whether the call can still start a
        * retry storm.
        */
-      z.object({ kind: z.literal("replicasForUtilisation") }),
-      z.object({ kind: z.literal("replicasForTimeoutRate") }),
-      z.object({ kind: z.literal("replicasThatRefuseNothing") }),
-      z.object({ kind: z.literal("replicasThatRefuseNothingWithoutCaches") }),
-      z.object({ kind: z.literal("scaleOutSearch") }),
-      z.object({ kind: z.literal("replicasThatEndTheStorm") }),
+      z.strictObject({ kind: z.literal("replicasForUtilisation") }),
+      z.strictObject({ kind: z.literal("replicasForTimeoutRate") }),
+      z.strictObject({ kind: z.literal("replicasThatRefuseNothing") }),
+      z.strictObject({ kind: z.literal("replicasThatRefuseNothingWithoutCaches") }),
+      z.strictObject({ kind: z.literal("scaleOutSearch") }),
+      z.strictObject({ kind: z.literal("replicasThatEndTheStorm") }),
     ])
     .optional(),
   /**
@@ -385,7 +385,7 @@ export type ChangeFix = z.infer<typeof ChangeFix>;
  * A figure that only the user knows. The board takes them to the field and changes nothing. A
  * closed list, because each entry needs a field that the inspector shows.
  */
-export const AskFix = z.object({
+export const AskFix = z.strictObject({
   kind: z.literal("ask"),
   field: z.enum(["networkMs", "timeoutMs", "maxReplicas", "retryBudget"]),
 });
@@ -394,6 +394,11 @@ export type AskFix = z.infer<typeof AskFix>;
 /** How the board helps with an issue: it can change the design, or it can ask the user. */
 export const Fix = z.discriminatedUnion("kind", [ChangeFix, AskFix]);
 export type Fix = z.infer<typeof Fix>;
+
+/** A version of kzkt, as a rule file names it. */
+const KzktVersion = z.string().regex(/^\d+\.\d+\.\d+$/, {
+  message: "a kzkt version has three numbers, as in `0.5.0`",
+});
 
 export const Rule = SchemaFileBase.extend({
   schema: z.literal("kzkt/rule@1"),
@@ -434,21 +439,47 @@ export const Rule = SchemaFileBase.extend({
    * The kzkt version that added this rule. `kzkt check` reports a rule in the version that
    * adds it and does not block on it, so a team sees a new rule for one release before it can
    * fail their build. The next version blocks on it with no edit.
+   *
+   * In that version the rule takes the place of no rule that yields to it (`supersededBy`), so
+   * `kzkt check` reports both and the older issue counts as it did. The board has no version: it
+   * shows the new rule alone.
    */
-  introducedIn: z.string().optional(),
+  introducedIn: KzktVersion.optional(),
+  /**
+   * The kzkt version that raised `severity`, and the level before it. In that version an issue
+   * counts against `failOn` at the level before, and it is printed at `severity`.
+   */
+  raisedIn: z.strictObject({ version: KzktVersion, from: Severity }).optional(),
+  /**
+   * The kzkt version in which `match` began to find more, and the matcher before it. In that
+   * version `kzkt check` reports a place that `before` does not find, and does not block on it.
+   * At such a place the rule takes the place of no other rule, as a new rule does.
+   */
+  stricterIn: z.strictObject({ version: KzktVersion, before: Matcher }).optional(),
   fix: Fix.optional(),
-}).superRefine(({ fix, match }, ctx) => {
-  if (fix?.kind !== "ask" || fix.field !== "networkMs") return;
+})
+  .strict()
+  .superRefine(({ severity, raisedIn }, ctx) => {
+    if (raisedIn === undefined) return;
+    if (Severity.options.indexOf(raisedIn.from) < Severity.options.indexOf(severity)) return;
+    ctx.addIssue({
+      code: "custom",
+      path: ["raisedIn", "from"],
+      message: `is \`${raisedIn.from}\`, which is not below the rule's \`${severity}\`. \`from\` is the level before the raise`,
+    });
+  })
+  .superRefine(({ fix, match }, ctx) => {
+    if (fix?.kind !== "ask" || fix.field !== "networkMs") return;
 
-  const isFieldMissing = match.kind === "edge" && match.where.edge.hasNetworkTime === false;
-  if (isFieldMissing) return;
-  ctx.addIssue({
-    code: "custom",
-    path: ["fix"],
-    message:
-      "asks for `networkMs`, so `match` must be about an edge with `hasNetworkTime: false`. Else the board leads to a figure that is there already",
+    const isFieldMissing = match.kind === "edge" && match.where.edge.hasNetworkTime === false;
+    if (isFieldMissing) return;
+    ctx.addIssue({
+      code: "custom",
+      path: ["fix"],
+      message:
+        "asks for `networkMs`, so `match` must be about an edge with `hasNetworkTime: false`. Else the board leads to a figure that is there already",
+    });
   });
-});
 export type Rule = z.infer<typeof Rule>;
 
 /** A rule whose fix the engine can work out. */

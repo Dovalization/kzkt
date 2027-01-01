@@ -243,7 +243,7 @@ describe("kzkt check, configured", () => {
 
     expect(run(["check", "--fail-on=warn", "--format=human"], write)).toBe(FOUND);
     expect(written()).toContain("(queue.no-consumer)");
-    expect(written()).not.toContain("reported and not blocking");
+    expect(written()).not.toContain("can block from");
   });
 
   it("is at the version that the package declares", () => {
