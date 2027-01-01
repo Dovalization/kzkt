@@ -1,11 +1,13 @@
 import { RULES } from "kzkt/registry/loader";
 import { RENAMED_RULE_IDS, RETIRED_RULE_IDS } from "kzkt/registry/renamed-rule-ids";
+import { Severity } from "kzkt/registry/rule";
 import { SOLVE_ISSUE_CATALOGUE } from "kzkt/simulation/solver";
 import { parse as parseYaml } from "yaml";
 import { z } from "zod";
 
 import { FILE_ISSUES } from "./file-issues";
 import { type IgnoredRules, resolveIgnoredRules } from "./ignored-rules";
+import { findNearest } from "./mistakes";
 
 /**
  * `kzkt.config.yaml` — what a repository gates on.
@@ -24,6 +26,13 @@ import { type IgnoredRules, resolveIgnoredRules } from "./ignored-rules";
 
 export const FailOn = z.enum(["error", "warn", "never"]);
 export type FailOn = z.infer<typeof FailOn>;
+
+/** The levels that a config file can state, in the words that `check` prints. */
+export const RuleLevel = z.enum(["error", "warn", "note"], {
+  error: (issue) =>
+    `\`${String(issue.input)}\` is not \`error\`, \`warn\` or \`note\`. \`note\` reports and never blocks`,
+});
+export type RuleLevel = z.infer<typeof RuleLevel>;
 
 export const CliConfig = z.strictObject({
   /** What blocks. Warnings still annotate below the threshold — see `check.ts`. */
@@ -44,6 +53,11 @@ export const CliConfig = z.strictObject({
    * declared, once.
    */
   gateProfiles: z.array(z.string()).optional(),
+  /**
+   * The level of a rule in each design of the repository, in place of the level of the rule. No
+   * level hides an issue: `note` reports and never blocks, as a rule of `ignore` does.
+   */
+  rules: z.record(z.string(), RuleLevel).optional(),
 });
 export type CliConfig = z.infer<typeof CliConfig>;
 
@@ -115,23 +129,82 @@ export const listSwitchableIds = (): ReadonlySet<string> =>
       .map((issue) => issue.ruleId),
   ]);
 
+/** What follows a sentence about ids that no rule has: the ids that were meant, where one is near. */
+const formatMeant = (typedIds: readonly string[], knownIds: ReadonlySet<string>): string => {
+  const meant = typedIds.flatMap((typed) => findNearest(typed, [...knownIds]) ?? []);
+  return meant.length === 0
+    ? ""
+    : `. Did you mean ${meant.map((id) => `\`${id}\``).join(" and ")}?`;
+};
+
 /** The rules that the `ignore` list switches off, or a `ConfigError` for an entry that it cannot name. */
 export const readIgnoredRules = ({ ignore = [] }: CliConfig): IgnoredRules => {
-  const resolved = resolveIgnoredRules(
-    ignore,
-    listSwitchableIds(),
-    RENAMED_RULE_IDS,
-    RETIRED_RULE_IDS,
-  );
+  const switchableIds = listSwitchableIds();
+  const resolved = resolveIgnoredRules(ignore, switchableIds, RENAMED_RULE_IDS, RETIRED_RULE_IDS);
   const { unknownIds } = resolved;
   assertCanSwitchOff(unknownIds);
   // A typo'd suppression that appears to work is how a gate stops gating.
   if (unknownIds.length > 0) {
     throw new ConfigError(
-      `${CONFIG_FILE} ignores ${unknownIds.map((id) => `\`${id}\``).join(", ")}, which no rule declares`,
+      `${CONFIG_FILE} ignores ${unknownIds.map((id) => `\`${id}\``).join(", ")}, which no rule declares${formatMeant(unknownIds, switchableIds)}`,
     );
   }
   return resolved;
+};
+
+/** What the `rules` map of `kzkt.config.yaml` states, once an old id is read as its new id. */
+export interface RuleLevels {
+  /** The level that the file states, by the current id of each rule. */
+  levels: ReadonlyMap<string, Severity>;
+  /** One line for each key that is an old id, saying what the id is now, or that it is gone. */
+  notices: readonly string[];
+}
+
+/** An issue that cannot be switched off can go up and not down, for the reason that keeps it on. */
+const assertNotBelowOwnLevel = (ruleId: string, level: Severity): void => {
+  if (!Object.hasOwn(REASONS_TO_STAY_ON, ruleId)) return;
+  const own = [...SOLVE_ISSUE_CATALOGUE, ...FILE_ISSUES].find((issue) => issue.ruleId === ruleId);
+  if (own === undefined) return;
+  if (Severity.options.indexOf(level) >= Severity.options.indexOf(own.severity)) return;
+  throw new ConfigError(
+    `${CONFIG_FILE}: "${ruleId}" cannot go below \`${own.severity}\`: ${REASONS_TO_STAY_ON[ruleId] ?? ""}. Set \`${own.severity}\`, or remove the line.`,
+  );
+};
+
+/** The level that the `rules` map states for each rule, or a `ConfigError` for an entry that it cannot hold. */
+export const readRuleLevels = (config: CliConfig): RuleLevels => {
+  const nameableIds = new Set([...listSwitchableIds(), ...Object.keys(REASONS_TO_STAY_ON)]);
+  const ignoredIds = readIgnoredRules(config).ruleIds;
+  const levels = new Map<string, Severity>();
+  const notices: string[] = [];
+
+  for (const [key, level] of Object.entries(config.rules ?? {})) {
+    const named = resolveIgnoredRules([key], nameableIds, RENAMED_RULE_IDS, RETIRED_RULE_IDS);
+    if (named.unknownIds.length > 0) {
+      throw new ConfigError(
+        `${CONFIG_FILE} names \`${key}\` in \`rules\`, which no rule declares${formatMeant([key], nameableIds)}`,
+      );
+    }
+    notices.push(...named.notices);
+    const [ruleId] = named.ruleIds;
+    // A retired id states nothing. Its notice says so.
+    if (ruleId === undefined) continue;
+    if (levels.has(ruleId)) {
+      throw new ConfigError(
+        `${CONFIG_FILE} names \`${ruleId}\` twice in \`rules\`, by an old name and by its name of today. Name it once.`,
+      );
+    }
+    if (ignoredIds.has(ruleId)) {
+      throw new ConfigError(
+        `${CONFIG_FILE} names \`${ruleId}\` in \`ignore\` and in \`rules\`, and \`ignore\` means \`note\`. Keep one of the two.`,
+      );
+    }
+    const severity = level === "note" ? "info" : level;
+    assertNotBelowOwnLevel(ruleId, severity);
+    levels.set(ruleId, severity);
+  }
+
+  return { levels, notices };
 };
 
 export type ConfigReading =
