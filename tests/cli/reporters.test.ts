@@ -92,7 +92,7 @@ describe("the report for a person", () => {
     retries.forEach((each) => {
       expect(printed).toContain(`:${String(each.line)}\n`);
     });
-    expect(printed).toContain("1 design read. 2 issues\n");
+    expect(printed).toContain("1 design read. 2 warnings.\n");
   });
 });
 
@@ -184,10 +184,10 @@ describe("the human report", () => {
     );
   });
 
-  it("says so plainly when there is nothing to report", () => {
+  it("counts no issue where there is none", () => {
     expect(
       formatReport({ annotations: [], rejected: [], designCount: 1, versions: VERSIONS }, "human"),
-    ).toContain("Nothing to report.");
+    ).toContain("1 design read.\n");
   });
 });
 

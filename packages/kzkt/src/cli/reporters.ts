@@ -2,9 +2,10 @@ import { describeSlip } from "kzkt/design/format/slips";
 import { formatPath } from "kzkt/design/format/text";
 
 import { IGNORE_ENTRY_ISSUE, SLIP_ISSUES, UNREADABLE_FILE } from "./file-issues";
+import { buildIssueGroups, formatIssueCount } from "./issue-groups";
 import { formatStricterNote, type Stricter } from "./stricter";
 import { type Paint, plain, SEVERITY_TONE, SEVERITY_WORD, wrap } from "./terminal";
-import { formatUnreadInCheck, type UnreadDesign } from "./unread-design";
+import { formatUnreadInCheck, isUnreadFailing, type UnreadDesign } from "./unread-design";
 
 import type { CheckedProfile, CheckResult } from "./check";
 import type { PositionMap } from "kzkt/design/format/positions";
@@ -163,24 +164,6 @@ const formatPlace = (annotation: Annotation): string =>
  * The annotations of each issue together. One issue of a file is one claim, at each place that it
  * names.
  */
-const buildIssueGroups = (annotations: readonly Annotation[]): Annotation[][] => {
-  const issues = new Map<string, Annotation[]>();
-  annotations.forEach((each) => {
-    const key = JSON.stringify([
-      each.file,
-      each.ruleId,
-      each.message,
-      each.profile,
-      each.isIgnored,
-      each.stricter?.change,
-    ]);
-    const places = issues.get(key);
-    if (places) places.push(each);
-    else issues.set(key, [each]);
-  });
-  return [...issues.values()];
-};
-
 /** The severity, the title and the rule id on the first line, then each place, then the claim. */
 const formatHumanIssue = (places: readonly Annotation[], paint: Paint): string => {
   const [annotation] = places;
@@ -203,7 +186,11 @@ const formatHumanIssue = (places: readonly Annotation[], paint: Paint): string =
   ].join("\n");
 };
 
-export const formatHumanReport = (report: Report, paint: Paint = plain): string => {
+export const formatHumanReport = (
+  report: Report,
+  paint: Paint = plain,
+  verdictLine?: string,
+): string => {
   const issues = buildIssueGroups(report.annotations);
   const lines = [
     ...report.rejected.map((each) =>
@@ -213,14 +200,7 @@ export const formatHumanReport = (report: Report, paint: Paint = plain): string 
   ];
 
   const designsRead = `${report.designCount} design${report.designCount === 1 ? "" : "s"} read.`;
-  const issueCount = issues.filter(([first]) => !first?.isIgnored).length;
-  const counted =
-    issueCount === 0 && report.rejected.length === 0
-      ? "Nothing to report."
-      : `${issueCount} issue${issueCount === 1 ? "" : "s"}` +
-        (report.rejected.length === 0
-          ? ""
-          : `, ${report.rejected.length} file${report.rejected.length === 1 ? "" : "s"} not checked`);
+  const counted = formatIssueCount(report);
 
   // The three versions on every run, because the first question a red pipeline
   // raises is whether the design got worse or the rules got stricter.
@@ -229,8 +209,9 @@ export const formatHumanReport = (report: Report, paint: Paint = plain): string 
   return [
     ...lines,
     ...(lines.length === 0 ? [] : [""]),
-    `${designsRead} ${counted}`,
+    counted === "" ? designsRead : `${designsRead} ${counted}`,
     ...formatIgnoredCount(report.annotations),
+    ...(verdictLine === undefined ? [] : [wrap(verdictLine, "")]),
     paint(stamp, "dim"),
     "",
   ].join("\n");
@@ -252,20 +233,24 @@ const toCommandData = (text: string): string =>
 const toCommandProperty = (text: string): string =>
   toCommandData(text).replaceAll(":", "%3A").replaceAll(",", "%2C");
 
-/** A warning on the pull request for each file that looks like a design and is not read. */
-export const formatGithubUnread = (unread: readonly UnreadDesign[]): string =>
+/** An annotation on the pull request for each file that looks like a design and is not read. */
+export const formatGithubUnread = (
+  unread: readonly UnreadDesign[],
+  engineVersion: string,
+): string =>
   unread
     .map((file) => {
+      const level = isUnreadFailing(engineVersion) ? "error" : "warning";
       const where = [
         `file=${toCommandProperty(file.path)}`,
         ...(file.line === undefined ? [] : [`line=${file.line.toString()}`]),
       ].join(",");
-      return `::warning ${where}::${toCommandData(formatUnreadInCheck(file))}\n`;
+      return `::${level} ${where}::${toCommandData(formatUnreadInCheck(file, engineVersion))}\n`;
     })
     .join("");
 
 /** `::error file=…,line=…::message` — what Actions turns into an annotation. */
-export const formatGithubReport = (report: Report): string =>
+export const formatGithubReport = (report: Report, verdictLine?: string): string =>
   [
     ...report.rejected.map(
       (each) => `::error file=${toCommandProperty(each.file)}::${toCommandData(each.reason)}`,
@@ -287,6 +272,7 @@ export const formatGithubReport = (report: Report): string =>
     }),
     `kzkt: ${report.designCount} design${report.designCount === 1 ? "" : "s"} read.`,
     ...formatIgnoredCount(report.annotations).map((line) => `kzkt: ${line}`),
+    ...(verdictLine === undefined ? [] : [`kzkt: ${verdictLine}`]),
     "",
   ].join("\n");
 
@@ -376,10 +362,11 @@ export const formatReport = (
   report: Report,
   format: ReportFormat,
   paint: Paint = plain,
+  verdictLine?: string,
 ): string => {
   if (format === "sarif") return formatSarifReport(report);
-  if (format === "github") return formatGithubReport(report);
-  return formatHumanReport(report, paint);
+  if (format === "github") return formatGithubReport(report, verdictLine);
+  return formatHumanReport(report, paint, verdictLine);
 };
 
 /** What the outcome of a whole run is, before a threshold is applied. */

@@ -12,6 +12,9 @@ rule fires on says so here, because a build can go red with no change to the des
 - **A rule that gets stricter reports first.** A new rule, a rule that finds more places and a rule
   at a higher level only report in their first version, and each issue says from which version it can
   block. So an upgrade does not turn a build red for them without a warning first.
+- **The last line of `check` says the verdict.** It says that the check passes or fails, and the one
+  reason that decided it. The count of issues is by level. A script that reads the old line, such as
+  "2 issues" or "Nothing to report.", must change.
 - **`kzkt explain` takes a title, or a part of an id.** `kzkt explain retry` lists the issues that
   match, and `kzkt explain "at its limit"` explains the one that does. Before, both exited with 2.
 - **Each command has its own help.** `kzkt help check` and `kzkt check --help` say what `check` does
