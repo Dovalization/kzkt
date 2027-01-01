@@ -208,14 +208,31 @@ export const readRuleLevels = (config: CliConfig): RuleLevels => {
 };
 
 export type ConfigReading =
-  | { kind: "read"; ruleIds: ReadonlySet<string>; notices: readonly string[] }
+  | {
+      kind: "read";
+      /** The rules that `ignore` switches off. */
+      ruleIds: ReadonlySet<string>;
+      /** The level that `rules` states, by the current id of each rule. */
+      levels: ReadonlyMap<string, Severity>;
+      notices: readonly string[];
+    }
   | { kind: "refused"; reason: string };
 
-/** For a caller that shows the refusal and goes on, as the board does. */
-export const readConfigIgnores = (text: string): ConfigReading => {
+/**
+ * What `ignore` and `rules` state, for a caller that shows the refusal and goes on, as the board
+ * does. It refuses what `kzkt check` refuses.
+ */
+export const readRuleConfig = (text: string): ConfigReading => {
   try {
-    const { ruleIds, notices } = readIgnoredRules(parseConfig(text));
-    return { kind: "read", ruleIds, notices };
+    const config = parseConfig(text);
+    const { ruleIds, notices } = readIgnoredRules(config);
+    const ruleLevels = readRuleLevels(config);
+    return {
+      kind: "read",
+      ruleIds,
+      levels: ruleLevels.levels,
+      notices: [...notices, ...ruleLevels.notices],
+    };
   } catch (error) {
     if (error instanceof ConfigError) return { kind: "refused", reason: error.message };
     // A YAML error draws the line and a caret under its first line.

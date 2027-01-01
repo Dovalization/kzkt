@@ -127,7 +127,7 @@ describe("a config file that the board cannot take as it is", () => {
 
     const reason = await screen.findByText(/which this build does not read/);
     expect(reason.closest("p")).toHaveTextContent(
-      /^kzkt\.config\.yaml sets ignored, .* No rule is switched off on the board until the file is fixed\.$/,
+      /^kzkt\.config\.yaml sets ignored, .* No rule is switched off or changed on the board until the file is fixed\.$/,
     );
     expect(issueRow()).toBeInTheDocument();
     expect(ignoredGroup()).toBeNull();

@@ -218,6 +218,27 @@ export const collectSplitIssues = (
 };
 
 /**
+ * The issues at the level that a config file gives their rule, in the order of that level. An issue
+ * whose level changes keeps the level of its rule beside it.
+ */
+export const withRuleLevels = (
+  issues: readonly Issue[],
+  levels: ReadonlyMap<string, Severity>,
+): Issue[] =>
+  issues
+    .map((issue) => {
+      const level = levels.get(issue.ruleId);
+      return level === undefined || level === issue.severity
+        ? issue
+        : { ...issue, severity: level, ruleSeverity: issue.severity };
+    })
+    .sort(compareByRank);
+
+/** Whether a level is above another, as the order of the issues has it. */
+export const isStricter = (level: Severity, than: Severity): boolean =>
+  SEVERITY_RANK[level] > SEVERITY_RANK[than];
+
+/**
  * The one issue to show on each subject, for a surface with room for one mark.
  *
  * Takes what `collectIssues` returned, in the order it returned it — "worst"

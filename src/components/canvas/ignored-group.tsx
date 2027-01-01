@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { TEXT_TONE } from "@/shared/lib/colours";
 import { cn } from "@/shared/utils/cn";
 
+import { FileName } from "./file-name";
 import { findBottomPanelTab } from "./find-bottom-panel-tab";
 import { SwitchIcon, useIgnoreSwitch } from "./ignore-controls";
 import { STOP_IGNORING_ICON } from "./ignore-icons";
@@ -122,7 +123,7 @@ export function ConfigLines({ problem, notices, designNotes }: ConfigLinesProps)
     ...(problem === undefined
       ? []
       : [
-          `${problem.replace(/\.?$/, ".")} No rule is switched off on the board until the file is fixed.`,
+          `${problem.replace(/\.?$/, ".")} No rule is switched off or changed on the board until the file is fixed.`,
         ]),
     ...notices.map((notice) => `${CONFIG_FILE}: ${notice}`),
     ...designNotes,
@@ -140,8 +141,6 @@ export function ConfigLines({ problem, notices, designNotes }: ConfigLinesProps)
     </p>
   ));
 }
-
-const FileName = ({ name }: { name: string }) => <code className="font-mono">{name}</code>;
 
 /** A sentence of the command line, with what it puts between backticks drawn as code. */
 function WithCode({ text }: { text: string }) {
